@@ -1,7 +1,12 @@
-HALLOW EMAIL 1.1 - a private desktop email client, Hallow style
+HALLOW EMAIL 1.2 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 1.2
+- A cleaner, calmer look matching Hallow Hub: quiet buttons, rounded corners, the accent only on New email / Send,
+  unread mail in bold (not colour), quick actions (archive, delete, read / unread, star) when you point at a message,
+  Cc / Bcc folded away until you need them, slim scroll bars, and a layout that still fits the narrowest window.
 
 WHAT'S NEW IN 1.1
 - Settings > Accounts says why an account needs attention, in plain words: the sign-in failed, an app password is

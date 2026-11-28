@@ -282,7 +282,7 @@ namespace HallowEmail
         {
             var csp = "default-src 'none'; img-src data:" + (allowRemote ? " https:" : "") + "; style-src 'unsafe-inline'; font-src data:; form-action 'none'; frame-src 'none'; base-uri 'none'";
             return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"" + csp + "\">" +
-                "<meta name=\"referrer\" content=\"no-referrer\"><style>html{background:" + (dark ? "#1C1726" : "#F6F4FA") + "}body{margin:0;padding:18px;background:#FFFFFF;color:#1E1A26;font:14px/1.5 'Segoe UI',sans-serif;word-wrap:break-word;border-radius:4px}" +
+                "<meta name=\"referrer\" content=\"no-referrer\"><style>html{background:" + (dark ? "#1C1726" : "#FFFFFF") + "}body{margin:0;padding:18px;background:#FFFFFF;color:#1E1A26;font:14px/1.5 'Segoe UI',sans-serif;word-wrap:break-word;border-radius:4px}" +
                 "img[data-hallow-blocked]{display:inline-block;min-width:16px;min-height:16px;background:repeating-linear-gradient(45deg,#EEEAF5,#EEEAF5 6px,#E2DCEC 6px,#E2DCEC 12px);border:1px dashed #C8BFD8}" +
                 "a{color:#5B3FA8}pre{white-space:pre-wrap}</style></head><body>" + body + "</body></html>";
         }

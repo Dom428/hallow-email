@@ -110,7 +110,7 @@ namespace HallowEmail
             var help = auth == "password" ? preset.Help : OAuth.For(auth).ConsoleHelp + "\n\nWhy your own client ID? Hallow Email has no company server or shared app registration - you register a tiny app for yourself, and only your PC ever sees the tokens. The refresh token is stored DPAPI-encrypted.";
             var hb = new StackPanel(); hb.Children.Add(Ui.T(help, 12, false, Ui.R("Text")));
             if (auth == "password" && preset.HelpUrl != null) { var open = Ui.Btn("Open " + preset.HelpUrl.Replace("https://", ""), () => Browse(preset.HelpUrl)); open.HorizontalAlignment = HorizontalAlignment.Left; open.Margin = new Thickness(0, 8, 0, 0); hb.Children.Add(open); }
-            sp.Children.Add(new Border { Child = hb, Background = Ui.R("LilacBg"), BorderBrush = Ui.R("Lilac"), BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 8, 0, 10) });
+            sp.Children.Add(new Border { Child = hb, Background = Ui.R("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 8, 0, 10) });
             var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) }); g.ColumnDefinitions.Add(new ColumnDefinition());
             int r = 0;
             Action<string, FrameworkElement> line = (l, el) => { g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); var t = Ui.Muted(l, 12.5); t.VerticalAlignment = VerticalAlignment.Center; Grid.SetRow(t, r); g.Children.Add(t); el.Margin = new Thickness(0, 0, 0, 6); Grid.SetRow(el, r); Grid.SetColumn(el, 1); g.Children.Add(el); r++; };

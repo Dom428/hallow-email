@@ -30,6 +30,13 @@ namespace HallowEmail
             { "Test and save", "check" }, { "Save anyway", "file" }, { "Sign in in my browser", "key" }, { "Signed in - sign in again", "key" },
             { "Send now", "paper-plane" }, { "Edit (take it out)", "pen-to-square" }, { "Move to...", "folder" }, { "Mark read", "envelope-open" }, { "Clear", "xmark" },
             { "Update", "download" }, { "Scan and open", "shield-halved" }, { "Open in browser", "globe" }, { "Open the page", "globe" }, { "Discard draft", "trash" },
+            // 1.2: the calm look's icon buttons
+            { "More actions", "ellipsis" }, { "Mark as read", "envelope-open" }, { "Mark as unread", "envelope" }, { "Settings", "gear" }, { "Check for mail now", "arrows-rotate" },
+            { "Remove star", "star" }, { "Cc / Bcc", "plus" },
+        };
+        // drawn here, not Font Awesome: three dots for the "More actions" button (same 512-high box as Icons.g.cs)
+        static readonly Dictionary<string, string> Own = new Dictionary<string, string> {
+            { "ellipsis", "M0 0L0 0M448 512L448 512M24 256a48 48 0 1 1 96 0a48 48 0 1 1 -96 0zM176 256a48 48 0 1 1 96 0a48 48 0 1 1 -96 0zM328 256a48 48 0 1 1 96 0a48 48 0 1 1 -96 0z" },
         };
         static readonly string[][] Prefixes = { new[] { "Update to", "download" }, new[] { "Open ", "globe" } };
         public static string ForLabel(string label)
@@ -46,7 +53,7 @@ namespace HallowEmail
             Geometry g;
             if (!cache.TryGetValue(name, out g))
             {
-                string d; if (!Data.TryGetValue(name, out d)) return null;
+                string d; if (!Data.TryGetValue(name, out d) && !Own.TryGetValue(name, out d)) return null;
                 g = Geometry.Parse(d); g.Freeze(); cache[name] = g;
             }
             return g;

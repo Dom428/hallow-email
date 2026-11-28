@@ -27,7 +27,8 @@ namespace HallowEmail
             Fill(c);
             var w = new MainWindow(c);
             Action<string> shot = n => Snap.Save(w, F(n), 1360, 840);
-            w.Show("inbox"); Open(w, "Sam Lee"); shot("inbox");
+            // 1.2: the hover actions on one row, and the narrowest window
+            w.Show("inbox"); w.HoverKey = Key(w, "Casey Morgan"); Open(w, "Sam Lee"); shot("inbox"); Snap.Save(w, F("inbox-narrow"), 1000, 640); w.HoverKey = null;
             w.Tab = "newsletters"; w.Show("inbox"); Open(w, "Trailhead Weekly"); shot("newsletter-trackers");
             w.Tab = "receipts"; w.Show("inbox"); Open(w, "Northwind Supplies"); shot("receipt-attachments");
             w.Tab = "all"; w.Show("inbox"); shot("inbox-all");
@@ -37,6 +38,7 @@ namespace HallowEmail
             w.Show("inbox"); w.SelectSender("hello@trailhead-weekly.example"); w.Tab = "newsletters"; w.Show("inbox"); w.SelectSender("hello@trailhead-weekly.example"); shot("bulk-select"); w.Selected.Clear();
             w.Tab = "people"; w.Show("inbox"); var q = new Queued { Id = "snap", Subject = "Re: Saturday hike", To = "sam@example.org", SendAt = Now.AddSeconds(8).ToString("o") }; lock (p) p.Outbox.Add(q); w.ShowUndo(q, 8); shot("undo-send"); lock (p) p.Outbox.Clear(); w.TickUndo();
             foreach (var pg in new[] { "settings", "rules", "unsubscribe", "masked" }) { w.Show(pg); shot(pg); }
+            w.Show("settings"); Snap.Save(w, F("settings-narrow"), 1000, 640);
             lock (p) p.Outbox.Add(new Queued { Id = "later", Account = "acc1", Subject = "Monthly report", To = "team@northwind.example", SendAt = Now.AddDays(1).Date.AddHours(8).ToString("o") });
             w.Show("outbox"); shot("outbox"); lock (p) p.Outbox.Clear();
             // compose (rich), the account wizard, dialogs
@@ -53,6 +55,7 @@ namespace HallowEmail
             Snap.Save(Dialogs.ConfirmWindow("Open login-paypal-secure.example?", "It opens in your web browser:\nhttps://login-paypal-secure.example/verify\n\nCareful: the link's text says www.paypal.com, but it really goes to login-paypal-secure.example.", "Open in browser", true, null), F("dialog-link"), 480, 0);
             Snap.Save(CrashNotice.Make(Path.Combine(dir, "example.txt")), F("crash"), 440, 0);
         }
+        static string Key(MainWindow w, string sender) { var cv = w.Conversations().FirstOrDefault(x => x.Items.Any(i => (i.FromName ?? "").StartsWith(sender))); return cv == null ? null : cv.Key; }
         static void Open(MainWindow w, string sender)
         {
             var cv = w.Conversations().FirstOrDefault(x => x.Items.Any(i => (i.FromName ?? "").StartsWith(sender)));

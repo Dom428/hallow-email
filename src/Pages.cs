@@ -16,15 +16,15 @@ namespace HallowEmail
         static ScrollViewer Page(StackPanel sp) { return new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; }
         static StackPanel Panel(string title, string sub)
         {
-            var sp = new StackPanel { Margin = new Thickness(28, 20, 28, 28), MaxWidth = 980, HorizontalAlignment = HorizontalAlignment.Left };
-            sp.Children.Add(Ui.T(title, 20, true, null, 2)); if (sub != null) sp.Children.Add(Ui.Muted(sub, 12.5, 14));
+            var sp = new StackPanel { Margin = new Thickness(32, 24, 32, 32), MaxWidth = 960, HorizontalAlignment = HorizontalAlignment.Left };
+            sp.Children.Add(Ui.T(title, 22, true, null, 4)); if (sub != null) sp.Children.Add(Ui.Muted(sub, 12, 20));
             return sp;
         }
         static Border Section(string caps, params UIElement[] items)
         {
-            var sp = new StackPanel(); sp.Children.Add(Ui.Caps(caps, 10.5)); var gap = new Border { Height = 8 }; sp.Children.Add(gap);
+            var sp = new StackPanel(); sp.Children.Add(Ui.Caps(caps)); var gap = new Border { Height = 10 }; sp.Children.Add(gap);
             foreach (var i in items) if (i != null) sp.Children.Add(i);
-            var card = Ui.Card(sp); card.Margin = new Thickness(0, 0, 0, 14); return card;
+            var card = Ui.Card(sp); card.Margin = new Thickness(0, 0, 0, 12); return card;
         }
         public static FrameworkElement Build(MainWindow w, string page)
         {
@@ -48,26 +48,26 @@ namespace HallowEmail
             var acc = new StackPanel();
             foreach (var a in c.P.Accounts)
             {
-                var aa = a; var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-                var b = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(b, Dock.Right);
-                b.Children.Add(Ui.Btn("Edit", () => new AccountWizard(c, aa).Show()));
-                b.Children.Add(Ui.Btn("Signature...", () => { var s = Dialogs.Ask(w, "Signature for " + aa.Email, "Added to new mail from this account (plain text; use the Signature button while writing). Leave empty for none.", aa.Signature ?? ""); if (s == null) return; aa.Signature = s.Replace("\\n", "\n"); c.P.Save(); w.Say("Signature saved."); }));
-                b.Children.Add(Ui.Btn("Send as...", () => { var s = Dialogs.Ask(w, "Extra From addresses for " + aa.Email, "Addresses you can send as through this account's SMTP (comma separated) - for example your own domain routed by Cloudflare. Your provider has to allow it (Gmail: Settings > Accounts > Send mail as).", string.Join(", ", aa.SendAs)); if (s == null) return; aa.SendAs = s.Split(',', ';').Select(x => x.Trim()).Where(x => x.Contains("@")).Distinct().ToList(); c.P.Save(); w.Say("Saved."); }));
+                var aa = a; var row = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };   // 1.2: the account, then its actions underneath (fits narrow windows)
+                var b = new WrapPanel { Margin = new Thickness(-10, 6, 0, 0) };
+                b.Children.Add(Ui.Ghost("Edit", () => new AccountWizard(c, aa).Show()));
+                b.Children.Add(Ui.Ghost("Signature...", () => { var s = Dialogs.Ask(w, "Signature for " + aa.Email, "Added to new mail from this account (plain text; use the Signature button while writing). Leave empty for none.", aa.Signature ?? ""); if (s == null) return; aa.Signature = s.Replace("\\n", "\n"); c.P.Save(); w.Say("Signature saved."); }));
+                b.Children.Add(Ui.Ghost("Send as...", () => { var s = Dialogs.Ask(w, "Extra From addresses for " + aa.Email, "Addresses you can send as through this account's SMTP (comma separated) - for example your own domain routed by Cloudflare. Your provider has to allow it (Gmail: Settings > Accounts > Send mail as).", string.Join(", ", aa.SendAs)); if (s == null) return; aa.SendAs = s.Split(',', ';').Select(x => x.Trim()).Where(x => x.Contains("@")).Distinct().ToList(); c.P.Save(); w.Say("Saved."); }));
                 var sens = new ComboBox { Style = Ui.S("Combo"), Width = 170, ToolTip = "Spam filter sensitivity for this account" };
                 foreach (var o in new[] { new[] { "low", "Spam filter: low" }, new[] { "normal", "Spam filter: normal" }, new[] { "high", "Spam filter: high" } }) { var it = new ComboBoxItem { Content = o[1], Tag = o[0], Style = Ui.S("ComboItem") }; sens.Items.Add(it); if (o[0] == aa.Sensitivity) sens.SelectedItem = it; }
                 sens.SelectionChanged += (s, e) => { aa.Sensitivity = (string)((ComboBoxItem)sens.SelectedItem).Tag; c.P.Save(); };
-                sens.Margin = new Thickness(0, 0, 8, 0); b.Children.Add(sens);
+                b.Children.Add(sens);
                 b.Children.Add(Ui.Danger("Remove", () => { if (!Dialogs.Confirm(w, "Remove " + aa.Email + "?", "Hallow Email forgets this account: its password, its cached mail on this PC and any mail waiting to be sent from it. Your mail on the server isn't touched.", "Remove", true)) return; c.RemoveAccount(aa); w.Show("settings"); }));
-                row.Children.Add(b);
+                sens.VerticalAlignment = VerticalAlignment.Center; sens.Margin = new Thickness(6, 0, 8, 0);
                 var info = new StackPanel();
                 info.Children.Add(Icons.WithText(Preset.Get(a.Preset).Icon, a.Display + "  -  " + a.Email, 13, Ui.R("Text")));
                 info.Children.Add(Ui.Muted((a.Auth == "password" ? "App password" : "OAuth (" + (a.Auth == "oauth-google" ? "Google" : "Microsoft") + ")") + "  |  " + MainWindow.StateText(Snap.On ? "idle" : c.E.State(a.Id)), 11.5));
                 var wk = c.E.W(a.Id); var att = Snap.On || wk == null ? null : wk.AttentionCode;
                 if (att != null) { var at = Ui.Muted("Needs attention: " + Attention.Text(att), 11.5); at.Foreground = Ui.R("Amber"); info.Children.Add(at); }
-                row.Children.Add(info); acc.Children.Add(row);
+                row.Children.Add(info); row.Children.Add(b); acc.Children.Add(row);
             }
             if (c.P.Accounts.Count == 0) acc.Children.Add(Ui.Muted("No accounts yet.", 12.5, 8));
-            var add = Ui.Btn("Add an account", () => new AccountWizard(c).Show(), true); add.HorizontalAlignment = HorizontalAlignment.Left; acc.Children.Add(add);
+            var add = Ui.Btn("Add an account", () => new AccountWizard(c).Show()); add.HorizontalAlignment = HorizontalAlignment.Left; acc.Children.Add(add);
             sp.Children.Add(Section("Accounts", acc));
             // look
             var look = new WrapPanel();
@@ -100,8 +100,8 @@ namespace HallowEmail
                 Ui.Muted("Newsletters, receipts, notifications and the Screener never notify. Games: Delta Force, Discovery, and whatever Hallow Hub says you're playing.", 11.5, 0)));
             // app
             var app = new WrapPanel();
-            app.Children.Add(Ui.Btn("Check for updates", () => c.CheckForUpdate(true)));
-            app.Children.Add(Ui.Btn("Open data folder", () => { if (!Snap.On) try { System.Diagnostics.Process.Start("explorer.exe", "\"" + MailSettings.Dir + "\""); } catch { } }));
+            app.Children.Add(Ui.Ghost("Check for updates", () => c.CheckForUpdate(true)));
+            app.Children.Add(Ui.Ghost("Open data folder", () => { if (!Snap.On) try { System.Diagnostics.Process.Start("explorer.exe", "\"" + MailSettings.Dir + "\""); } catch { } }));
             sp.Children.Add(Section("App", Ui.Switch("Start with Windows (in the tray)", c.StartsWithWindows(), on => c.SetStartWithWindows(on)), app,
                 Ui.Muted("Hallow Email " + Program.Version + ". MailKit and MimeKit (MIT, .NET Foundation and Contributors), Microsoft Edge WebView2 SDK, Font Awesome Free icons (CC BY 4.0). Licences are in the install folder.", 11.5, 0)));
             return Page(sp);
@@ -113,8 +113,8 @@ namespace HallowEmail
             foreach (var s in list.ToList())
             {
                 var ss = s; var row = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
-                var x = Ui.Btn("Remove", () => { lock (w.c.P) list.Remove(ss); w.c.P.Save(); w.Show("settings"); }); x.Padding = new Thickness(8, 2, 8, 2); DockPanel.SetDock(x, Dock.Right); row.Children.Add(x);
-                row.Children.Add(new TextBlock { Text = ss, FontFamily = Ui.Mono, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
+                var x = Ui.Ghost("Remove", () => { lock (w.c.P) list.Remove(ss); w.c.P.Save(); w.Show("settings"); }); x.Padding = new Thickness(8, 3, 8, 3); DockPanel.SetDock(x, Dock.Right); row.Children.Add(x);
+                row.Children.Add(new TextBlock { Text = ss, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
                 sp.Children.Add(row);
             }
             return sp;
@@ -127,7 +127,7 @@ namespace HallowEmail
             foreach (var kv in d.ToList())
             {
                 var k = kv.Key; var row = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
-                var x = Ui.Btn("Remove", () => { lock (w.c.P) w.c.P.SenderCategory.Remove(k); w.c.P.Save(); w.Show("settings"); }); x.Padding = new Thickness(8, 2, 8, 2); DockPanel.SetDock(x, Dock.Right); row.Children.Add(x);
+                var x = Ui.Ghost("Remove", () => { lock (w.c.P) w.c.P.SenderCategory.Remove(k); w.c.P.Save(); w.Show("settings"); }); x.Padding = new Thickness(8, 3, 8, 3); DockPanel.SetDock(x, Dock.Right); row.Children.Add(x);
                 row.Children.Add(new TextBlock { Text = k + "  ->  " + Sorter.Title(kv.Value), FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
                 sp.Children.Add(row);
             }
@@ -139,14 +139,14 @@ namespace HallowEmail
         {
             var c = w.c;
             var sp = Panel("Rules", "Sort new mail as it arrives in the inbox: move it, label it, mark it read, star it, archive it or get a note. Rules run on this PC and act on the server (moves sync to every device).");
-            var add = Ui.Btn("New rule", () => EditRule(w, new Rule { Id = Guid.NewGuid().ToString("N").Substring(0, 10), Name = "New rule" }, true), true); add.HorizontalAlignment = HorizontalAlignment.Left; add.Margin = new Thickness(0, 0, 0, 12);
+            var add = Ui.Btn("New rule", () => EditRule(w, new Rule { Id = Guid.NewGuid().ToString("N").Substring(0, 10), Name = "New rule" }, true)); add.HorizontalAlignment = HorizontalAlignment.Left; add.Margin = new Thickness(0, 0, 0, 12);
             sp.Children.Add(add);
             foreach (var r in c.P.Rules.ToList())
             {
                 var rr = r; var row = new DockPanel();
                 var b = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(b, Dock.Right);
                 b.Children.Add(Ui.Switch(r.On ? "On" : "Off", r.On, on => { rr.On = on; c.P.Save(); w.Show("rules"); }));
-                b.Children.Add(Ui.Btn("Edit", () => EditRule(w, rr, false)));
+                b.Children.Add(Ui.Ghost("Edit", () => EditRule(w, rr, false)));
                 b.Children.Add(Ui.Danger("Delete", () => { if (!Dialogs.Confirm(w, "Delete the rule \"" + rr.Name + "\"?", "Mail it already sorted stays where it is.", "Delete", true)) return; lock (c.P) c.P.Rules.Remove(rr); c.P.Save(); w.Show("rules"); }));
                 row.Children.Add(b);
                 var info = new StackPanel(); info.Children.Add(Ui.T(r.Name, 13.5, true)); info.Children.Add(Ui.Muted(Rules.Describe(r) + (r.Hits > 0 ? "   (used " + r.Hits + " times)" : ""), 12));
@@ -219,8 +219,8 @@ namespace HallowEmail
             {
                 var rr = r; var row = new DockPanel();
                 var b = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(b, Dock.Right);
-                if (r.Header != null) b.Children.Add(Ui.Btn("Unsubscribe", () => UnsubscribeOne(w, rr.Sender, rr.Name, rr.Header, rr.Post, rr.Account), true));
-                b.Children.Add(Ui.Btn("Archive automatically", () => { var rule = new Rule { Id = Guid.NewGuid().ToString("N").Substring(0, 10), Name = "Archive " + rr.Sender, From = rr.Sender, SkipInbox = true, MarkRead = true }; lock (c.P) c.P.Rules.Add(rule); c.P.Save(); w.Say("New mail from " + rr.Sender + " will be archived and marked read."); }));
+                if (r.Header != null) b.Children.Add(Ui.Btn("Unsubscribe", () => UnsubscribeOne(w, rr.Sender, rr.Name, rr.Header, rr.Post, rr.Account)));
+                b.Children.Add(Ui.Ghost("Archive automatically", () => { var rule = new Rule { Id = Guid.NewGuid().ToString("N").Substring(0, 10), Name = "Archive " + rr.Sender, From = rr.Sender, SkipInbox = true, MarkRead = true }; lock (c.P) c.P.Rules.Add(rule); c.P.Save(); w.Say("New mail from " + rr.Sender + " will be archived and marked read."); }));
                 row.Children.Add(b);
                 var info = new StackPanel();
                 info.Children.Add(new TextBlock { Text = (r.Name ?? r.Sender), FontWeight = FontWeights.SemiBold, FontSize = 13 });
@@ -286,23 +286,23 @@ namespace HallowEmail
                     if (t.Result.Item1 == null) { msg.Text = t.Result.Item2; msg.Foreground = Ui.R("Red"); return; }
                     P.CfZoneId = t.Result.Item1; P.Save(); msg.Text = "Connected to " + zone + "."; msg.Foreground = Ui.R("Green");
                 }, TaskScheduler.FromCurrentSynchronizationContext());
-            }, true);
+            });
             save.HorizontalAlignment = HorizontalAlignment.Left;
             sp.Children.Add(Section("Cloudflare (off until a token is set)", g, save, msg));
             // the addresses
             var list = new StackPanel();
             var note = Ui.Field(""); note.ToolTip = "What it's for, e.g. the shop's name - it becomes part of the address";
-            var create = Ui.Btn("Create masked address", () => CreateMasked(w, note.Text), true);
+            var create = Ui.Btn("Create masked address", () => CreateMasked(w, note.Text));
             create.IsEnabled = Secrets.Has("cf") && !string.IsNullOrEmpty(P.CfZoneId) || Snap.On;
             list.Children.Add(new DockPanel { Children = { create, note } }); DockPanel.SetDock(create, Dock.Right); create.Margin = new Thickness(8, 0, 0, 0);
             foreach (var m in P.MaskedAddresses.OrderByDescending(x => x.Created).ToList())
             {
                 var mm = m; var r = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
                 var b = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(b, Dock.Right);
-                b.Children.Add(Ui.Btn("Copy", () => { try { if (!Snap.On) Clipboard.SetText(mm.Address); } catch { } w.Say("Copied " + mm.Address); }));
+                b.Children.Add(Ui.Ghost("Copy", () => { try { if (!Snap.On) Clipboard.SetText(mm.Address); } catch { } w.Say("Copied " + mm.Address); }));
                 if (!m.Off) b.Children.Add(Ui.Danger("Turn off", () => TurnOffMasked(w, mm)));
                 r.Children.Add(b);
-                var info = new StackPanel(); info.Children.Add(new TextBlock { Text = m.Address, FontFamily = Ui.Mono, FontSize = 12.5, Foreground = Ui.R(m.Off ? "Faint" : "Text") });
+                var info = new StackPanel(); info.Children.Add(new TextBlock { Text = m.Address, FontSize = 12.5, Foreground = Ui.R(m.Off ? "Faint" : "Text") });
                 info.Children.Add(Ui.Muted((m.Note ?? "") + (m.Off ? "  (off - mail to it bounces)" : "") + "  -  made " + (m.Created ?? "").Replace("T", " "), 11.5));
                 r.Children.Add(info); list.Children.Add(r);
             }
@@ -344,8 +344,8 @@ namespace HallowEmail
             {
                 var qq = q; var row = new DockPanel();
                 var b = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(b, Dock.Right);
-                b.Children.Add(Ui.Btn("Send now", () => { qq.SendAt = DateTime.Now.ToString("o"); qq.Tries = 0; qq.Error = null; c.P.Save(); w.Say("Sending..."); }));
-                b.Children.Add(Ui.Btn("Edit (take it out)", () => { if (c.E.Undo(qq.Id)) ComposeWindow.Reopen(c, qq); w.Show("outbox"); }));
+                b.Children.Add(Ui.Ghost("Send now", () => { qq.SendAt = DateTime.Now.ToString("o"); qq.Tries = 0; qq.Error = null; c.P.Save(); w.Say("Sending..."); }));
+                b.Children.Add(Ui.Ghost("Edit (take it out)", () => { if (c.E.Undo(qq.Id)) ComposeWindow.Reopen(c, qq); w.Show("outbox"); }));
                 row.Children.Add(b);
                 var info = new StackPanel(); info.Children.Add(Ui.T(qq.Subject ?? "(no subject)", 13, true)); var a = c.P.Find(qq.Account);
                 info.Children.Add(Ui.Muted("To " + qq.To + "  |  " + DateTime.Parse(qq.SendAt).ToString("ddd d MMM HH:mm") + (a != null ? "  |  from " + a.Display : "") + (qq.Error != null ? "  |  last try failed: " + qq.Error : ""), 11.5));

@@ -86,25 +86,26 @@ namespace HallowEmail
         {
             if (fromBox != null) Collect();
             Ui.Restyle(this);
-            var root = new DockPanel { Margin = new Thickness(18, 14, 18, 14) };
-            // buttons
-            var bar = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
+            var root = new DockPanel { Margin = new Thickness(20, 16, 20, 16) };
+            // buttons (1.2): Send is the one accent action; Save draft / Send later are quiet; Discard sits apart on the left
+            var bar = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
+            var discard = Ui.Ghost("Discard", () => { sentOrDiscarded = true; Close(); }); discard.Margin = new Thickness(-10, 0, 12, 0); DockPanel.SetDock(discard, Dock.Left); bar.Children.Add(discard);
             msg = new TextBlock { Foreground = Ui.R("Muted"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
             var right = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(right, Dock.Right);
-            right.Children.Add(Ui.Btn("Discard", () => { sentOrDiscarded = true; Close(); }));
-            right.Children.Add(Ui.Btn("Save draft", () => SaveDraft(true)));
-            right.Children.Add(Ui.Btn("Send later...", SendLater));
-            var send = Ui.Btn("Send", () => Send(null), true); send.Margin = new Thickness(0); send.MinWidth = 90; right.Children.Add(send);
+            right.Children.Add(Ui.Ghost("Save draft", () => SaveDraft(true)));
+            right.Children.Add(Ui.Ghost("Send later...", SendLater));
+            var send = Ui.Btn("Send", () => Send(null), true); send.Margin = new Thickness(8, 0, 0, 0); send.MinWidth = 96; send.Padding = new Thickness(16, 8, 16, 8); right.Children.Add(send);
             bar.Children.Add(right); bar.Children.Add(msg);
             DockPanel.SetDock(bar, Dock.Bottom); root.Children.Add(bar);
             // fields
             var grid = new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) }); grid.ColumnDefinitions.Add(new ColumnDefinition());
             int row = 0;
-            Action<string, FrameworkElement> line = (label, el) =>
+            Func<string, FrameworkElement, TextBlock> line = (label, el) =>
             {
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 var t = Ui.Muted(label, 12.5); t.VerticalAlignment = VerticalAlignment.Center; Grid.SetRow(t, row); grid.Children.Add(t);
-                el.Margin = new Thickness(0, 0, 0, 6); Grid.SetRow(el, row); Grid.SetColumn(el, 1); grid.Children.Add(el); row++;
+                el.Margin = new Thickness(0, 0, 0, 8); Grid.SetRow(el, row); Grid.SetColumn(el, 1); grid.Children.Add(el); row++;
+                return t;
             };
             fromBox = new ComboBox { Style = Ui.S("Combo") };
             foreach (var a in c.P.Accounts) { foreach (var addr in new[] { a.Email }.Concat(a.SendAs ?? new List<string>())) fromBox.Items.Add(new ComboBoxItem { Content = (a.Name ?? "") + " <" + addr + ">" + (c.P.Accounts.Count > 1 ? "   (" + a.Display + ")" : ""), Tag = a.Id + "|" + addr, Style = Ui.S("ComboItem") }); }
@@ -112,48 +113,62 @@ namespace HallowEmail
             if (fromBox.SelectedItem == null) foreach (ComboBoxItem it in fromBox.Items) if (((string)it.Tag).StartsWith(st.Account + "|")) { fromBox.SelectedItem = it; break; }
             if (fromBox.SelectedItem == null && fromBox.Items.Count > 0) fromBox.SelectedIndex = 0;
             line("From", fromBox);
-            to = Ui.Field(st.To); line("To", to);
-            cc = Ui.Field(st.Cc); line("Cc", cc);
-            bcc = Ui.Field(st.Bcc); line("Bcc", bcc);
-            subject = Ui.Field(st.Subject); subject.FontFamily = (FontFamily)Application.Current.FindResource("BodyFont"); line("Subject", subject);
+            // To, with Cc / Bcc folded away until they're wanted (or already filled in)
+            to = Ui.Field(st.To);
+            var toRow = new DockPanel();
+            var ccBtn = Ui.Ghost("Cc / Bcc", null, "Add Cc and Bcc"); ccBtn.Margin = new Thickness(6, 0, 0, 0); DockPanel.SetDock(ccBtn, Dock.Right); toRow.Children.Add(ccBtn); toRow.Children.Add(to);
+            line("To", toRow);
+            cc = Ui.Field(st.Cc); var ccLabel = line("Cc", cc);
+            bcc = Ui.Field(st.Bcc); var bccLabel = line("Bcc", bcc);
+            Action<bool> showCc = on => { foreach (var x in new FrameworkElement[] { cc, ccLabel, bcc, bccLabel }) x.Visibility = on ? Visibility.Visible : Visibility.Collapsed; ccBtn.Visibility = on ? Visibility.Collapsed : Visibility.Visible; };
+            showCc(ccShown || !string.IsNullOrWhiteSpace(st.Cc) || !string.IsNullOrWhiteSpace(st.Bcc));
+            ccBtn.Click += (o, e) => { ccShown = true; showCc(true); cc.Focus(); };
+            subject = Ui.Field(st.Subject); line("Subject", subject);
             DockPanel.SetDock(grid, Dock.Top); root.Children.Add(grid);
-            // toolbar
-            var tools = new WrapPanel { Margin = new Thickness(0, 2, 0, 6) };
-            richToggle = new ToggleButton { Style = Ui.S("Chip"), Content = "Rich text", IsChecked = st.Rich, Margin = new Thickness(0, 0, 10, 0), ToolTip = "Off = plain text only" };
+            // toolbar: quiet formatting buttons, Attach / Signature, and the Rich text switch on the right
+            var tools = new DockPanel { Margin = new Thickness(-8, 2, 0, 8) };
+            richToggle = new ToggleButton { Style = Ui.S("Pill"), Content = "Rich text", IsChecked = st.Rich, ToolTip = "Off = plain text only" };
             richToggle.Click += (o, e) => { Collect(); st.Rich = richToggle.IsChecked == true; if (!st.Rich) { st.Text = st.Text ?? Privacy.ToText(st.Html ?? ""); } else if (string.IsNullOrEmpty(st.Html)) st.Html = TextToHtml(st.Text); Rebuild(); };
-            tools.Children.Add(richToggle);
+            DockPanel.SetDock(richToggle, Dock.Right); tools.Children.Add(richToggle);
+            var tl = new WrapPanel();
             if (st.Rich)
             {
-                foreach (var f in new[] { new object[] { "B", EditingCommands.ToggleBold, FontWeights.Bold }, new object[] { "I", EditingCommands.ToggleItalic, FontWeights.Normal }, new object[] { "U", EditingCommands.ToggleUnderline, FontWeights.Normal }, new object[] { "List", EditingCommands.ToggleBullets, FontWeights.Normal } })
+                foreach (var f in new[] { new object[] { "B", EditingCommands.ToggleBold, FontWeights.Bold, "Bold (Ctrl+B)" }, new object[] { "I", EditingCommands.ToggleItalic, FontWeights.Normal, "Italic (Ctrl+I)" }, new object[] { "U", EditingCommands.ToggleUnderline, FontWeights.Normal, "Underline (Ctrl+U)" }, new object[] { "List", EditingCommands.ToggleBullets, FontWeights.Normal, "Bullet list" } })
                 {
                     var cmd = (RoutedUICommand)f[1];
-                    var b = new Button { Style = Ui.S("Btn"), Content = f[0], FontWeight = (FontWeight)f[2], MinWidth = 30, Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(8, 3, 8, 3) };
+                    var b = new Button { Style = Ui.S("Ghost"), Content = f[0], FontWeight = (FontWeight)f[2], MinWidth = 30, Margin = new Thickness(0, 0, 2, 0), Padding = new Thickness(8, 5, 8, 5), ToolTip = f[3] };
                     if ((string)f[0] == "I") b.FontStyle = FontStyles.Italic;
+                    if ((string)f[0] == "U") b.Content = new TextBlock { Text = "U", TextDecorations = TextDecorations.Underline };
                     b.Click += (o, e) => { cmd.Execute(null, rich); rich.Focus(); };
-                    tools.Children.Add(b);
+                    tl.Children.Add(b);
                 }
+                tl.Children.Add(new Border { Width = 1, Height = 18, Background = Ui.R("LineDim"), Margin = new Thickness(6, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
             }
-            var attach = Ui.Btn("Attach...", AddFile); attach.Margin = new Thickness(10, 0, 4, 0); tools.Children.Add(attach);
-            var sig = Ui.Btn("Signature", InsertSignature); tools.Children.Add(sig);
+            tl.Children.Add(Ui.Ghost("Attach...", AddFile));
+            tl.Children.Add(Ui.Ghost("Signature", InsertSignature));
+            tools.Children.Add(tl);
             DockPanel.SetDock(tools, Dock.Top); root.Children.Add(tools);
             files = new WrapPanel(); DockPanel.SetDock(files, Dock.Bottom); root.Children.Add(files); ShowFiles();
-            // the editor
+            // the editor: a rounded field, no inner frame
+            var frame = new Border { Background = Ui.R("FieldBg"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(6) };
             if (st.Rich)
             {
-                rich = new RichTextBox { Background = Ui.R("Well"), Foreground = Ui.R("Text"), BorderBrush = Ui.R("Line"), Padding = new Thickness(10), FontSize = 14, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, AcceptsTab = true, CaretBrush = Ui.R("AccentBrush"), FontFamily = (FontFamily)Application.Current.FindResource("BodyFont") };
+                rich = new RichTextBox { Background = Brushes.Transparent, Foreground = Ui.R("Text"), BorderThickness = new Thickness(0), Padding = new Thickness(8), FontSize = 14, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, AcceptsTab = true, CaretBrush = Ui.R("AccentBrush"), FontFamily = (FontFamily)Application.Current.FindResource("BodyFont") };
                 rich.Document = HtmlToDoc(st.Html ?? TextToHtml(st.Text ?? Sig(true)));
                 rich.Document.Foreground = Ui.R("Text"); rich.TextChanged += (o, e) => dirty = true;
-                root.Children.Add(rich); plain = null;
+                frame.Child = rich; plain = null;
             }
             else
             {
-                plain = new TextBox { Text = st.Text ?? Sig(false), AcceptsReturn = true, AcceptsTab = true, TextWrapping = TextWrapping.Wrap, Background = Ui.R("Well"), Foreground = Ui.R("Text"), BorderBrush = Ui.R("Line"), Padding = new Thickness(10), FontSize = 14, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, CaretBrush = Ui.R("AccentBrush") };
+                plain = new TextBox { Text = st.Text ?? Sig(false), AcceptsReturn = true, AcceptsTab = true, TextWrapping = TextWrapping.Wrap, Background = Brushes.Transparent, Foreground = Ui.R("Text"), BorderThickness = new Thickness(0), Padding = new Thickness(8), FontSize = 14, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, CaretBrush = Ui.R("AccentBrush") };
                 plain.TextChanged += (o, e) => dirty = true;
-                root.Children.Add(plain); rich = null;
+                frame.Child = plain; rich = null;
             }
+            root.Children.Add(frame);
             foreach (var t in new[] { to, cc, bcc, subject }) t.TextChanged += (o, e) => dirty = true;
             Content = root;
         }
+        bool ccShown;
         string Sig(bool forHtml)
         {
             var a = c.P.Find(st.Account); if (a == null || string.IsNullOrEmpty(a.Signature)) return "";
@@ -193,9 +208,9 @@ namespace HallowEmail
             {
                 var ff = f; var sp = new StackPanel { Orientation = Orientation.Horizontal };
                 sp.Children.Add(Icons.WithText("paperclip", f[0] + "  (" + (f[1].Length * 3 / 4 / 1024) + " KB)", 11, Ui.R("Text")));
-                var x = new Button { Style = Ui.S("Btn"), Content = "x", Padding = new Thickness(5, 1, 5, 1), Margin = new Thickness(6, 0, 0, 0), ToolTip = "Remove" };
+                var x = Ui.IconBtn("Remove", null, "Remove this attachment"); x.Padding = new Thickness(5); x.Margin = new Thickness(4, -2, -2, -2);
                 x.Click += (o, e) => { st.Files.Remove(ff); ShowFiles(); }; sp.Children.Add(x);
-                files.Children.Add(new Border { Child = sp, Background = Ui.R("PanelHi"), Padding = new Thickness(8, 4, 6, 4), Margin = new Thickness(0, 6, 6, 0), CornerRadius = new CornerRadius(3) });
+                files.Children.Add(new Border { Child = sp, Background = Ui.R("PanelHi"), Padding = new Thickness(10, 4, 4, 4), Margin = new Thickness(0, 8, 6, 0), CornerRadius = new CornerRadius(8) });
             }
         }
         string Check(Account a)

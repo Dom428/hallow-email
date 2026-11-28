@@ -23,9 +23,12 @@ namespace HallowEmail
         MailItem item; BodyView body; CleanHtml clean; bool remoteOk;
         WebView2 web; bool webReady; static bool? webAvailable; static CoreWebView2Environment env;
         public string LastHtml;   // tests / snap
+        ScrollViewer notes;
         public Reader(MainWindow w)
         {
             this.w = w; c = w.c;
+            Root.Background = Ui.R("Panel");   // the reader sits on the lighter surface (no line between it and the list)
+            Root.SizeChanged += (s, e) => { if (notes != null) notes.MaxHeight = Math.Max(300, Root.ActualHeight * 0.62); };
             Root.Children.Add(Empty());
         }
         FrameworkElement Empty()
@@ -33,7 +36,7 @@ namespace HallowEmail
             var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
             var ic = Icons.Make("envelope-open", 42, Ui.R("Faint")); ic.Margin = new Thickness(0, 0, 0, 12); sp.Children.Add(ic);
             sp.Children.Add(new TextBlock { Text = "Pick a message to read it", Foreground = Ui.R("Muted"), HorizontalAlignment = HorizontalAlignment.Center });
-            sp.Children.Add(new TextBlock { Text = "Remote images and trackers stay blocked until you allow them.", Foreground = Ui.R("Faint"), FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) });
+            sp.Children.Add(new TextBlock { Text = "Remote images and trackers stay blocked until you allow them.", Foreground = Ui.R("Muted"), FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) });
             return sp;
         }
         public static bool WebView2Available()
@@ -57,45 +60,70 @@ namespace HallowEmail
         void Build(MailItem m, List<MailItem> conv, bool firstTime)
         {
             Root.Children.Clear();
-            var top = new StackPanel { Margin = new Thickness(20, 14, 20, 8) };
-            // actions
-            var acts = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
-            acts.Children.Add(Ui.Btn("Reply", () => ComposeWindow.Reply(c, m, false)));
-            acts.Children.Add(Ui.Btn("Reply all", () => ComposeWindow.Reply(c, m, true)));
-            acts.Children.Add(Ui.Btn("Forward", () => ComposeWindow.Forward(c, m, body)));
-            acts.Children.Add(Ui.Btn("Archive", () => w.Act(() => c.E.Archive(m))));
-            acts.Children.Add(Ui.Btn("Delete", () => w.Act(() => c.E.Trash(m))));
+            var top = new StackPanel { Margin = new Thickness(24, 14, 24, 8) };
+            // actions (1.2): Reply / Reply all / Forward as quiet text buttons on the left; Archive, Delete, Snooze and the More menu
+            // as icon buttons on the right. Spam, labels, moving and the rest are in More; the star sits next to the subject.
             bool inJunk = w.Page == "spam" || !string.IsNullOrEmpty(m.SpamWhy) && m.Folder.ToLowerInvariant().Contains("junk") || m.Folder.ToLowerInvariant().Contains("spam");
-            acts.Children.Add(inJunk ? Ui.Btn("Not spam", () => w.Act(() => c.E.MarkSpam(m, false))) : Ui.Btn("Spam", () => w.Act(() => c.E.MarkSpam(m, true))));
-            acts.Children.Add(Ui.Btn(m.Flagged ? "Unstar" : "Star", () => { c.E.SetStar(m, !m.Flagged); Build(m, conv, firstTime); }));
-            var snooze = Ui.Btn("Snooze", null); snooze.Click += (s, e) => SnoozeMenu(snooze, m); acts.Children.Add(snooze);
-            var more = Ui.Btn("More", null); more.Click += (s, e) => MoreMenu(more, m); acts.Children.Add(more);
-            top.Children.Add(acts);
+            var bar = new DockPanel { Margin = new Thickness(-10, 0, -8, 12) };
+            var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top }; DockPanel.SetDock(right, Dock.Right);
+            right.Children.Add(Ui.IconBtn("Archive", () => w.Act(() => c.E.Archive(m)), "Archive (E)"));
+            right.Children.Add(Ui.IconBtn("Delete", () => w.Act(() => c.E.Trash(m)), "Delete - to Trash (Del)"));
+            var snooze = Ui.IconBtn("Snooze", null, "Snooze"); snooze.Click += (s, e) => SnoozeMenu(snooze, m); right.Children.Add(snooze);
+            var more = Ui.IconBtn("More actions", null); more.Click += (s, e) => MoreMenu(more, m, inJunk); right.Children.Add(more);
+            bar.Children.Add(right);
+            var acts = new WrapPanel();
+            acts.Children.Add(Ui.Ghost("Reply", () => ComposeWindow.Reply(c, m, false), "Reply (Ctrl+R)"));
+            acts.Children.Add(Ui.Ghost("Reply all", () => ComposeWindow.Reply(c, m, true)));
+            acts.Children.Add(Ui.Ghost("Forward", () => ComposeWindow.Forward(c, m, body)));
+            if (inJunk) acts.Children.Add(Ui.Ghost("Not spam", () => w.Act(() => c.E.MarkSpam(m, false))));
+            bar.Children.Add(acts);
+            top.Children.Add(bar);
             if (m.Screened)
             {
                 var scr = new WrapPanel();
-                scr.Children.Add(new TextBlock { Text = "First mail from " + m.FromAddr + ". Let them in?", VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 10, 0) });
-                scr.Children.Add(Ui.Btn("Yes, let them in", () => PageBuilder.ScreenerAnswer(w, m, true), true));
-                scr.Children.Add(Ui.Btn("No - archive their mail", () => PageBuilder.ScreenerAnswer(w, m, false)));
-                top.Children.Add(Bar(scr, "Lilac", "LilacBg"));
+                scr.Children.Add(new TextBlock { Text = "First mail from " + m.FromAddr + ". Let them in?", VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 10, 0), TextWrapping = TextWrapping.Wrap });
+                scr.Children.Add(Ui.Btn("Yes, let them in", () => PageBuilder.ScreenerAnswer(w, m, true)));
+                scr.Children.Add(Ui.Ghost("No - archive their mail", () => PageBuilder.ScreenerAnswer(w, m, false)));
+                var sb = Bar(scr, "Lilac", "Bg"); sb.Margin = new Thickness(0, 0, 0, 14); top.Children.Add(sb);
             }
-            top.Children.Add(new TextBlock { Text = string.IsNullOrEmpty(m.Subject) ? "(no subject)" : m.Subject, FontSize = 18, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+            // the subject, with the star beside it
+            var subj = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
+            var star = Ui.IconBtn(m.Flagged ? "Remove star" : "Star", () => { c.E.SetStar(m, !m.Flagged); Build(m, conv, firstTime); });
+            star.Foreground = Ui.R(m.Flagged ? "Amber" : "Muted"); star.VerticalAlignment = VerticalAlignment.Top; star.Margin = new Thickness(8, 0, -8, 0); DockPanel.SetDock(star, Dock.Right); subj.Children.Add(star);
+            subj.Children.Add(new TextBlock { Text = string.IsNullOrEmpty(m.Subject) ? "(no subject)" : m.Subject, FontSize = 20, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            top.Children.Add(subj);
+            // who: an initial, the name, the address and the date
+            var who = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var shown = string.IsNullOrEmpty(m.FromName) ? m.FromAddr ?? "" : m.FromName;
+            var init = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(18), Background = Ui.R("PanelHi"), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top,
+                Child = new TextBlock { Text = shown.Length > 0 ? shown.Substring(0, 1).ToUpperInvariant() : "?", FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Ui.R("TextSoft"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            DockPanel.SetDock(init, Dock.Left); who.Children.Add(init);
+            var date = Ui.Muted(m.When.ToString("ddd d MMM yyyy, HH:mm"), 11.5); date.Margin = new Thickness(12, 2, 0, 0); date.TextWrapping = TextWrapping.NoWrap; DockPanel.SetDock(date, Dock.Right); who.Children.Add(date);
+            var wsp = new StackPanel();
             var from = new WrapPanel();
-            from.Children.Add(new TextBlock { Text = string.IsNullOrEmpty(m.FromName) ? m.FromAddr : m.FromName, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 6, 0) });
-            from.Children.Add(new TextBlock { Text = "<" + m.FromAddr + ">", Foreground = Ui.R("Muted"), FontFamily = Ui.Mono, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
-            top.Children.Add(from);
+            from.Children.Add(new TextBlock { Text = shown, FontWeight = FontWeights.SemiBold, FontSize = 13, Margin = new Thickness(0, 0, 6, 0) });
+            from.Children.Add(new TextBlock { Text = m.FromAddr ?? "", Foreground = Ui.R("Muted"), FontSize = 12, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 1) });
+            wsp.Children.Add(from);
             var acc = c.P.Find(m.Account);
-            top.Children.Add(Ui.Muted("To " + (m.To ?? "") + (string.IsNullOrEmpty(m.Cc) ? "" : "  Cc " + m.Cc) + "   " + m.When.ToString("ddd d MMM yyyy, HH:mm") + (acc != null && c.P.Accounts.Count > 1 ? "   in " + acc.Display : ""), 11.5, 6));
+            var to = Ui.Muted("To " + (m.To ?? "") + (string.IsNullOrEmpty(m.Cc) ? "" : "  Cc " + m.Cc) + (acc != null && c.P.Accounts.Count > 1 ? "   in " + acc.Display : ""), 11.5, 0); to.Margin = new Thickness(0, 2, 0, 0);
+            wsp.Children.Add(to);
+            who.Children.Add(wsp);
+            top.Children.Add(who);
             var labels = c.E.LabelsOf(m);
-            if (labels.Count > 0) { var lp = new WrapPanel(); foreach (var l in labels) lp.Children.Add(Ui.Pill(l, "AccentBrush", "AccentGlow")); top.Children.Add(lp); }
+            if (labels.Count > 0) { var lp = new WrapPanel { Margin = new Thickness(48, 0, 0, 4) }; foreach (var l in labels) lp.Children.Add(Ui.Pill(l, "Lilac", "LilacBg")); top.Children.Add(lp); }
             // the conversation
             if (conv != null && conv.Count > 1)
             {
-                var cp = new StackPanel { Margin = new Thickness(0, 6, 0, 4) };
-                cp.Children.Add(Ui.Caps(conv.Count + " messages in this conversation", 10));
+                var cp = new StackPanel { Margin = new Thickness(0, 8, 0, 4) };
+                var cap = Ui.Caps(conv.Count + " messages in this conversation"); cap.Margin = new Thickness(0, 0, 0, 4); cp.Children.Add(cap);
                 foreach (var x in conv.Take(12))
                 {
-                    var xx = x; var b = new Button { Style = Ui.S("Head"), HorizontalContentAlignment = HorizontalAlignment.Left, Content = (x.Key == m.Key ? "> " : "   ") + x.Sender + " - " + MainWindow.When(x.When) + (x.Seen ? "" : "  (new)"), FontWeight = x.Key == m.Key ? FontWeights.SemiBold : FontWeights.Normal };
+                    var xx = x; bool cur = x.Key == m.Key;
+                    var line = new DockPanel();
+                    var d = new TextBlock { Text = MainWindow.When(x.When), Foreground = Ui.R("Muted"), Margin = new Thickness(12, 0, 0, 0) }; DockPanel.SetDock(d, Dock.Right); line.Children.Add(d);
+                    line.Children.Add(new TextBlock { Text = x.Sender + (x.Seen ? "" : "  (new)"), FontWeight = cur || !x.Seen ? FontWeights.SemiBold : FontWeights.Normal, Foreground = Ui.R(cur ? "Text" : "TextSoft"), TextTrimming = TextTrimming.CharacterEllipsis });
+                    var b = new Button { Style = Ui.S("Head"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = line, Margin = new Thickness(-8, 0, -8, 0) };
+                    if (cur) b.Background = Ui.R("PanelHi");
                     b.Click += (s, e) => { w.Current = xx.Key; Show(xx, conv); };
                     cp.Children.Add(b);
                 }
@@ -121,10 +149,10 @@ namespace HallowEmail
                 var imgs = clean.RemoteImages - clean.Trackers;
                 if (!remoteOk && imgs > 0) msg += " - " + imgs + " remote image" + (imgs == 1 ? "" : "s") + " blocked";
                 else if (remoteOk) msg += " - images from this sender are on";
-                var pdp = new DockPanel(); var sh = Icons.Make("shield-halved", 13, Ui.R("Green")); sh.Margin = new Thickness(0, 0, 8, 0); pdp.Children.Add(sh); pdp.Children.Add(Ui.T(msg, 12, false, Ui.R("Text")));
+                var pdp = new DockPanel(); var sh = Icons.Make("shield-halved", 13, Ui.R("Green")); sh.Margin = new Thickness(0, 0, 8, 0); pdp.Children.Add(sh); var pt = Ui.T(msg, 12, false, Ui.R("Text")); pt.VerticalAlignment = VerticalAlignment.Center; pdp.Children.Add(pt); pdp.VerticalAlignment = VerticalAlignment.Center;
                 pv.Children.Add(pdp);
-                if (!remoteOk && imgs > 0) { var lb = Ui.Btn("Load images from this sender", () => SetImages(m, true, conv, firstTime)); lb.Margin = new Thickness(12, 0, 0, 0); pv.Children.Add(lb); }
-                else if (remoteOk) { var lb = Ui.Btn("Block images again", () => SetImages(m, false, conv, firstTime)); lb.Margin = new Thickness(12, 0, 0, 0); pv.Children.Add(lb); }
+                if (!remoteOk && imgs > 0) { var lb = Ui.Ghost("Load images from this sender", () => SetImages(m, true, conv, firstTime)); lb.Margin = new Thickness(8, -5, 0, -5); pv.Children.Add(lb); }
+                else if (remoteOk) { var lb = Ui.Ghost("Block images again", () => SetImages(m, false, conv, firstTime)); lb.Margin = new Thickness(8, -5, 0, -5); pv.Children.Add(lb); }
                 top.Children.Add(Bar(pv, "Green", "GreenBg"));
                 var mm = clean.Mismatches;
                 if (mm.Count > 0) top.Children.Add(Bar(Ui.T(mm.Count + " link" + (mm.Count == 1 ? "" : "s") + " say one site but go to another - e.g. \"" + Trim(mm[0].Text, 40) + "\" really goes to " + mm[0].Host + ". Hover a link to see where it goes.", 12, false, Ui.R("Text")), "Amber", "AmberBg"));
@@ -132,28 +160,31 @@ namespace HallowEmail
             // attachments
             if (body.Attachments.Count > 0)
             {
-                var ap = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+                var ap = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
                 foreach (var a in body.Attachments)
                 {
-                    var aa = a; var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+                    var aa = a; var row = new DockPanel();
                     var btns = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(btns, Dock.Right);
-                    btns.Children.Add(Ui.Btn("Open", () => OpenAttachment(aa)));
-                    btns.Children.Add(Ui.Btn("Save as...", () => SaveAttachment(aa)));
+                    btns.Children.Add(Ui.Ghost("Open", () => OpenAttachment(aa), "Scan with Microsoft Defender and open"));
+                    btns.Children.Add(Ui.Ghost("Save as...", () => SaveAttachment(aa)));
                     row.Children.Add(btns);
-                    var info = new StackPanel();
+                    var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                     info.Children.Add(Icons.WithText(a.Info.Dangerous ? "triangle-exclamation" : "paperclip", a.Name + "  (" + Size(a.Data.Length) + ")", 12, Ui.R(a.Info.Dangerous ? "Red" : "Text")));
                     foreach (var f in a.Info.Flags) info.Children.Add(new TextBlock { Text = f.Text, FontSize = 11.5, Foreground = Ui.R(f.Level == "red" ? "Red" : "Amber"), Margin = new Thickness(19, 0, 0, 0), TextWrapping = TextWrapping.Wrap });
-                    row.Children.Add(info); ap.Children.Add(row);
+                    row.Children.Add(info); ap.Children.Add(new Border { Child = row, Background = Ui.R("Bg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 6, 6, 6), Margin = new Thickness(0, 0, 0, 6) });
                 }
-                top.Children.Add(new Border { Child = ap, BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 6, 0, 0), Margin = new Thickness(0, 4, 0, 0) });
+                top.Children.Add(ap);
             }
-            var topScroll = new ScrollViewer { Content = top, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 360 };
+            var topScroll = new ScrollViewer { Content = top, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = Math.Max(300, Root.ActualHeight * 0.62) };
+            notes = topScroll;   // the notes above the mail get most of a tall pane (see the constructor)
             DockPanel.SetDock(topScroll, Dock.Top); Root.Children.Add(topScroll);
             Root.Children.Add(BodyHost());
         }
         static string Trim(string s, int n) { s = s ?? ""; return s.Length > n ? s.Substring(0, n) + "..." : s; }
         static string Size(long b) { return b < 1024 ? b + " B" : b < 1048576 ? (b / 1024.0).ToString("0") + " KB" : (b / 1048576.0).ToString("0.0") + " MB"; }
-        Border Bar(UIElement child, string fg, string bg) { return new Border { Child = child, Background = Ui.R(bg), BorderBrush = Ui.R(fg), BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 4, 0, 2) }; }
+        // a note above the mail (1.2): rounded, no side rule; good news (green / info) sits on the plain surface with a coloured icon,
+        // only warnings (red / amber) keep their tint
+        Border Bar(UIElement child, string fg, string bg) { return new Border { Child = child, Background = Ui.R(fg == "Green" || fg == "Lilac" ? "Bg" : bg), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 4, 0, 4) }; }
         void SetImages(MailItem m, bool on, List<MailItem> conv, bool first)
         {
             var a = (m.FromAddr ?? "").ToLowerInvariant(); if (a.Length == 0) return;
@@ -167,10 +198,10 @@ namespace HallowEmail
             var html = body.Html != null ? clean.Html : Privacy.TextToHtml(body.Text ?? "", !Program.Light);
             LastHtml = html;
             if (Snap.On || c.S.SafeTextView || !WebView2Available()) return TextView();
-            var host = new Grid { Background = Ui.R("Bg") };
+            var host = new Grid { Background = Ui.R("Panel") };
             if (web == null)
             {
-                web = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(Program.Light ? 0xF6 : 0x1C, Program.Light ? 0xF4 : 0x17, Program.Light ? 0xFA : 0x26) };
+                web = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(Program.Light ? 0xFF : 0x1C, Program.Light ? 0xFF : 0x17, Program.Light ? 0xFF : 0x26) };
                 Init(html);
             }
             else { var p = web.Parent as Panel; if (p != null) p.Children.Remove(web); if (webReady) web.CoreWebView2.NavigateToString(html); }
@@ -180,8 +211,8 @@ namespace HallowEmail
         FrameworkElement TextView()
         {
             var text = body.Text ?? Privacy.ToText(body.Html ?? "");
-            var tb = new TextBox { Text = text, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, BorderThickness = new Thickness(0), Background = Ui.R("Panel"), Foreground = Ui.R("Text"), FontSize = 13.5, Padding = new Thickness(18), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = (FontFamily)Application.Current.FindResource("BodyFont") };
-            return new Border { Child = tb, Margin = new Thickness(20, 4, 20, 16), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1) };
+            var tb = new TextBox { Text = text, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, BorderThickness = new Thickness(0), Background = Ui.R("Panel"), Foreground = Ui.R("Text"), FontSize = 13.5, Padding = new Thickness(0), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = (FontFamily)Application.Current.FindResource("BodyFont") };
+            return new Border { Child = tb, Margin = new Thickness(72, 8, 24, 16) };   // lined up under the sender's name, no frame
         }
         async void Init(string html)
         {
@@ -275,10 +306,11 @@ namespace HallowEmail
             int toMon = ((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7; if (toMon == 0) toMon = 7; add("Next week", now.Date.AddDays(toMon).AddHours(8));
             menu.IsOpen = true;
         }
-        void MoreMenu(Button b, MailItem m)
+        void MoreMenu(Button b, MailItem m, bool inJunk)
         {
             var menu = new ContextMenu { PlacementTarget = b };
             Action<string, Action> add = (t, a) => { var mi = new MenuItem { Header = t }; mi.Click += (s, e) => a(); menu.Items.Add(mi); };
+            add(inJunk ? "Not spam" : "Spam", () => w.Act(() => c.E.MarkSpam(m, !inJunk)));
             add("Mark as unread", () => { c.E.SetSeen(m, false); w.Current = null; w.MailChanged(); });
             add("Move to folder...", () => { var f = Dialogs.PickFolder(w, c, m.Account); if (f != null) w.Act(() => c.E.Move(m, null, f)); });
             add("Add a label...", () => { var l = Dialogs.Ask(w, "Add a label", "A label is kept on this PC (and on the server too when it supports IMAP keywords).", ""); if (string.IsNullOrWhiteSpace(l)) return; c.E.AddLabel(m, l.Trim()); c.P.Save(); c.E.Do(m.Account, cl => c.E.W(m.Account).Keywords(cl, m, new List<string> { l.Trim() })); Show(m, null); });

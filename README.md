@@ -8,6 +8,9 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 1.2:** a cleaner, calmer look matching Hallow Hub - quiet buttons, rounded corners, the accent only on New email and Send,
+unread mail in bold rather than colour, quick actions when you point at a message, and a layout that fits narrow windows.
+
 ![The unified inbox: People, with a conversation open (made-up mailboxes)](docs/inbox.png)
 
 ## What it does
