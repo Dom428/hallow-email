@@ -8,6 +8,8 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 1.2.2:** Update prompts show the full version number (e.g. v1.4.1).
+
 **New in 1.2.1:** Cleaner wording: Hallow's own names on everyday screens; the parts that power it are listed under Settings > About.
 
 **New in 1.2:** a cleaner, calmer look matching Hallow Hub - quiet buttons, rounded corners, the accent only on New email and Send,

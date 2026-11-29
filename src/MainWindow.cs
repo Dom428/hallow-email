@@ -103,7 +103,7 @@ namespace HallowEmail
             DockPanel.SetDock(head, Dock.Top); side.Children.Add(head);
             var foot = new StackPanel { Margin = new Thickness(8, 6, 8, 10) };
             updateBtn = Ui.Btn("Update", () => c.InstallUpdate()); updateBtn.Visibility = c.PendingUpdate == null ? Visibility.Collapsed : Visibility.Visible; updateBtn.HorizontalAlignment = HorizontalAlignment.Left; updateBtn.Margin = new Thickness(8, 0, 0, 8);
-            if (c.PendingUpdate != null) updateBtn.Content = "Update to v" + c.PendingUpdate.Version.ToString(2);
+            if (c.PendingUpdate != null) updateBtn.Content = "Update to v" + Updater.Ver(c.PendingUpdate.Version);
             foot.Children.Add(updateBtn);
             // Settings is always in sight at the bottom; the version sits beside it
             var fr = new DockPanel();

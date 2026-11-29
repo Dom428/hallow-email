@@ -1,7 +1,10 @@
-HALLOW EMAIL 1.2.1 - a private desktop email client, Hallow style
+HALLOW EMAIL 1.2.2 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 1.2.2
+- Update prompts show the full version number (e.g. v1.4.1).
 
 WHAT'S NEW IN 1.2.1
 - Cleaner wording: Hallow's own names on everyday screens; the parts that power it are listed under Settings > About
