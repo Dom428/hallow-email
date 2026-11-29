@@ -149,7 +149,7 @@ namespace HallowEmail
         {
             if (st == null) return "";
             if (st.StartsWith("error")) return "Not connected: " + st.Substring(6).Trim();
-            switch (st) { case "idle": return "Connected - new mail arrives at once (IMAP IDLE)"; case "synced": return "Connected"; case "syncing": return "Checking for mail..."; case "connecting": return "Connecting..."; case "off": return "Off"; }
+            switch (st) { case "idle": return "Connected - new mail arrives at once"; case "synced": return "Connected"; case "syncing": return "Checking for mail..."; case "connecting": return "Connecting..."; case "off": return "Off"; }
             return st;
         }
         static int RoleOrder(string r) { switch (r) { case "inbox": return 0; case "drafts": return 1; case "sent": return 2; case "archive": return 3; case "junk": return 4; case "trash": return 5; default: return 9; } }

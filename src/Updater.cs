@@ -64,7 +64,7 @@ namespace HallowEmail
         public static string Install(GhRelease r)
         {
             var a = r.Zip; if (a == null) return "That release has no zip.";
-            if (string.IsNullOrEmpty(a.Digest) || !a.Digest.StartsWith("sha256:") || a.Digest.Length != 71) return "GitHub didn't give a checksum for the download, so it wasn't installed.";
+            if (string.IsNullOrEmpty(a.Digest) || !a.Digest.StartsWith("sha256:") || a.Digest.Length != 71) return "The update server didn't give a checksum for the download, so it wasn't installed.";
             var dir = Path.Combine(Path.GetTempPath(), MailSettings.TestDir != null ? "HallowEmailUpdateTest" : "HallowEmailUpdate");
             try
             {
@@ -74,7 +74,7 @@ namespace HallowEmail
                 using (var wc = Client()) wc.DownloadFile(a.Url, zip);
                 string hash;
                 using (var f = File.OpenRead(zip)) using (var sha = SHA256.Create()) hash = BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
-                if (hash != a.Digest.Substring(7).ToLowerInvariant()) return "The download didn't match GitHub's checksum, so it wasn't installed.";
+                if (hash != a.Digest.Substring(7).ToLowerInvariant()) return "The download didn't match the update server's checksum, so it wasn't installed.";
                 var x = Path.Combine(dir, "files");
                 ZipFile.ExtractToDirectory(zip, x);
                 var script = Directory.GetFiles(x, "Install.ps1", SearchOption.AllDirectories).FirstOrDefault();

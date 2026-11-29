@@ -399,7 +399,7 @@ namespace HallowEmail.Tests
                 // through the app's own code path, with the token from secrets.dat
                 var p = new Profile(); p.Fix(); p.CfZone = "mydomain.example"; p.CfZoneId = "zone123"; p.CfForwardTo = "me@example.test";
                 Secrets.Set("cf", null); string said = null;
-                Ok(PageBuilder.CreateMaskedFor(p, "shop", s => said = s) != null && said.Contains("Set up Cloudflare"), "cloudflare: off until the token is set");
+                Ok(PageBuilder.CreateMaskedFor(p, "shop", s => said = s) != null && said.Contains("Connect your domain first"), "cloudflare: off until the token is set");
                 Secrets.Set("cf", "cf-test-token");
                 Ok(PageBuilder.CreateMaskedFor(p, "shop", s => said = s) == null && p.MaskedAddresses.Count == 1 && p.MaskedAddresses[0].RuleId == "rule789", "cloudflare: masked address created");
                 var post = http.Requests.Last(r => r[0] == "POST");

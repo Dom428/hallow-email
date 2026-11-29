@@ -114,8 +114,8 @@ namespace HallowEmail
         static string Err(Dictionary<string, object> d, int st)
         {
             object e; if (d.TryGetValue("errors", out e) && e is System.Collections.IEnumerable)
-                foreach (var x in ((System.Collections.IEnumerable)e).OfType<Dictionary<string, object>>()) { var m = Http.Str(x, "message"); if (m != null) return "Cloudflare: " + m; }
-            return "Cloudflare answered " + st + ".";
+                foreach (var x in ((System.Collections.IEnumerable)e).OfType<Dictionary<string, object>>()) { var m = Http.Str(x, "message"); if (m != null) return "Your domain's mail forwarding said no. Details: Cloudflare: " + m; }
+            return "Your domain's mail forwarding said no. Details: Cloudflare answered " + st + ".";
         }
         static bool Ok(Dictionary<string, object> d, int st) { object s; return st >= 200 && st < 300 && d.TryGetValue("success", out s) && s is bool && (bool)s; }
         public static string ZoneId(string token, string domain, out string error)
@@ -129,7 +129,7 @@ namespace HallowEmail
                 if (res == null || res.Count == 0) { error = "Cloudflare doesn't have a zone called " + domain + " for this token."; return null; }
                 return Http.Str((Dictionary<string, object>)res[0], "id");
             }
-            catch (Exception e) { error = "Couldn't reach Cloudflare: " + e.Message; return null; }
+            catch (Exception e) { error = "Couldn't reach your domain's mail forwarding. Details: Cloudflare: " + e.Message; return null; }
         }
         // a new random address on the domain that forwards to your inbox
         public static string NewAlias(string domain, string hint)
@@ -151,13 +151,13 @@ namespace HallowEmail
                 if (!Ok(d, st)) { error = Err(d, st); return null; }
                 var r = d["result"] as Dictionary<string, object>; return Http.Str(r, "id") ?? Http.Str(r, "tag");
             }
-            catch (Exception e) { error = "Couldn't reach Cloudflare: " + e.Message; return null; }
+            catch (Exception e) { error = "Couldn't reach your domain's mail forwarding. Details: Cloudflare: " + e.Message; return null; }
         }
         public static string DeleteRule(string token, string zoneId, string ruleId)
         {
             int st;
             try { var d = Http.Call("DELETE", Api + "/zones/" + zoneId + "/email/routing/rules/" + ruleId, token, null, null, out st); return Ok(d, st) ? null : Err(d, st); }
-            catch (Exception e) { return "Couldn't reach Cloudflare: " + e.Message; }
+            catch (Exception e) { return "Couldn't reach your domain's mail forwarding. Details: Cloudflare: " + e.Message; }
         }
     }
 }

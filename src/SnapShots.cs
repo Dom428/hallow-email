@@ -38,6 +38,8 @@ namespace HallowEmail
             w.Show("inbox"); w.SelectSender("hello@trailhead-weekly.example"); w.Tab = "newsletters"; w.Show("inbox"); w.SelectSender("hello@trailhead-weekly.example"); shot("bulk-select"); w.Selected.Clear();
             w.Tab = "people"; w.Show("inbox"); var q = new Queued { Id = "snap", Subject = "Re: Saturday hike", To = "sam@example.org", SendAt = Now.AddSeconds(8).ToString("o") }; lock (p) p.Outbox.Add(q); w.ShowUndo(q, 8); shot("undo-send"); lock (p) p.Outbox.Clear(); w.TickUndo();
             foreach (var pg in new[] { "settings", "rules", "unsubscribe", "masked" }) { w.Show(pg); shot(pg); }
+            w.Show("settings"); Snap.Save(w, F("settings-full"), 1360, 0);   // 1.2.1: the whole page, down to About
+            w.Show("masked"); Snap.Save(w, F("masked-full"), 1360, 0);
             w.Show("settings"); Snap.Save(w, F("settings-narrow"), 1000, 640);
             lock (p) p.Outbox.Add(new Queued { Id = "later", Account = "acc1", Subject = "Monthly report", To = "team@northwind.example", SendAt = Now.AddDays(1).Date.AddHours(8).ToString("o") });
             w.Show("outbox"); shot("outbox"); lock (p) p.Outbox.Clear();

@@ -165,7 +165,7 @@ namespace HallowEmail
                 {
                     var aa = a; var row = new DockPanel();
                     var btns = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(btns, Dock.Right);
-                    btns.Children.Add(Ui.Ghost("Open", () => OpenAttachment(aa), "Scan with Microsoft Defender and open"));
+                    btns.Children.Add(Ui.Ghost("Open", () => OpenAttachment(aa), "Scan for viruses and open"));
                     btns.Children.Add(Ui.Ghost("Save as...", () => SaveAttachment(aa)));
                     row.Children.Add(btns);
                     var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -271,9 +271,9 @@ namespace HallowEmail
         string TempDir { get { return Path.Combine(MailSettings.Dir, "open"); } }
         void OpenAttachment(AttachPart a)
         {
-            if (a.Info.Dangerous && !Dialogs.Confirm(w, "Open " + a.Name + "?", string.Join("\n", a.Info.Flags.Select(f => "- " + f.Text)) + "\n\nOnly open it if you were expecting it from this sender. It's scanned with Microsoft Defender first.", "Scan and open", true)) return;
+            if (a.Info.Dangerous && !Dialogs.Confirm(w, "Open " + a.Name + "?", string.Join("\n", a.Info.Flags.Select(f => "- " + f.Text)) + "\n\nOnly open it if you were expecting it from this sender. It's scanned for viruses first.", "Scan and open", true)) return;
             string path; try { path = Write(a); } catch (Exception e) { w.Say("Couldn't save it: " + e.Message); return; }
-            w.Say("Scanning " + a.Name + " with Microsoft Defender...");
+            w.Say("Scanning " + a.Name + " for viruses...");
             Task.Factory.StartNew(() => { bool clean; var msg = Defender.Scan(path, out clean); return Tuple.Create(clean, msg); }).ContinueWith(t =>
             {
                 var r = t.Result; w.Say(r.Item2);
@@ -313,7 +313,7 @@ namespace HallowEmail
             add(inJunk ? "Not spam" : "Spam", () => w.Act(() => c.E.MarkSpam(m, !inJunk)));
             add("Mark as unread", () => { c.E.SetSeen(m, false); w.Current = null; w.MailChanged(); });
             add("Move to folder...", () => { var f = Dialogs.PickFolder(w, c, m.Account); if (f != null) w.Act(() => c.E.Move(m, null, f)); });
-            add("Add a label...", () => { var l = Dialogs.Ask(w, "Add a label", "A label is kept on this PC (and on the server too when it supports IMAP keywords).", ""); if (string.IsNullOrWhiteSpace(l)) return; c.E.AddLabel(m, l.Trim()); c.P.Save(); c.E.Do(m.Account, cl => c.E.W(m.Account).Keywords(cl, m, new List<string> { l.Trim() })); Show(m, null); });
+            add("Add a label...", () => { var l = Dialogs.Ask(w, "Add a label", "A label is kept on this PC (and on the server too when your mail server supports labels).", ""); if (string.IsNullOrWhiteSpace(l)) return; c.E.AddLabel(m, l.Trim()); c.P.Save(); c.E.Do(m.Account, cl => c.E.W(m.Account).Keywords(cl, m, new List<string> { l.Trim() })); Show(m, null); });
             add("Create rule from this email...", () => PageBuilder.EditRule(w, Rules.FromMail(m), true));
             foreach (var cat in Sorter.Categories) { var cc = cat; if (cc != (m.Category ?? "people")) add("Always show this sender in " + Sorter.Title(cc), () => w.MoveSender(m, cc)); }
             add("Select all from this sender", () => w.SelectSender(m.FromAddr));

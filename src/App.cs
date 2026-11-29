@@ -18,14 +18,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Email")]
 [assembly: AssemblyProduct("Hallow Email")]
 [assembly: AssemblyDescription("A private desktop email client, Hallow style")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
+[assembly: AssemblyFileVersion("1.2.1.0")]
 
 namespace HallowEmail
 {
     public static class Program
     {
-        public const string Version = "1.2";
+        public const string Version = "1.2.1";
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 
         // MailKit / MimeKit and their helpers sit next to the exe; older references (System.Memory 4.0.1.x etc.) are answered with the copy we ship
@@ -259,14 +259,14 @@ namespace HallowEmail
         GhRelease pending; public GhRelease PendingUpdate { get { return pending; } }
         public void CheckForUpdate(bool manual)
         {
-            if (manual) Say("Checking GitHub for a newer Hallow Email...");
+            if (manual) Say("Checking for a newer Hallow Email...");
             new Thread(() =>
             {
                 var r = Updater.Latest();
                 ui.BeginInvoke(new Action(() =>
                 {
                     S.LastUpdateCheck = DateTime.Now.ToString("o"); S.Save();
-                    if (r == null) { if (manual) Say("Couldn't reach GitHub - try again later."); return; }
+                    if (r == null) { if (manual) Say("Couldn't reach the update server - try again later."); return; }
                     if (!Updater.IsNewer(r)) { if (manual) Say("You have the newest version (v" + Program.Version + ")."); return; }
                     pending = r; if (Main != null) Main.ShowUpdate("Update to v" + r.Version.ToString(2));
                     Say("Hallow Email v" + r.Version.ToString(2) + " is out - click Update.");
@@ -276,7 +276,7 @@ namespace HallowEmail
         public void InstallUpdate()
         {
             if (pending == null) return;
-            if (!Dialogs.Confirm(Main, "Install Hallow Email v" + pending.Version.ToString(2) + "?", "It downloads from GitHub, checks the file and puts the new version in place. Your accounts, mail cache and settings stay." + (P.Outbox.Count > 0 ? " Mail waiting to be sent stays queued." : ""), "Update", false)) return;
+            if (!Dialogs.Confirm(Main, "Install Hallow Email v" + pending.Version.ToString(2) + "?", "It downloads the new version, checks the file and puts the new version in place. Your accounts, mail cache and settings stay." + (P.Outbox.Count > 0 ? " Mail waiting to be sent stays queued." : ""), "Update", false)) return;
             var r = pending; Say("Updating...");
             new Thread(() => { var err = Updater.Install(r); ui.BeginInvoke(new Action(() => Say(err ?? "Installing the update..."))); }) { IsBackground = true }.Start();
         }

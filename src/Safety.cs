@@ -162,7 +162,7 @@ namespace HallowEmail
                 }
                 catch { a.Flags.Add(new Hint("amber", "The archive is password-protected or damaged, so its contents can't be checked.")); }
             }
-            else if (Archive.Contains(ext)) a.Flags.Add(new Hint("amber", "Archive (" + ext + ") - its contents can't be checked here; Defender scans it before it opens."));
+            else if (Archive.Contains(ext)) a.Flags.Add(new Hint("amber", "Archive (" + ext + ") - its contents can't be checked here; it's scanned for viruses before it opens."));
             return a;
         }
     }
@@ -199,14 +199,14 @@ namespace HallowEmail
         {
             var names = Regex.Matches(output ?? "", @"Threat\s*:\s*(.+)").Cast<Match>().Select(m => m.Groups[1].Value.Trim()).Distinct().ToList();
             clean = false;
-            if (exit == 2 || names.Count > 0) return "Microsoft Defender found something: " + (names.Count > 0 ? string.Join(", ", names) : "a threat") + ". It wasn't opened.";
-            if (exit == 0) { clean = true; return "Microsoft Defender found nothing in it."; }
-            return "Microsoft Defender couldn't scan it (code " + exit + "), so it wasn't opened.";
+            if (exit == 2 || names.Count > 0) return "The virus scan found something: " + (names.Count > 0 ? string.Join(", ", names) : "a threat") + ". It wasn't opened.";
+            if (exit == 0) { clean = true; return "The virus scan found nothing in it."; }
+            return "The virus scan couldn't check it, so it wasn't opened. Details: Microsoft Defender code " + exit + ".";
         }
         public static string Scan(string file, out bool clean)
         {
             clean = false;
-            var exe = Find(); if (exe == null) return "Microsoft Defender's scanner wasn't found on this PC, so the attachment wasn't opened.";
+            var exe = Find(); if (exe == null) return "The Windows virus scanner wasn't found on this PC, so the attachment wasn't opened. Details: Microsoft Defender's MpCmdRun.exe is missing.";
             try
             {
                 var psi = new ProcessStartInfo(exe, Args(file)) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };

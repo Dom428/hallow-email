@@ -43,7 +43,7 @@ namespace HallowEmail
         static FrameworkElement Settings(MainWindow w)
         {
             var c = w.c; var S = c.S;
-            var sp = Panel("Settings", "Everything Hallow Email keeps is on this PC: mail cache, accounts, rules and the spam filter are encrypted (Windows DPAPI for this user).");
+            var sp = Panel("Settings", "Everything Hallow Email keeps is on this PC: mail cache, accounts, rules and the spam filter are encrypted with a key only your Windows user can open.");
             // accounts
             var acc = new StackPanel();
             foreach (var a in c.P.Accounts)
@@ -52,7 +52,7 @@ namespace HallowEmail
                 var b = new WrapPanel { Margin = new Thickness(-10, 6, 0, 0) };
                 b.Children.Add(Ui.Ghost("Edit", () => new AccountWizard(c, aa).Show()));
                 b.Children.Add(Ui.Ghost("Signature...", () => { var s = Dialogs.Ask(w, "Signature for " + aa.Email, "Added to new mail from this account (plain text; use the Signature button while writing). Leave empty for none.", aa.Signature ?? ""); if (s == null) return; aa.Signature = s.Replace("\\n", "\n"); c.P.Save(); w.Say("Signature saved."); }));
-                b.Children.Add(Ui.Ghost("Send as...", () => { var s = Dialogs.Ask(w, "Extra From addresses for " + aa.Email, "Addresses you can send as through this account's SMTP (comma separated) - for example your own domain routed by Cloudflare. Your provider has to allow it (Gmail: Settings > Accounts > Send mail as).", string.Join(", ", aa.SendAs)); if (s == null) return; aa.SendAs = s.Split(',', ';').Select(x => x.Trim()).Where(x => x.Contains("@")).Distinct().ToList(); c.P.Save(); w.Say("Saved."); }));
+                b.Children.Add(Ui.Ghost("Send as...", () => { var s = Dialogs.Ask(w, "Extra From addresses for " + aa.Email, "Addresses you can send as through this account's outgoing server (comma separated) - for example your own domain (Your addresses). Your provider has to allow it (Gmail: Settings > Accounts > Send mail as).", string.Join(", ", aa.SendAs)); if (s == null) return; aa.SendAs = s.Split(',', ';').Select(x => x.Trim()).Where(x => x.Contains("@")).Distinct().ToList(); c.P.Save(); w.Say("Saved."); }));
                 var sens = new ComboBox { Style = Ui.S("Combo"), Width = 170, ToolTip = "Spam filter sensitivity for this account" };
                 foreach (var o in new[] { new[] { "low", "Spam filter: low" }, new[] { "normal", "Spam filter: normal" }, new[] { "high", "Spam filter: high" } }) { var it = new ComboBoxItem { Content = o[1], Tag = o[0], Style = Ui.S("ComboItem") }; sens.Items.Add(it); if (o[0] == aa.Sensitivity) sens.SelectedItem = it; }
                 sens.SelectionChanged += (s, e) => { aa.Sensitivity = (string)((ComboBoxItem)sens.SelectedItem).Tag; c.P.Save(); };
@@ -79,7 +79,7 @@ namespace HallowEmail
             // reading & privacy
             sp.Children.Add(Section("Reading and privacy",
                 Ui.Muted("Remote images and tracking pixels are always blocked until you click \"Load images from this sender\" - trackers stay blocked even then. Tracker list: " + Trackers.Source + " (" + Trackers.Count + " hosts).", 12, 6),
-                Ui.Switch("Always show mail as plain text (no WebView2)", S.SafeTextView, on => { S.SafeTextView = on; S.Save(); }),
+                Ui.Switch("Always show mail as plain text (no formatted view)", S.SafeTextView, on => { S.SafeTextView = on; S.Save(); }),
                 SenderList(w, "Senders allowed to show images", c.P.ImageSenders)));
             // sorting & spam
             sp.Children.Add(Section("Spam filter and sorting",
@@ -102,8 +102,20 @@ namespace HallowEmail
             var app = new WrapPanel();
             app.Children.Add(Ui.Ghost("Check for updates", () => c.CheckForUpdate(true)));
             app.Children.Add(Ui.Ghost("Open data folder", () => { if (!Snap.On) try { System.Diagnostics.Process.Start("explorer.exe", "\"" + MailSettings.Dir + "\""); } catch { } }));
-            sp.Children.Add(Section("App", Ui.Switch("Start with Windows (in the tray)", c.StartsWithWindows(), on => c.SetStartWithWindows(on)), app,
-                Ui.Muted("Hallow Email " + Program.Version + ". MailKit and MimeKit (MIT, .NET Foundation and Contributors), Microsoft Edge WebView2 SDK, Font Awesome Free icons (CC BY 4.0). Licences are in the install folder.", 11.5, 0)));
+            sp.Children.Add(Section("App", Ui.Switch("Start with Windows (in the tray)", c.StartsWithWindows(), on => c.SetStartWithWindows(on)), app));
+            // about: the one place that names what powers Hallow Email (everyday screens use Hallow's own words)
+            sp.Children.Add(Section("About",
+                Ui.T("Hallow Email " + Program.Version, 13, true, null, 4),
+                Ui.Muted("What powers it:", 12, 4),
+                Ui.Muted("- MailKit and MimeKit (MIT, .NET Foundation and Contributors): talking to your mail servers and reading messages", 11.5, 2),
+                Ui.Muted("- Microsoft Edge WebView2 (Microsoft's licence): the locked-down formatted mail view", 11.5, 2),
+                Ui.Muted("- Microsoft Defender (part of Windows): the virus scan before an attachment opens", 11.5, 2),
+                Ui.Muted("- Windows data protection (DPAPI): the encryption key for your mail cache and passwords", 11.5, 2),
+                Ui.Muted("- Cloudflare Email Routing: your own domain and masked addresses, only if you set them up", 11.5, 2),
+                Ui.Muted("- GitHub Releases: where the update check and updates come from", 11.5, 2),
+                Ui.Muted("- Hallow Shield's tracker lists (EasyPrivacy, Peter Lowe's) when Hallow Browser is on this PC", 11.5, 2),
+                Ui.Muted("- .NET support libraries (MIT) and Font Awesome Free icons (CC BY 4.0)", 11.5, 6),
+                Ui.Muted("Licences are in the install folder.", 11.5, 0)));
             return Page(sp);
         }
         static FrameworkElement SenderList(MainWindow w, string title, List<string> list)
@@ -265,12 +277,12 @@ namespace HallowEmail
         {
             var c = w.c; var P = c.P;
             var sp = Panel("Your addresses", "Use your own domain for mail, and make throw-away \"masked\" addresses that forward to your inbox - turn one off when it starts getting spam.");
-            sp.Children.Add(Section("How it works (Cloudflare Email Routing)",
+            sp.Children.Add(Section("Set it up (once, in Cloudflare Email Routing)",
                 Ui.T("1. In the Cloudflare dashboard open your domain (e.g. hallowservices.com) > Email > Email Routing and click Enable. Cloudflare adds the MX and SPF records for you.\n" +
                      "2. Under Destination addresses add the inbox you read here (e.g. your Gmail) and click the verification link Cloudflare emails you.\n" +
                      "3. Add a routing rule such as you@yourdomain -> your inbox, or turn on Catch-all. Mail to your domain now arrives in that inbox - and in Hallow Email.\n" +
                      "4. To REPLY from your domain, add it as a \"Send as\" address of the account that receives it (Settings > Accounts > Send as...). Your provider sends it through its own SMTP: in Gmail add it under Settings > Accounts > Send mail as (\"Treat as an alias\", Gmail's SMTP); Outlook.com and others have similar alias settings. Without that, replies come from the provider address.\n" +
-                     "5. Masked addresses (below) need an API token: Cloudflare dashboard > My Profile > API Tokens > Create token > Custom: permissions Zone > Email Routing Rules > Edit, and Zone > Zone > Read, for that one zone. Paste it here - it's stored encrypted (DPAPI) and only used when you create or turn off an address.", 12, false, Ui.R("Text"))));
+                     "5. Masked addresses (below) need an API token: Cloudflare dashboard > My Profile > API Tokens > Create token > Custom: permissions Zone > Email Routing Rules > Edit, and Zone > Zone > Read, for that one zone. Paste it here - it's stored encrypted on this PC and only used when you create or turn off an address.", 12, false, Ui.R("Text"))));
             var dom = Ui.Field(P.CfZone ?? ""); var fwd = Ui.Field(P.CfForwardTo ?? (P.Accounts.Count > 0 ? P.Accounts[0].Email : "")); var tok = new PasswordBox { Style = Ui.S("Pass") };
             var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) }); g.ColumnDefinitions.Add(new ColumnDefinition()); int row = 0;
             Action<string, FrameworkElement> line = (l, el) => { g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); var t = Ui.Muted(l, 12.5); t.VerticalAlignment = VerticalAlignment.Center; Grid.SetRow(t, row); g.Children.Add(t); el.Margin = new Thickness(0, 0, 0, 6); Grid.SetRow(el, row); Grid.SetColumn(el, 1); g.Children.Add(el); row++; };
@@ -280,7 +292,7 @@ namespace HallowEmail
             {
                 P.CfZone = dom.Text.Trim().ToLowerInvariant(); P.CfForwardTo = fwd.Text.Trim(); if (tok.Password.Length > 0) Secrets.Set("cf", tok.Password.Trim());
                 if (!Secrets.Has("cf") || P.CfZone.Length == 0) { msg.Text = "Fill in the domain and the token."; return; }
-                msg.Text = "Asking Cloudflare..."; var token = Secrets.Get("cf"); var zone = P.CfZone;
+                msg.Text = "Checking your domain..."; var token = Secrets.Get("cf"); var zone = P.CfZone;
                 Task.Factory.StartNew(() => { string err; var id = Cloudflare.ZoneId(token, zone, out err); return Tuple.Create(id, err); }).ContinueWith(t =>
                 {
                     if (t.Result.Item1 == null) { msg.Text = t.Result.Item2; msg.Foreground = Ui.R("Red"); return; }
@@ -288,7 +300,7 @@ namespace HallowEmail
                 }, TaskScheduler.FromCurrentSynchronizationContext());
             });
             save.HorizontalAlignment = HorizontalAlignment.Left;
-            sp.Children.Add(Section("Cloudflare (off until a token is set)", g, save, msg));
+            sp.Children.Add(Section("Connect your domain (off until a token is set)", g, save, msg));
             // the addresses
             var list = new StackPanel();
             var note = Ui.Field(""); note.ToolTip = "What it's for, e.g. the shop's name - it becomes part of the address";
@@ -317,7 +329,7 @@ namespace HallowEmail
         public static string CreateMaskedFor(Profile P, string note, Action<string> say)
         {
             var token = Secrets.Get("cf");
-            if (token == null || string.IsNullOrEmpty(P.CfZoneId) || string.IsNullOrEmpty(P.CfZone)) { say("Set up Cloudflare first (domain + token)."); return "not set up"; }
+            if (token == null || string.IsNullOrEmpty(P.CfZoneId) || string.IsNullOrEmpty(P.CfZone)) { say("Connect your domain first (Your addresses: domain + token)."); return "not set up"; }
             if (string.IsNullOrWhiteSpace(P.CfForwardTo)) { say("Say where masked mail should go."); return "no destination"; }
             var alias = Cloudflare.NewAlias(P.CfZone, note); string err;
             var id = Cloudflare.CreateRule(token, P.CfZoneId, alias, P.CfForwardTo, string.IsNullOrWhiteSpace(note) ? null : note.Trim(), out err);
@@ -328,7 +340,7 @@ namespace HallowEmail
         static void TurnOffMasked(MainWindow w, Masked m)
         {
             var c = w.c;
-            if (!Dialogs.Confirm(w, "Turn off " + m.Address + "?", "Cloudflare deletes its routing rule, so mail sent to it is refused from now on. Mail you already got stays.", "Turn off", true)) return;
+            if (!Dialogs.Confirm(w, "Turn off " + m.Address + "?", "Its forwarding rule on your domain is deleted, so mail sent to it is refused from now on. Mail you already got stays.", "Turn off", true)) return;
             var err = Cloudflare.DeleteRule(Secrets.Get("cf"), c.P.CfZoneId, m.RuleId);
             if (err != null) { w.Say(err); return; }
             m.Off = true; c.P.Save(); w.Say(m.Address + " is off."); w.Show("masked");
