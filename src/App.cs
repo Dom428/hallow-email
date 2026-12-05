@@ -18,14 +18,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Email")]
 [assembly: AssemblyProduct("Hallow Email")]
 [assembly: AssemblyDescription("A private desktop email client, Hallow style")]
-[assembly: AssemblyVersion("1.2.2.0")]
-[assembly: AssemblyFileVersion("1.2.2.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace HallowEmail
 {
     public static class Program
     {
-        public const string Version = "1.2.2";
+        public const string Version = "1.3";
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 
         // MailKit / MimeKit and their helpers sit next to the exe; older references (System.Memory 4.0.1.x etc.) are answered with the copy we ship
@@ -109,6 +109,8 @@ namespace HallowEmail
             E = new Engine(P, S, Store) { Offline = snapMode };
             foreach (var a in P.Accounts) Store.Index(a.Id);
             if (snapMode) return;
+            Templates.Seed(P);   // 1.3: a few quick replies to start with, and the address book from the mail already here
+            if (!P.ContactsBuilt) { try { Contacts.Rebuild(P, Store); } catch (Exception ex) { Log("contacts: " + ex.Message); } P.Save(); }
             if (!File.Exists(Path.Combine(MailSettings.Dir, "profile.bin"))) P.Save();   // the cache key exists from the first start
             E.Changed += () => { statusDirty = true; ui.BeginInvoke(new Action(() => { if (Main != null) Main.MailChanged(); })); };
             E.NewMail += l => ui.BeginInvoke(new Action(() => NewMail(l)));

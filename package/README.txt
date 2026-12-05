@@ -1,7 +1,18 @@
-HALLOW EMAIL 1.2.2 - a private desktop email client, Hallow style
+HALLOW EMAIL 1.3 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 1.3
+- Contacts: an address book built from your mail (add, edit, merge, favourites) with a card showing your recent mail with
+  each person. To / Cc / Bcc suggest people as you type.
+- Calendar invites show as a card with the time in your time zone. Accept / Tentative / Decline send a standard calendar
+  reply (after you confirm); Add to calendar opens the event in your calendar app.
+- Snoozed mail comes back to the inbox, unread and at the top - even if Hallow Email was closed (it catches up when it
+  starts). Send later catches up the same way.
+- An Unsubscribe button on newsletters in the reader (always asks first).
+- Templates and quick replies; a signature per account in new mail, replies and forwards (it swaps when you change From).
+- Rules can delete mail (to Trash), and Run now... runs a rule on a folder you pick after showing how many messages match.
 
 WHAT'S NEW IN 1.2.2
 - Update prompts show the full version number (e.g. v1.4.1).

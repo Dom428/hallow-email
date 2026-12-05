@@ -10,6 +10,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -75,6 +76,14 @@ namespace HallowEmail
             acts.Children.Add(Ui.Ghost("Reply", () => ComposeWindow.Reply(c, m, false), "Reply (Ctrl+R)"));
             acts.Children.Add(Ui.Ghost("Reply all", () => ComposeWindow.Reply(c, m, true)));
             acts.Children.Add(Ui.Ghost("Forward", () => ComposeWindow.Forward(c, m, body)));
+            var qr = Ui.Ghost("Quick reply", null, "Reply with one of your templates"); qr.Click += (s, e) => TemplatesPage.QuickReplyMenu(qr, w, m); acts.Children.Add(qr);   // 1.3
+            if (!string.IsNullOrEmpty(m.ListUnsubscribe))   // 1.3: one click away, and it always asks first
+            {
+                bool done; lock (c.P) done = c.P.Unsubscribed.ContainsKey((m.FromAddr ?? "").ToLowerInvariant());
+                var ub = Ui.Ghost(done ? "Unsubscribed" : "Unsubscribe", () => PageBuilder.UnsubscribeOne(w, m.FromAddr, m.Sender, m.ListUnsubscribe, m.ListUnsubscribePost, m.Account), done ? "You asked to unsubscribe from this sender - click to try again" : "Stop getting this mailing list (asks first)");
+                if (done) ub.Foreground = Ui.R("Muted");
+                acts.Children.Add(ub);
+            }
             if (inJunk) acts.Children.Add(Ui.Ghost("Not spam", () => w.Act(() => c.E.MarkSpam(m, false))));
             bar.Children.Add(acts);
             top.Children.Add(bar);
@@ -97,11 +106,13 @@ namespace HallowEmail
             var shown = string.IsNullOrEmpty(m.FromName) ? m.FromAddr ?? "" : m.FromName;
             var init = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(18), Background = Ui.R("PanelHi"), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top,
                 Child = new TextBlock { Text = shown.Length > 0 ? shown.Substring(0, 1).ToUpperInvariant() : "?", FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Ui.R("TextSoft"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            init.Cursor = Cursors.Hand; init.ToolTip = "Contact card"; init.MouseLeftButtonUp += (s, e) => ContactsPage.OpenFor(w, m.FromAddr, m.FromName);   // 1.3
             DockPanel.SetDock(init, Dock.Left); who.Children.Add(init);
             var date = Ui.Muted(m.When.ToString("ddd d MMM yyyy, HH:mm"), 11.5); date.Margin = new Thickness(12, 2, 0, 0); date.TextWrapping = TextWrapping.NoWrap; DockPanel.SetDock(date, Dock.Right); who.Children.Add(date);
             var wsp = new StackPanel();
             var from = new WrapPanel();
-            from.Children.Add(new TextBlock { Text = shown, FontWeight = FontWeights.SemiBold, FontSize = 13, Margin = new Thickness(0, 0, 6, 0) });
+            var nameBtn = new Button { Style = Ui.S("Head"), Content = new TextBlock { Text = shown, FontWeight = FontWeights.SemiBold, FontSize = 13 }, Padding = new Thickness(0), Margin = new Thickness(0, 0, 6, 0), ToolTip = "Contact card", Cursor = Cursors.Hand, Foreground = Ui.R("Text") };
+            System.Windows.Automation.AutomationProperties.SetName(nameBtn, "Contact card for " + shown); nameBtn.Click += (s, e) => ContactsPage.OpenFor(w, m.FromAddr, m.FromName); from.Children.Add(nameBtn);
             from.Children.Add(new TextBlock { Text = m.FromAddr ?? "", Foreground = Ui.R("Muted"), FontSize = 12, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 1) });
             wsp.Children.Add(from);
             var acc = c.P.Find(m.Account);
@@ -111,6 +122,8 @@ namespace HallowEmail
             top.Children.Add(who);
             var labels = c.E.LabelsOf(m);
             if (labels.Count > 0) { var lp = new WrapPanel { Margin = new Thickness(48, 0, 0, 4) }; foreach (var l in labels) lp.Children.Add(Ui.Pill(l, "Lilac", "LilacBg")); top.Children.Add(lp); }
+            // 1.3: a calendar invite - when (in your time zone), where, who, and Accept / Tentative / Decline / Add to calendar
+            if (body.Calendar != null) { var inv = Invites.Parse(body.Calendar); if (inv != null) top.Children.Add(InviteCard.Make(w, m, inv, () => Build(m, conv, firstTime))); }
             // the conversation
             if (conv != null && conv.Count > 1)
             {
@@ -300,10 +313,7 @@ namespace HallowEmail
         void SnoozeMenu(Button b, MailItem m)
         {
             var menu = new ContextMenu { PlacementTarget = b };
-            Action<string, DateTime> add = (t, d) => { var mi = new MenuItem { Header = t + "  (" + d.ToString("ddd HH:mm") + ")" }; mi.Click += (s, e) => { c.E.SnoozeIt(m, d); w.Say("Snoozed until " + d.ToString("ddd d MMM HH:mm") + ". It comes back as a reminder."); w.Current = null; w.MailChanged(); }; menu.Items.Add(mi); };
-            var now = DateTime.Now;
-            add("Later today", now.AddHours(3)); add("This evening", now.Date.AddHours(now.Hour >= 18 ? 42 : 18)); add("Tomorrow morning", now.Date.AddDays(1).AddHours(8));
-            int toMon = ((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7; if (toMon == 0) toMon = 7; add("Next week", now.Date.AddDays(toMon).AddHours(8));
+            SnoozeChoices.Fill(menu, w, m, null);   // 1.3: shared with the list's right-click menu
             menu.IsOpen = true;
         }
         void MoreMenu(Button b, MailItem m, bool inJunk)
@@ -317,6 +327,7 @@ namespace HallowEmail
             add("Create rule from this email...", () => PageBuilder.EditRule(w, Rules.FromMail(m), true));
             foreach (var cat in Sorter.Categories) { var cc = cat; if (cc != (m.Category ?? "people")) add("Always show this sender in " + Sorter.Title(cc), () => w.MoveSender(m, cc)); }
             add("Select all from this sender", () => w.SelectSender(m.FromAddr));
+            add("Contact card", () => ContactsPage.OpenFor(w, m.FromAddr, m.FromName));
             if (!string.IsNullOrEmpty(m.ListUnsubscribe)) add("Unsubscribe...", () => PageBuilder.UnsubscribeOne(w, m.FromAddr, m.Sender, m.ListUnsubscribe, m.ListUnsubscribePost, m.Account));
             add("Show the headers", () => Dialogs.Info(w, "Headers", HeadersText(m)));
             menu.IsOpen = true;

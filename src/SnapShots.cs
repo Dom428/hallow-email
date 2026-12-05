@@ -23,8 +23,16 @@ namespace HallowEmail
             Trackers.ShieldRulesDir = Path.Combine(dir, "no-shield-lists");
             var store = new MailStore(Path.Combine(dir, "unused")) { Memory = true };
             var p = Profile0();
+            Invites.LocalZone = TimeZoneInfo.FindSystemTimeZoneById("GMT Standard Time");   // 1.3: invite times shown in a fixed zone
             var c = new Controller(true, true, p, store);
             Fill(c);
+            // 1.3: the address book from the mail above, a favourite, a second "Sam Lee" to merge, and the starter templates
+            Templates.Seed(p); p.Contacts.Clear(); Contacts.Rebuild(p, store);
+            Contacts.Find(p, "mum@example.net").Favourite = true;
+            var sam = Contacts.Find(p, "sam@example.org"); sam.Note = "Hiking club - usually Saturdays."; sam.Favourite = true;
+            Contacts.Save(p, new Contact { Added = Now.AddDays(-3).ToString("s") }, "Sam Lee", "sam.lee@trailclub.example", null, false);
+            Contacts.Save(p, new Contact(), "Priya Shah", "priya@northwind.example", "Design lead", false);
+            Contacts.Learn(p, "riley@example.org", "Riley Chen", true, Now.AddDays(-6).ToString("s"));
             var w = new MainWindow(c);
             Action<string> shot = n => Snap.Save(w, F(n), 1360, 840);
             // 1.2: the hover actions on one row, and the narrowest window
@@ -38,6 +46,11 @@ namespace HallowEmail
             w.Show("inbox"); w.SelectSender("hello@trailhead-weekly.example"); w.Tab = "newsletters"; w.Show("inbox"); w.SelectSender("hello@trailhead-weekly.example"); shot("bulk-select"); w.Selected.Clear();
             w.Tab = "people"; w.Show("inbox"); var q = new Queued { Id = "snap", Subject = "Re: Saturday hike", To = "sam@example.org", SendAt = Now.AddSeconds(8).ToString("o") }; lock (p) p.Outbox.Add(q); w.ShowUndo(q, 8); shot("undo-send"); lock (p) p.Outbox.Clear(); w.TickUndo();
             foreach (var pg in new[] { "settings", "rules", "unsubscribe", "masked" }) { w.Show(pg); shot(pg); }
+            // 1.3: contacts, templates, an invite, a message back from snooze
+            ContactsPage.SelectedId = sam.Id; w.Show("contacts"); shot("contacts"); Snap.Save(w, F("contacts-narrow"), 1000, 640);
+            w.Show("templates"); shot("templates");
+            w.Tab = "people"; w.Show("inbox"); Open(w, "Casey Morgan"); shot("invite");
+            w.Show("inbox"); Open(w, "Mum"); shot("snooze-back");
             w.Show("settings"); Snap.Save(w, F("settings-full"), 1360, 0);   // 1.2.1: the whole page, down to About
             w.Show("masked"); Snap.Save(w, F("masked-full"), 1360, 0);
             w.Show("settings"); Snap.Save(w, F("settings-narrow"), 1000, 640);
@@ -55,6 +68,16 @@ namespace HallowEmail
             Snap.Save(Dialogs.TimeWindow("Send later", "It waits on this PC and goes out at that time - Hallow Email has to be running then.", null, Now), F("dialog-send-later"), 440, 0);
             Snap.Save(PageBuilder.RuleWindow(c, new Rule { Id = "r", Name = "Receipts to their folder", From = "orders@", MoveTo = "Receipts", Label = "receipts", MarkRead = true }, true, null), F("dialog-rule"), 560, 0);
             Snap.Save(Dialogs.ConfirmWindow("Open login-paypal-secure.example?", "It opens in your web browser:\nhttps://login-paypal-secure.example/verify\n\nCareful: the link's text says www.paypal.com, but it really goes to login-paypal-secure.example.", "Open in browser", true, null), F("dialog-link"), 480, 0);
+            // 1.3: address suggestions while typing, and the new dialogs
+            var st2 = new ComposeState { Account = "acc1", From = "alex.rivera@example.com", To = "Sa", Subject = "Hike photos", Text = "Here are the photos from Saturday - the view from the top was worth it.\n\n-- \nAlex" };
+            var cw = new ComposeWindow(c, st2); cw.Completers[0].RefreshFor("Sa", 2); Snap.Save(cw, F("compose-autocomplete"), 820, 680);
+            Snap.Save(ContactsPage.EditWindow(c, sam, false, null), F("dialog-contact"), 480, 0);
+            Snap.Save(ContactsPage.MergeWindow(c, sam, null), F("dialog-merge"), 460, 0);
+            Snap.Save(TemplatesPage.EditWindow(c, p.Templates[1], false, null), F("dialog-template"), 520, 0);
+            Snap.Save(TemplatesPage.SignatureWindow(c, p.Accounts[0], null), F("dialog-signature"), 480, 0);
+            Snap.Save(RuleRun.AskWindow(c, p.Rules[0], null), F("dialog-run-rule"), 440, 0);
+            Snap.Save(Dialogs.ConfirmWindow(RuleRun.Question(p.Rules[0], 3, "Inbox"), "It will " + RuleRun.What(p.Rules[0]) + ". Moves happen on the server, so every device sees them.", "Run it", false, null), F("dialog-run-rule-confirm"), 440, 0);
+            Snap.Save(PageBuilder.RuleWindow(c, new Rule { Id = "r3", Name = "Flash sales", From = "deals@", Delete = true }, true, null), F("dialog-rule-delete"), 560, 0);
             Snap.Save(CrashNotice.Make(Path.Combine(dir, "example.txt")), F("crash"), 440, 0);
         }
         static string Key(MainWindow w, string sender) { var cv = w.Conversations().FirstOrDefault(x => x.Items.Any(i => (i.FromName ?? "").StartsWith(sender))); return cv == null ? null : cv.Key; }
@@ -102,6 +125,11 @@ namespace HallowEmail
                 if (extra != null) { var tmp = new MimeMessage(); extra(tmp); foreach (var h in tmp.Headers) m.Headers.Add(h.Field, h.Value); }
                 if (extra != null && m.Headers.Contains("X-Snap-Attach")) { foreach (var n in m.Headers["X-Snap-Attach"].Split(',')) bb.Attachments.Add(n.Trim(), n.EndsWith(".zip") ? Zip() : new byte[3000]); m.Headers.Remove("X-Snap-Attach"); }
                 m.Body = bb.ToMessageBody();
+                if (m.Headers.Contains("X-Snap-Invite"))
+                {
+                    var cal = new TextPart("calendar") { Text = Invite() }; cal.ContentType.Parameters.Add("method", "REQUEST");
+                    var alt = new MultipartAlternative(); alt.Add(new TextPart("plain") { Text = body }); alt.Add(cal); m.Body = alt; m.Headers.Remove("X-Snap-Invite");
+                }
                 byte[] raw; using (var ms = new MemoryStream()) { m.WriteTo(ms); raw = ms.ToArray(); }
                 var fi = c.Store.Index(acc).Folders.First(f => f.Name == folder || (folder == "sent" && f.Role == "sent") || (folder == "junk" && f.Role == "junk"));
                 var it = Parse.Item(acc, fi, new MailKit.UniqueId(1, ++uid), seen ? MailKit.MessageFlags.Seen : MailKit.MessageFlags.None, m.Headers, raw.Length, null);
@@ -123,6 +151,7 @@ namespace HallowEmail
             mk("acc1", "INBOX", "Streamline", "billing@streamline.example", "Receipt for your monthly plan", "Thanks for your payment of 9.99. This receipt is for your records.", 26, true, pass);
             mk("acc1", "INBOX", "Codehub", "notifications@codehub.example", "Riley mentioned you in issue #42", "@alex can you take a look at this? The build fails on the release branch.", 2, false, m => m.Headers.Add("Auto-Submitted", "auto-generated"));
             mk("acc1", "INBOX", "Accounts", "no-reply@accounts.example.com", "New sign-in to your account", "A new sign-in from Windows on Thursday. If this was you, there's nothing to do.", 7, true, null);
+            mk("acc2", "INBOX", "Casey Morgan", "casey@northwind.example", "Invitation: Q1 roadmap review", "Casey Morgan has invited you to Q1 roadmap review.", 0.8, false, m => { pass(m); m.Headers.Add("X-Snap-Invite", "1"); });
             mk("acc2", "INBOX", "CI", "ci@builds.northwind.example", "[ci] nightly build succeeded", "412 tests passed.", 12, true, m => m.Headers.Add("Auto-Submitted", "auto-generated"));
             // spam / phishing (moved to Junk by the filter)
             var ph = mk("acc1", "[Gmail]/Spam", "PayPal", "service@paypa1-secure.example", "URGENT: your account will be suspended", "<html><body><p>Dear customer,</p><p>We detected unusual activity. Verify your account within 24 hours or it will be locked.</p><p><a href=\"https://login-paypal-secure.example/verify\">www.paypal.com/verify</a></p></body></html>", 6, false, m => m.Headers.Add("Authentication-Results", "mx.example.com; spf=softfail smtp.mailfrom=paypa1-secure.example; dkim=none; dmarc=fail"));
@@ -132,7 +161,16 @@ namespace HallowEmail
             // the Screener
             var j = mk("acc1", "INBOX", "Jordan Blake", "jordan.blake@example.net", "Quick question about the bike for sale", "Hi! Is the bike you listed still available? I could pick it up this weekend.", 0.5, false, null); j.Screened = true; c.Store.Put(j);
             var k = mk("acc1", "INBOX", "Morgan Recruiting", "talent@recruit.example", "An exciting opportunity", "I came across your profile and think you'd be a great fit.", 8, false, null); k.Screened = true; c.Store.Put(k);
+            var mum = c.Store.All().First(i => i.FromName == "Mum"); mum.Back = Now.AddMinutes(-20).ToString("s"); c.Store.Put(mum);   // 1.3: back from snooze
             foreach (var a in c.P.Accounts) { var idx = c.Store.Index(a.Id); Threads.Assign(idx.Items); }
+        }
+        static string Invite()
+        {
+            return "BEGIN:VCALENDAR\r\nPRODID:-//Example//Calendar//EN\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:q1-review-7731@northwind.example\r\nSEQUENCE:0\r\nDTSTAMP:20261120T130000Z\r\n" +
+                "DTSTART;TZID=America/New_York:20261124T100000\r\nDTEND;TZID=America/New_York:20261124T110000\r\nSUMMARY:Q1 roadmap review\r\nLOCATION:Video call (link in the description)\r\n" +
+                "DESCRIPTION:Let's agree the Q1 priorities. Please read the planning notes first.\r\nORGANIZER;CN=Casey Morgan:mailto:casey@northwind.example\r\n" +
+                "ATTENDEE;CN=Alex Rivera;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:alex@northwind.example\r\nATTENDEE;CN=Priya Shah;PARTSTAT=ACCEPTED:mailto:priya@northwind.example\r\n" +
+                "ATTENDEE;CN=Dev Patel;PARTSTAT=TENTATIVE:mailto:dev@northwind.example\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
         }
         static byte[] Zip()
         {

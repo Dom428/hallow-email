@@ -71,7 +71,7 @@ namespace HallowEmail
             if (!string.IsNullOrEmpty(r.MoveTo)) a.Add("move to " + r.MoveTo);
             if (!string.IsNullOrEmpty(r.Label)) a.Add("label \"" + r.Label + "\"");
             if (!string.IsNullOrEmpty(r.Category)) a.Add("show in " + Sorter.Title(r.Category));
-            if (r.MarkRead) a.Add("mark read"); if (r.Star) a.Add("star"); if (r.SkipInbox) a.Add("skip the inbox (archive)"); if (r.Notify) a.Add("notify me");
+            if (r.MarkRead) a.Add("mark read"); if (r.Star) a.Add("star"); if (r.SkipInbox) a.Add("skip the inbox (archive)"); if (r.Notify) a.Add("notify me"); if (r.Delete) a.Add("delete (to Trash)");
             return "If " + (c.Count == 0 ? "(nothing)" : string.Join(" and ", c)) + ": " + (a.Count == 0 ? "(nothing)" : string.Join(", ", a));
         }
     }

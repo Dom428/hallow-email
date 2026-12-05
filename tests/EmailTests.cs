@@ -13,7 +13,7 @@ using MimeKit;
 
 namespace HallowEmail.Tests
 {
-    public static class Run
+    public static partial class Run
     {
         static int pass, fail; static readonly List<string> fails = new List<string>();
         static void Ok(bool c, string what) { if (c) { pass++; Console.WriteLine("ok   " + what); } else { fail++; fails.Add(what); Console.WriteLine("FAIL " + what); } }
@@ -35,7 +35,7 @@ namespace HallowEmail.Tests
             Trackers.ShieldRulesDir = Path.Combine(Out, "no-lists");
             Dialogs.AutoAnswer = t => true;
             foreach (var t in new Action[] { VaultTests, CacheTests, LookTests, PrivacyTests, ShieldListTests, PhishTests, AttachmentTests, DefenderTests, SortTests, ThreadSearchTests,
-                SpamTests, RuleTests, SuggestionTests, ScreenerTests, UnsubTests, CloudflareTests, OAuthTests, NoteTests, ImapTests, AttentionTests, PipeTests, () => WebViewTests.Run(Ok, Out) })
+                SpamTests, RuleTests, SuggestionTests, ScreenerTests, UnsubTests, CloudflareTests, OAuthTests, NoteTests, ImapTests, AttentionTests, Tests130, PipeTests, () => WebViewTests.Run(Ok, Out) })
             {
                 try { t(); } catch (Exception e) { Ok(false, t.Method.Name + " threw " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace); }
             }

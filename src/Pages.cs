@@ -35,6 +35,8 @@ namespace HallowEmail
                 case "unsubscribe": return Unsub(w);
                 case "masked": return Masked(w);
                 case "outbox": return Outbox(w);
+                case "contacts": return ContactsPage.Build(w);   // 1.3
+                case "templates": return TemplatesPage.Build(w);
             }
             return Ui.Muted("Nothing here.", 12);
         }
@@ -51,7 +53,7 @@ namespace HallowEmail
                 var aa = a; var row = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };   // 1.2: the account, then its actions underneath (fits narrow windows)
                 var b = new WrapPanel { Margin = new Thickness(-10, 6, 0, 0) };
                 b.Children.Add(Ui.Ghost("Edit", () => new AccountWizard(c, aa).Show()));
-                b.Children.Add(Ui.Ghost("Signature...", () => { var s = Dialogs.Ask(w, "Signature for " + aa.Email, "Added to new mail from this account (plain text; use the Signature button while writing). Leave empty for none.", aa.Signature ?? ""); if (s == null) return; aa.Signature = s.Replace("\\n", "\n"); c.P.Save(); w.Say("Signature saved."); }));
+                b.Children.Add(Ui.Ghost("Signature...", () => TemplatesPage.EditSignature(w, aa)));   // 1.3: a proper multi-line editor
                 b.Children.Add(Ui.Ghost("Send as...", () => { var s = Dialogs.Ask(w, "Extra From addresses for " + aa.Email, "Addresses you can send as through this account's outgoing server (comma separated) - for example your own domain (Your addresses). Your provider has to allow it (Gmail: Settings > Accounts > Send mail as).", string.Join(", ", aa.SendAs)); if (s == null) return; aa.SendAs = s.Split(',', ';').Select(x => x.Trim()).Where(x => x.Contains("@")).Distinct().ToList(); c.P.Save(); w.Say("Saved."); }));
                 var sens = new ComboBox { Style = Ui.S("Combo"), Width = 170, ToolTip = "Spam filter sensitivity for this account" };
                 foreach (var o in new[] { new[] { "low", "Spam filter: low" }, new[] { "normal", "Spam filter: normal" }, new[] { "high", "Spam filter: high" } }) { var it = new ComboBoxItem { Content = o[1], Tag = o[0], Style = Ui.S("ComboItem") }; sens.Items.Add(it); if (o[0] == aa.Sensitivity) sens.SelectedItem = it; }
@@ -153,11 +155,13 @@ namespace HallowEmail
             var sp = Panel("Rules", "Sort new mail as it arrives in the inbox: move it, label it, mark it read, star it, archive it or get a note. Rules run on this PC and act on the server (moves sync to every device).");
             var add = Ui.Btn("New rule", () => EditRule(w, new Rule { Id = Guid.NewGuid().ToString("N").Substring(0, 10), Name = "New rule" }, true)); add.HorizontalAlignment = HorizontalAlignment.Left; add.Margin = new Thickness(0, 0, 0, 12);
             sp.Children.Add(add);
+            sp.Children.Add(Ui.Muted("Rules run on new mail. To run one on mail you already have, use Run now... - it shows how many messages match and asks first.", 12, 10));
             foreach (var r in c.P.Rules.ToList())
             {
                 var rr = r; var row = new DockPanel();
                 var b = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(b, Dock.Right);
                 b.Children.Add(Ui.Switch(r.On ? "On" : "Off", r.On, on => { rr.On = on; c.P.Save(); w.Show("rules"); }));
+                b.Children.Add(Ui.Ghost("Run now...", () => { RuleRun.Ask(w, rr); w.Show("rules"); }, "Run this rule on a folder (asks first)"));
                 b.Children.Add(Ui.Ghost("Edit", () => EditRule(w, rr, false)));
                 b.Children.Add(Ui.Danger("Delete", () => { if (!Dialogs.Confirm(w, "Delete the rule \"" + rr.Name + "\"?", "Mail it already sorted stays where it is.", "Delete", true)) return; lock (c.P) c.P.Rules.Remove(rr); c.P.Save(); w.Show("rules"); }));
                 row.Children.Add(b);
@@ -188,16 +192,18 @@ namespace HallowEmail
             var cat = new ComboBox { Style = Ui.S("Combo") }; cat.Items.Add(new ComboBoxItem { Content = "(keep the tab)", Tag = null, Style = Ui.S("ComboItem") }); foreach (var k in Sorter.Categories) cat.Items.Add(new ComboBoxItem { Content = "Show in " + Sorter.Title(k), Tag = k, Style = Ui.S("ComboItem") }); cat.SelectedIndex = r.Category == null ? 0 : Array.IndexOf(Sorter.Categories, r.Category) + 1; line("and", cat);
             sp.Children.Add(g);
             var read = Ui.Switch("Mark as read", r.MarkRead, null); var star = Ui.Switch("Star it", r.Star, null); var skip = Ui.Switch("Skip the inbox (archive it)", r.SkipInbox, null); var notify = Ui.Switch("Notify me (even if it's not from People)", r.Notify, null);
-            foreach (var x in new[] { read, star, skip, notify }) sp.Children.Add(x);
+            var del = Ui.Switch("Delete it (moves to Trash)", r.Delete, null);   // 1.3
+            foreach (var x in new[] { read, star, skip, notify, del }) sp.Children.Add(x);
             var msg = Ui.Muted("", 12); msg.Foreground = Ui.R("Red"); sp.Children.Add(msg);
             var btns = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
             btns.Children.Add(Ui.Btn("Cancel", () => win.Close()));
             var ok = Ui.Btn("Save rule", () =>
             {
                 Func<TextBox, string> v = t => string.IsNullOrWhiteSpace(t.Text) ? null : t.Text.Trim();
-                var n = new Rule { Id = r.Id, Name = v(name) ?? "Rule", From = v(from), Subject = v(subj), To = v(to), ListId = v(list), HasAttachment = att.SelectedIndex == 0 ? (bool?)null : att.SelectedIndex == 1, MoveTo = v(move), Label = v(label), Category = (string)((ComboBoxItem)cat.SelectedItem).Tag, MarkRead = read.IsChecked == true, Star = star.IsChecked == true, SkipInbox = skip.IsChecked == true, Notify = notify.IsChecked == true, On = true, Hits = r.Hits };
+                var n = new Rule { Id = r.Id, Name = v(name) ?? "Rule", From = v(from), Subject = v(subj), To = v(to), ListId = v(list), HasAttachment = att.SelectedIndex == 0 ? (bool?)null : att.SelectedIndex == 1, MoveTo = v(move), Label = v(label), Category = (string)((ComboBoxItem)cat.SelectedItem).Tag, MarkRead = read.IsChecked == true, Star = star.IsChecked == true, SkipInbox = skip.IsChecked == true, Notify = notify.IsChecked == true, Delete = del.IsChecked == true, On = r.On || isNew, Hits = r.Hits };
                 if (n.From == null && n.Subject == null && n.To == null && n.ListId == null && n.HasAttachment == null) { msg.Text = "Give it at least one condition."; return; }
-                if (n.MoveTo == null && n.Label == null && n.Category == null && !n.MarkRead && !n.Star && !n.SkipInbox && !n.Notify) { msg.Text = "Give it at least one action."; return; }
+                if (n.MoveTo == null && n.Label == null && n.Category == null && !n.MarkRead && !n.Star && !n.SkipInbox && !n.Notify && !n.Delete) { msg.Text = "Give it at least one action."; return; }
+                if (n.Delete && (n.MoveTo != null || n.SkipInbox)) { msg.Text = "Delete already moves it to Trash - turn off the other move."; return; }
                 lock (c.P) { c.P.Rules.RemoveAll(x => x.Id == n.Id); c.P.Rules.Add(n); }
                 c.P.Save(); win.Close(); if (saved != null) saved();
             }, true); ok.Margin = new Thickness(0); btns.Children.Add(ok);
@@ -251,8 +257,11 @@ namespace HallowEmail
         {
             var c = w.c; var plan = Unsubscribe.Plan(header, post);
             if (plan.Kind == "none") { Dialogs.Info(w, "Can't unsubscribe here", plan.Describe); return; }
-            bool ok = false; var win = UnsubWindow(sender, name, plan, a => ok = a); win.Owner = w; win.WindowStartupLocation = WindowStartupLocation.CenterOwner; win.ShowDialog();
-            if (!ok) return;
+            bool ok = false;
+            if (Dialogs.AutoAnswer != null) ok = Dialogs.AutoAnswer("Unsubscribe from " + (name ?? sender) + "?");   // tests: never sends anything without a yes
+            else { var win = UnsubWindow(sender, name, plan, a => ok = a); win.Owner = w; win.WindowStartupLocation = WindowStartupLocation.CenterOwner; win.ShowDialog(); }
+            if (!ok) { w.Say("Nothing was sent - still subscribed."); return; }
+            lock (c.P) c.P.Unsubscribed[(sender ?? "").ToLowerInvariant()] = DateTime.Now.ToString("s");   // 1.3: the reader shows "Unsubscribed"
             var rule = new Rule { Id = Guid.NewGuid().ToString("N").Substring(0, 10), Name = "Unsubscribed: " + sender, From = sender, SkipInbox = true, MarkRead = true };
             lock (c.P) { c.P.Rules.Add(rule); } c.P.Save();
             w.Say("Unsubscribing from " + sender + "...");

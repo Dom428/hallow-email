@@ -65,10 +65,12 @@ namespace HallowEmail
     {
         readonly Controller c; ComposeState st;
         ComboBox fromBox; TextBox to, cc, bcc, subject, plain; RichTextBox rich; WrapPanel files; TextBlock msg; ToggleButton richToggle;
-        bool sentOrDiscarded, dirty;
+        bool sentOrDiscarded, dirty; string sigAccount; Canvas layer;
+        public readonly List<AutoComplete> Completers = new List<AutoComplete>();   // 1.3: To / Cc / Bcc suggestions
+        public Controller C { get { return c; } }
         public ComposeWindow(Controller c, ComposeState s)
         {
-            this.c = c; st = s;
+            this.c = c; st = s; sigAccount = s.Account;
             Ui.Dress(this, string.IsNullOrEmpty(s.Subject) ? "New email - Hallow Email" : s.Subject + " - Hallow Email", 820);
             SizeToContent = SizeToContent.Manual; Height = 680; MinWidth = 600; MinHeight = 460;
             if (c.Main != null && c.Main.IsVisible) { Owner = null; WindowStartupLocation = WindowStartupLocation.CenterScreen; }
@@ -87,6 +89,7 @@ namespace HallowEmail
             if (fromBox != null) Collect();
             Ui.Restyle(this);
             var root = new DockPanel { Margin = new Thickness(20, 16, 20, 16) };
+            layer = new Canvas { ClipToBounds = false }; Completers.Clear();   // 1.3: the address suggestions float on this layer
             // buttons (1.2): Send is the one accent action; Save draft / Send later are quiet; Discard sits apart on the left
             var bar = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
             var discard = Ui.Ghost("Discard", () => { sentOrDiscarded = true; Close(); }); discard.Margin = new Thickness(-10, 0, 12, 0); DockPanel.SetDock(discard, Dock.Left); bar.Children.Add(discard);
@@ -112,7 +115,8 @@ namespace HallowEmail
             foreach (ComboBoxItem it in fromBox.Items) if ((string)it.Tag == st.Account + "|" + (st.From ?? "")) fromBox.SelectedItem = it;
             if (fromBox.SelectedItem == null) foreach (ComboBoxItem it in fromBox.Items) if (((string)it.Tag).StartsWith(st.Account + "|")) { fromBox.SelectedItem = it; break; }
             if (fromBox.SelectedItem == null && fromBox.Items.Count > 0) fromBox.SelectedIndex = 0;
-            line("From", fromBox);
+            line("From", fromBox); System.Windows.Automation.AutomationProperties.SetName(fromBox, "From");
+            fromBox.SelectionChanged += (o, e) => Dispatcher.BeginInvoke(new Action(FromChanged));
             // To, with Cc / Bcc folded away until they're wanted (or already filled in)
             to = Ui.Field(st.To);
             var toRow = new DockPanel();
@@ -123,7 +127,8 @@ namespace HallowEmail
             Action<bool> showCc = on => { foreach (var x in new FrameworkElement[] { cc, ccLabel, bcc, bccLabel }) x.Visibility = on ? Visibility.Visible : Visibility.Collapsed; ccBtn.Visibility = on ? Visibility.Collapsed : Visibility.Visible; };
             showCc(ccShown || !string.IsNullOrWhiteSpace(st.Cc) || !string.IsNullOrWhiteSpace(st.Bcc));
             ccBtn.Click += (o, e) => { ccShown = true; showCc(true); cc.Focus(); };
-            subject = Ui.Field(st.Subject); line("Subject", subject);
+            foreach (var f in new[] { to, cc, bcc }) { System.Windows.Automation.AutomationProperties.SetName(f, f == to ? "To" : f == cc ? "Cc" : "Bcc"); Completers.Add(new AutoComplete(f, layer, (typed, skip) => Contacts.Suggest(c.P, typed, 6, skip))); }
+            subject = Ui.Field(st.Subject); line("Subject", subject); System.Windows.Automation.AutomationProperties.SetName(subject, "Subject");
             DockPanel.SetDock(grid, Dock.Top); root.Children.Add(grid);
             // toolbar: quiet formatting buttons, Attach / Signature, and the Rich text switch on the right
             var tools = new DockPanel { Margin = new Thickness(-8, 2, 0, 8) };
@@ -146,6 +151,7 @@ namespace HallowEmail
             }
             tl.Children.Add(Ui.Ghost("Attach...", AddFile));
             tl.Children.Add(Ui.Ghost("Signature", InsertSignature));
+            var tpl = Ui.Ghost("Templates", null, "Insert a template, or save this email as one"); tpl.Click += (o, e) => TemplateMenu(tpl); tl.Children.Add(tpl);
             tools.Children.Add(tl);
             DockPanel.SetDock(tools, Dock.Top); root.Children.Add(tools);
             files = new WrapPanel(); DockPanel.SetDock(files, Dock.Bottom); root.Children.Add(files); ShowFiles();
@@ -166,19 +172,59 @@ namespace HallowEmail
             }
             root.Children.Add(frame);
             foreach (var t in new[] { to, cc, bcc, subject }) t.TextChanged += (o, e) => dirty = true;
-            Content = root;
+            Content = new Grid { Children = { root, layer } };
         }
         bool ccShown;
         string Sig(bool forHtml)
         {
-            var a = c.P.Find(st.Account); if (a == null || string.IsNullOrEmpty(a.Signature)) return "";
-            return "\n\n-- \n" + a.Signature;
+            var sig = Templates.SigText(c.P.Find(st.Account)); return sig == null ? "" : "\n\n" + sig;
         }
         void InsertSignature()
         {
             Collect(); var a = Acc(); if (a == null || string.IsNullOrEmpty(a.Signature)) { Say("This account has no signature yet - add one in Settings > Accounts."); return; }
-            if (st.Rich) st.Html = (st.Html ?? "") + "<p>-- <br>" + System.Net.WebUtility.HtmlEncode(a.Signature).Replace("\n", "<br>") + "</p>"; else st.Text = (st.Text ?? "") + "\n\n-- \n" + a.Signature;
+            if (st.Rich) st.Html = (st.Html ?? "") + Templates.SigHtml(a); else st.Text = (st.Text ?? "").TrimEnd() + "\n\n" + Templates.SigText(a);
             Rebuild();
+        }
+        // 1.3: picking another account swaps the signature in the text
+        void FromChanged()
+        {
+            if (fromBox == null) return;
+            var t = fromBox.SelectedItem as ComboBoxItem; if (t == null) return;
+            var id = ((string)t.Tag).Split('|')[0]; if (id == sigAccount) return;
+            var from = c.P.Find(sigAccount); var toA = c.P.Find(id); sigAccount = id;
+            if (Templates.SigText(from) == null && Templates.SigText(toA) == null) return;
+            Collect();
+            if (st.Rich)
+            {
+                var o = Templates.SigHtml(from); var n = Templates.SigHtml(toA); var h = st.Html ?? "";
+                if (o != "" && h.Contains(o)) st.Html = h.Replace(o, n);
+                else if (o == "" && n != "") { var q = h.IndexOf("<blockquote>"); var on = q < 0 ? -1 : h.LastIndexOf("<p", q); st.Html = on > 0 ? h.Substring(0, on) + n + h.Substring(on) : h + n; }
+                else return;
+            }
+            else { var nt = Templates.SwapSig(st.Text, from, toA); if (nt == (st.Text ?? "").Replace("\r\n", "\n")) return; st.Text = nt; }
+            Rebuild(); Say("Signature changed to " + (toA != null ? toA.Display : "the new account") + "'s.");
+        }
+        // 1.3: Templates button - insert one at the cursor (and its subject when there is none yet), or save this email as one
+        void TemplateMenu(Button b)
+        {
+            var menu = new ContextMenu { PlacementTarget = b, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            List<Template> ts; lock (c.P) ts = c.P.Templates.OrderByDescending(x => x.Used).ThenBy(x => x.Name).ToList();
+            if (ts.Count == 0) menu.Items.Add(new MenuItem { Header = "No templates yet", IsEnabled = false });
+            foreach (var t in ts) { var tt = t; var mi = new MenuItem { Header = t.Name, ToolTip = TemplatesPage.Shorten(t.Body) }; mi.Click += (o, e) => InsertTemplate(tt); menu.Items.Add(mi); }
+            menu.Items.Add(new Separator());
+            var save = new MenuItem { Header = "Save this email as a template..." };
+            save.Click += (o, e) => { Collect(); var t = new Template { Id = Templates.New(), Name = string.IsNullOrWhiteSpace(st.Subject) ? "New template" : st.Subject.Trim(), Subject = st.Subject, Body = (st.Text ?? "").Replace("\r\n", "\n").Trim() }; if (TemplatesPage.Edit(this, t, true)) Say("Saved as a template."); };
+            menu.Items.Add(save);
+            var manage = new MenuItem { Header = "Manage templates..." }; manage.Click += (o, e) => { if (c.Main != null) { c.Main.Activate(); c.Main.Show("templates"); } }; menu.Items.Add(manage);
+            menu.IsOpen = true;
+        }
+        public void InsertTemplate(Template t)
+        {
+            var body = Templates.Fill(t.Body, Templates.FirstName(to.Text));
+            if (string.IsNullOrWhiteSpace(subject.Text) && !string.IsNullOrWhiteSpace(t.Subject)) subject.Text = t.Subject;
+            if (rich != null) { rich.Selection.Text = body; rich.Focus(); }
+            else if (plain != null) { var i = plain.CaretIndex; plain.SelectedText = body; plain.CaretIndex = i + body.Length; plain.Focus(); }
+            lock (c.P) t.Used++; c.P.Save(); dirty = true;
         }
         Account Acc() { var t = fromBox.SelectedItem as ComboBoxItem; var id = t == null ? st.Account : ((string)t.Tag).Split('|')[0]; return c.P.Find(id); }
         void Say(string s) { msg.Text = s; }
@@ -251,7 +297,8 @@ namespace HallowEmail
         }
 
         // ---- reply / forward / reopen after Undo
-        public static void Reply(Controller c, MailItem m, bool all)
+        public static void Reply(Controller c, MailItem m, bool all) { Reply(c, m, all, null); }
+        public static void Reply(Controller c, MailItem m, bool all, string start)
         {
             var a = c.P.Find(m.Account); if (a == null) return;
             var s = new ComposeState { Account = a.Id, From = a.Email };
@@ -266,8 +313,9 @@ namespace HallowEmail
             s.Subject = Regex.IsMatch(m.Subject ?? "", @"^\s*re:", RegexOptions.IgnoreCase) ? m.Subject : "Re: " + m.Subject;
             s.InReplyTo = m.MessageId; if (m.References != null) s.References.AddRange(m.References); if (m.MessageId != null) s.References.Add(m.MessageId);
             var quote = (m.Text ?? m.Preview ?? "").Trim();
-            s.Html = "<p><br></p><p>" + System.Net.WebUtility.HtmlEncode("On " + m.When.ToString("ddd d MMM yyyy HH:mm") + ", " + m.Sender + " wrote:") + "</p><blockquote>" + System.Net.WebUtility.HtmlEncode(quote).Replace("\n", "<br>") + "</blockquote>";
-            s.Text = "\n\nOn " + m.When.ToString("ddd d MMM yyyy HH:mm") + ", " + m.Sender + " wrote:\n" + string.Join("\n", quote.Split('\n').Select(x => "> " + x));
+            var sigT = Templates.SigText(a);   // 1.3: the account's signature above the quote, and a quick reply's text on top
+            s.Html = (start != null ? TextToHtml(start) : "<p><br></p>") + (sigT != null ? Templates.SigHtml(a) : "") + "<p>" + System.Net.WebUtility.HtmlEncode("On " + m.When.ToString("ddd d MMM yyyy HH:mm") + ", " + m.Sender + " wrote:") + "</p><blockquote>" + System.Net.WebUtility.HtmlEncode(quote).Replace("\n", "<br>") + "</blockquote>";
+            s.Text = (start ?? "") + (sigT != null ? "\n\n" + sigT : "") + "\n\nOn " + m.When.ToString("ddd d MMM yyyy HH:mm") + ", " + m.Sender + " wrote:\n" + string.Join("\n", quote.Split('\n').Select(x => "> " + x));
             new ComposeWindow(c, s).Show();
         }
         public static void Forward(Controller c, MailItem m, BodyView v)
@@ -275,8 +323,9 @@ namespace HallowEmail
             var a = c.P.Find(m.Account); if (a == null) return;
             var s = new ComposeState { Account = a.Id, From = a.Email, Subject = Regex.IsMatch(m.Subject ?? "", @"^\s*(fwd?|fw):", RegexOptions.IgnoreCase) ? m.Subject : "Fwd: " + m.Subject };
             var head = "---------- Forwarded message ----------\nFrom: " + m.Sender + " <" + m.FromAddr + ">\nDate: " + m.When.ToString("ddd d MMM yyyy HH:mm") + "\nSubject: " + m.Subject + "\nTo: " + m.To + "\n\n";
-            s.Text = "\n\n" + head + (v != null ? v.Text : m.Text);
-            s.Html = "<p><br></p><p>" + System.Net.WebUtility.HtmlEncode(head).Replace("\n", "<br>") + "</p>" + System.Net.WebUtility.HtmlEncode(v != null ? v.Text ?? "" : m.Text ?? "").Replace("\n", "<br>");
+            var fsig = Templates.SigText(a);
+            s.Text = (fsig != null ? "\n\n" + fsig : "") + "\n\n" + head + (v != null ? v.Text : m.Text);
+            s.Html = "<p><br></p>" + (fsig != null ? Templates.SigHtml(a) : "") + "<p>" + System.Net.WebUtility.HtmlEncode(head).Replace("\n", "<br>") + "</p>" + System.Net.WebUtility.HtmlEncode(v != null ? v.Text ?? "" : m.Text ?? "").Replace("\n", "<br>");
             if (v != null) foreach (var at in v.Attachments) s.Files.Add(new[] { at.Name, Convert.ToBase64String(at.Data) });
             new ComposeWindow(c, s).Show();
         }

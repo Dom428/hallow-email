@@ -42,6 +42,9 @@ namespace HallowEmail
         [DataMember] public string Thread;
         [DataMember] public bool BodyCached;
         [DataMember] public bool Classified;
+        [DataMember] public string Back;          // 1.3: when snoozed mail came back (it sorts by then)
+        [DataMember] public bool HasInvite;       // 1.3: a calendar invite (text/calendar) inside
+        public DateTime Sort { get { DateTime b; return Back != null && DateTime.TryParse(Back, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out b) && b > When ? b : When; } }
         public string Key { get { return Account + "|" + Folder + "|" + UidValidity + "|" + Uid; } }
         public DateTime When { get { DateTime d; return DateTime.TryParse(Date, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d) ? d : DateTime.MinValue; } }
         public string Sender { get { return string.IsNullOrEmpty(FromName) ? FromAddr : FromName; } }
@@ -131,6 +134,8 @@ namespace HallowEmail
                     if (lw.StartsWith("from:")) ok = Has(it.FromName, lw.Substring(5)) || Has(it.FromAddr, lw.Substring(5));
                     else if (lw.StartsWith("to:")) ok = Has(it.To, lw.Substring(3)) || Has(it.Cc, lw.Substring(3));
                     else if (lw.StartsWith("subject:")) ok = Has(it.Subject, lw.Substring(8));
+                    else if (lw.StartsWith("with:")) ok = Has(it.FromAddr, lw.Substring(5)) || Has(it.To, lw.Substring(5)) || Has(it.Cc, lw.Substring(5));   // 1.3: mail from or to someone (the contact card)
+                    else if (lw == "has:invite") ok = it.HasInvite;
                     else if (lw == "has:attachment") ok = it.HasAttachments;
                     else if (lw == "is:unread") ok = !it.Seen;
                     else if (lw == "is:starred") ok = it.Flagged;

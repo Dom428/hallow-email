@@ -33,9 +33,15 @@ namespace HallowEmail
             // 1.2: the calm look's icon buttons
             { "More actions", "ellipsis" }, { "Mark as read", "envelope-open" }, { "Mark as unread", "envelope" }, { "Settings", "gear" }, { "Check for mail now", "arrows-rotate" },
             { "Remove star", "star" }, { "Cc / Bcc", "plus" },
+            // 1.3: contacts, invites, templates, rules on a folder
+            { "New contact", "user-plus" }, { "Add to favourites", "star" }, { "Remove from favourites", "star" }, { "Write email", "pen-to-square" }, { "Merge...", "users" }, { "Merge them", "users" },
+            { "Show all mail", "magnifying-glass" }, { "Save contact", "check" }, { "Contact card", "user" }, { "Accept", "check" }, { "Tentative", "circle-info" }, { "Decline", "xmark" },
+            { "Add to calendar", "calendar" }, { "Send answer", "paper-plane" }, { "New template", "plus" }, { "Save template", "check" }, { "Save signature", "check" }, { "Templates", "file" },
+            { "Quick reply", "reply" }, { "Run now...", "wand-magic-sparkles" }, { "Run it", "check" }, { "Unsubscribed", "circle-check" },
         };
         // drawn here, not Font Awesome: three dots for the "More actions" button (same 512-high box as Icons.g.cs)
         static readonly Dictionary<string, string> Own = new Dictionary<string, string> {
+            { "calendar", "M0 0L0 0M448 512L448 512M96 32a32 32 0 0 1 64 0v32h128v-32a32 32 0 0 1 64 0v32h48c26.5 0 48 21.5 48 48v48H0v-48c0-26.5 21.5-48 48-48h48v-32zM0 192h448v272c0 26.5-21.5 48-48 48H48c-26.5 0-48-21.5-48-48V192z" },   // 1.3
             { "ellipsis", "M0 0L0 0M448 512L448 512M24 256a48 48 0 1 1 96 0a48 48 0 1 1 -96 0zM176 256a48 48 0 1 1 96 0a48 48 0 1 1 -96 0zM328 256a48 48 0 1 1 96 0a48 48 0 1 1 -96 0z" },
         };
         static readonly string[][] Prefixes = { new[] { "Update to", "download" }, new[] { "Open ", "globe" } };

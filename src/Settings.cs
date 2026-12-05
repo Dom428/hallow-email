@@ -121,11 +121,12 @@ namespace HallowEmail
         [DataMember] public string MoveTo;             // folder name on the server
         [DataMember] public string Label;              // local label (and an IMAP keyword where the server takes them)
         [DataMember] public bool MarkRead; [DataMember] public bool Star; [DataMember] public bool SkipInbox; [DataMember] public bool Notify;
+        [DataMember] public bool Delete;              // 1.3: move it to Trash (never deleted for good)
         [DataMember] public string Category;           // people, newsletters, receipts, notifications
         [DataMember] public int Hits;
     }
 
-    [DataContract] public class Snooze { [DataMember] public string Key; [DataMember] public string Until; [DataMember] public string Subject; }
+    [DataContract] public class Snooze { [DataMember] public string Key; [DataMember] public string Until; [DataMember] public string Subject; [DataMember] public string Account; [DataMember] public string MessageId; }   // 1.3: Account + Message-ID find it again after a move
     [DataContract]
     public class Queued
     {
@@ -157,6 +158,15 @@ namespace HallowEmail
         [DataMember] public List<Masked> MaskedAddresses = new List<Masked>();
         [DataMember] public string CfZone;            // Cloudflare: the domain (e.g. hallowservices.com) - the token itself is in secrets.dat
         [DataMember] public string CfZoneId; [DataMember] public string CfForwardTo;
+        // 1.3: contacts, templates, invite answers, unsubscribes, snoozed mail on its way back to the inbox (Contacts130.cs, Templates130.cs, Invites130.cs)
+        [DataMember] public List<Contact> Contacts = new List<Contact>();
+        [DataMember] public List<string> ContactsHidden = new List<string>();   // addresses you removed: not added again by themselves
+        [DataMember] public bool ContactsBuilt;
+        [DataMember] public List<Template> Templates = new List<Template>();
+        [DataMember] public bool TemplatesSeeded;
+        [DataMember] public Dictionary<string, string> InviteReplies = new Dictionary<string, string>();   // event UID -> ACCEPTED / TENTATIVE / DECLINED
+        [DataMember] public Dictionary<string, string> Unsubscribed = new Dictionary<string, string>();    // sender -> when
+        [DataMember] public List<string> Returning = new List<string>();        // account|Message-ID of snoozed mail moved back to the inbox
 
         public void Fix()
         {
@@ -168,6 +178,9 @@ namespace HallowEmail
             if (Outbox == null) Outbox = new List<Queued>(); if (Moves == null) Moves = new List<MoveNote>();
             if (Opens == null) Opens = new Dictionary<string, int[]>(); if (Dismissed == null) Dismissed = new List<string>();
             if (MaskedAddresses == null) MaskedAddresses = new List<Masked>();
+            if (Contacts == null) Contacts = new List<Contact>(); if (ContactsHidden == null) ContactsHidden = new List<string>(); if (Templates == null) Templates = new List<Template>();
+            if (InviteReplies == null) InviteReplies = new Dictionary<string, string>(); if (Unsubscribed == null) Unsubscribed = new Dictionary<string, string>(); if (Returning == null) Returning = new List<string>();
+            foreach (var ct in Contacts) if (ct.Emails == null) ct.Emails = new List<string>();
             foreach (var a in Accounts) { if (a.SendAs == null) a.SendAs = new List<string>(); if (string.IsNullOrEmpty(a.Sensitivity)) a.Sensitivity = "normal"; }
         }
         static string FilePath { get { return Path.Combine(MailSettings.Dir, "profile.bin"); } }

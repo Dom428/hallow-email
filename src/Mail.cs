@@ -25,6 +25,7 @@ namespace HallowEmail
         public string Html; public string Text; public List<AttachPart> Attachments = new List<AttachPart>();
         public Dictionary<string, string> Cid = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public MimeMessage Message;
+        public string Calendar;   // 1.3: the iCalendar text of an invite (text/calendar part or an .ics attachment), see Invites130.cs
     }
     public class AttachPart { public string Name; public string Type; public byte[] Data; public AttachInfo Info; }
 
@@ -40,6 +41,7 @@ namespace HallowEmail
             if (v.Text == null && v.Html != null) v.Text = Privacy.ToText(v.Html);
             foreach (var part in m.BodyParts.OfType<MimePart>())
             {
+                if (v.Calendar == null || (v.Calendar.IndexOf("METHOD:REQUEST", StringComparison.OrdinalIgnoreCase) < 0 && v.Calendar.IndexOf("METHOD:CANCEL", StringComparison.OrdinalIgnoreCase) < 0)) { var cal = Invites.CalendarText(part); if (cal != null) v.Calendar = cal; }
                 if (!string.IsNullOrEmpty(part.ContentId) && part.ContentType.MediaType.Equals("image", StringComparison.OrdinalIgnoreCase) && !part.IsAttachment)
                 {
                     using (var ms = new MemoryStream()) { part.Content.DecodeTo(ms); if (ms.Length < 4 * 1024 * 1024 && !part.ContentType.MimeType.Contains("svg")) v.Cid[part.ContentId.Trim('<', '>')] = "data:" + part.ContentType.MimeType + ";base64," + Convert.ToBase64String(ms.ToArray()); }
@@ -85,7 +87,7 @@ namespace HallowEmail
         static string Id(string v) { if (v == null) return null; var m = Regex.Match(v, "<([^>]+)>"); return m.Success ? m.Groups[1].Value : v.Trim(); }
     }
 
-    public class Engine
+    public partial class Engine
     {
         public readonly Profile P; public readonly MailSettings S; public readonly MailStore Store;
         readonly Dictionary<string, Worker> workers = new Dictionary<string, Worker>();
@@ -135,7 +137,7 @@ namespace HallowEmail
         }
 
         // ---------------- classification of new mail: category, spam, Screener, rules. Returns what to do on the server.
-        public class Plan { public string MoveTo; public bool MarkRead, Star, Archive, Notify, ToJunk; public List<string> Labels = new List<string>(); }
+        public class Plan { public string MoveTo; public bool MarkRead, Star, Archive, Notify, ToJunk, Trash; public List<string> Labels = new List<string>(); }
         public bool Badware(string host) { return Trackers.IsBadware(host); }
         public Plan Classify(MailItem m, BodyView body, FolderInfo f)
         {
@@ -166,12 +168,12 @@ namespace HallowEmail
                     if (!string.IsNullOrEmpty(r.MoveTo)) plan.MoveTo = r.MoveTo;
                     if (!string.IsNullOrEmpty(r.Label)) plan.Labels.Add(r.Label);
                     if (!string.IsNullOrEmpty(r.Category)) m.Category = r.Category;
-                    plan.MarkRead |= r.MarkRead; plan.Star |= r.Star; plan.Archive |= r.SkipInbox; plan.Notify |= r.Notify;
+                    plan.MarkRead |= r.MarkRead; plan.Star |= r.Star; plan.Archive |= r.SkipInbox; plan.Notify |= r.Notify; plan.Trash |= r.Delete;
                 }
                 lock (P)
                 {
                     if (P.ScreenerNo.Contains(addr)) { plan.Archive = true; m.Screened = false; }
-                    else m.Screened = plan.MoveTo == null && !plan.Archive && Screener.Waits(m, P, S.Screener);
+                    else m.Screened = plan.MoveTo == null && !plan.Archive && !plan.Trash && Screener.Waits(m, P, S.Screener);
                 }
             }
             lock (P)
@@ -180,6 +182,7 @@ namespace HallowEmail
                 foreach (var l in plan.Labels) AddLabel(m, l);
             }
             if (f.Role == "inbox") Suggestions.NoteReceived(P, m);
+            if (!plan.ToJunk && !plan.Trash && string.IsNullOrEmpty(m.SpamWhy)) Contacts.LearnReceived(P, m);   // 1.3: the address book
             m.Classified = true;
             return plan;
         }
@@ -275,6 +278,7 @@ namespace HallowEmail
                     if (err == null && a != null && msg != null)
                     {
                         lock (P) foreach (var r in msg.To.Mailboxes.Concat(msg.Cc.Mailboxes)) { var x = (r.Address ?? "").ToLowerInvariant(); if (x.Length > 0 && !P.Trusted.Contains(x)) P.Trusted.Add(x); }
+                        Contacts.LearnSent(P, msg.To.ToString(), msg.Cc.ToString() + (msg.Bcc.Count > 0 ? ", " + msg.Bcc.ToString() : ""), DateTime.Now.ToString("s"));   // 1.3
                         if (!a.SentSavedByServer) Do(a.Id, c => W(a.Id).AppendTo(c, "sent", msg, MessageFlags.Seen, 0));
                     }
                     Note(err == null ? "sent" : "send failed (try " + qq.Tries + ")");
@@ -284,10 +288,10 @@ namespace HallowEmail
             }
             // snoozes that are due come back
             List<Snooze> back; lock (P) { back = P.Snoozed.Where(s => DateTime.Parse(s.Until) <= DateTime.Now).ToList(); foreach (var s in back) P.Snoozed.Remove(s); }
-            if (back.Count > 0) { P.Save(); var h = SnoozeDue; if (h != null) try { h(back); } catch { } Fire(); }
+            if (back.Count > 0) { foreach (var s in back) Resurface(s); P.Save(); var h = SnoozeDue; if (h != null) try { h(back); } catch { } Fire(); }
         }
         public event Action<List<Snooze>> SnoozeDue;
-        public void SnoozeIt(MailItem m, DateTime until) { lock (P) { P.Snoozed.RemoveAll(s => s.Key == m.Key); P.Snoozed.Add(new Snooze { Key = m.Key, Until = until.ToString("s"), Subject = m.Subject }); } P.Save(); Fire(); }
+        public void SnoozeIt(MailItem m, DateTime until) { lock (P) { P.Snoozed.RemoveAll(s => s.Key == m.Key); P.Snoozed.Add(new Snooze { Key = m.Key, Until = until.ToString("s"), Subject = m.Subject, Account = m.Account, MessageId = m.MessageId }); } P.Save(); Fire(); }
         public bool IsSnoozed(MailItem m) { lock (P) return P.Snoozed.Any(s => s.Key == m.Key); }
 
         public static SecureSocketOptions Sec(string s, string host)
@@ -405,7 +409,7 @@ namespace HallowEmail
         readonly BlockingCollection<Action<ImapClient>> q = new BlockingCollection<Action<ImapClient>>();
         CancellationTokenSource stop = new CancellationTokenSource(), idleDone, wait;
         Thread t; public volatile string State = "starting"; public volatile string AttentionCode; /* null while fine (Attention.Codes) */ bool full = true; DateTime lastFull = DateTime.MinValue;
-        public bool IdleSupported; public int Idles;
+        public bool IdleSupported; public int Idles; int inboxCount = -1;
         public Worker(Engine e, Account a) { E = e; A = a; }
         public void Start() { t = new Thread(Loop) { IsBackground = true, Name = "imap " + A.Id, Priority = ThreadPriority.BelowNormal }; t.Start(); }
         public void Stop() { stop.Cancel(); Kick(false); }
@@ -465,6 +469,9 @@ namespace HallowEmail
         void IdleInbox(ImapClient c)
         {
             var inbox = c.Inbox; if (!inbox.IsOpen) inbox.Open(FolderAccess.ReadOnly);
+            // 1.3: mail that arrived after the inbox was last synced but before IDLE began (e.g. while other folders were syncing) - the
+            // server only pushes what comes later, so a different count means: sync first
+            if (inboxCount >= 0 && inbox.Count != inboxCount) { E.Note(A.Id + ": inbox changed before idling"); State = "syncing"; SyncFolder(c, Info(inbox), true); State = "synced"; E.Fire(); return; }
             bool changed = false;
             EventHandler<EventArgs> h = (s, e) => { changed = true; var d = idleDone; if (d != null) try { d.Cancel(); } catch { } };
             inbox.CountChanged += h;
@@ -533,6 +540,7 @@ namespace HallowEmail
             bool initial = info.UidValidity == 0 || f.UidValidity != info.UidValidity;   // the first look at this folder: sort, but don't move or notify
             info.UidValidity = f.UidValidity;
             var uids = f.Count == 0 ? new List<UniqueId>() : f.Search(SearchQuery.All, stop.Token).ToList();
+            if (info.Role == "inbox") inboxCount = uids.Count;
             var serverSet = new HashSet<uint>(uids.Select(u => u.Id));
             Dictionary<uint, MailItem> have;
             lock (E.Store.Lock) have = idx.Items.Where(i => i.Folder == info.Name).ToDictionary(i => i.Uid, i => i);
@@ -569,15 +577,16 @@ namespace HallowEmail
                 {
                     try { var raw = FetchBodyFrom(f, it); if (raw != null) { v = Parse.Body(raw); Fill(it, v); bodies++; } } catch (Exception e) { if (!c.IsConnected) throw; E.Note(A.Id + ": body: " + Clean(e.Message)); }
                 }
+                if (info.Role == "inbox" && E.TakeReturning(it)) { it.Category = Sorter.Categorize(it, E.P); it.Back = DateTime.Now.ToString("s"); it.Classified = true; E.Store.Put(it); continue; }   // 1.3: snoozed mail back in the inbox - no rules, no spam check, no note
                 if (info.Role == "inbox")
                 {
                     var plan = E.Classify(it, v, info);
                     if (initial) { it.Screened = false; if (plan.ToJunk) it.SpamWhy = null; E.Store.Put(it); continue; }
                     plans.Add(new KeyValuePair<MailItem, Engine.Plan>(it, plan));
-                    if (!plan.ToJunk && plan.MoveTo == null && !plan.Archive && !it.Screened && !it.Seen && !plan.MarkRead && it.Category == "people") notify.Add(it);
-                    else if (plan.Notify) notify.Add(it);
+                    if (!plan.ToJunk && !plan.Trash && plan.MoveTo == null && !plan.Archive && !it.Screened && !it.Seen && !plan.MarkRead && it.Category == "people") notify.Add(it);
+                    else if (plan.Notify && !plan.Trash && !plan.ToJunk) notify.Add(it);
                 }
-                else { it.Category = Sorter.Categorize(it, E.P); lock (E.P) { var a = (it.FromAddr ?? "").ToLowerInvariant(); if (a.Length > 0 && !E.P.Known.Contains(a)) E.P.Known.Add(a); if (info.Role == "sent") AddTrusted(it); } }
+                else { it.Category = Sorter.Categorize(it, E.P); lock (E.P) { var a = (it.FromAddr ?? "").ToLowerInvariant(); if (a.Length > 0 && !E.P.Known.Contains(a)) E.P.Known.Add(a); if (info.Role == "sent") { AddTrusted(it); Contacts.LearnSent(E.P, it.To, it.Cc, it.Date); } else if (info.Role != "junk" && info.Role != "trash" && info.Role != "drafts") Contacts.LearnReceived(E.P, it); } }
                 E.Store.Put(it);
             }
             lock (E.Store.Lock)
@@ -598,8 +607,9 @@ namespace HallowEmail
         }
         public static void Fill(MailItem it, BodyView v)
         {
-            it.Text = Parse.Clip(v.Text, 4000); it.Preview = Parse.Preview(v.Text); it.HasAttachments = v.Attachments.Count > 0; it.BodyCached = true;
+            it.Text = Parse.Clip(v.Text, 4000); it.Preview = Parse.Preview(v.Text); it.HasAttachments = v.Attachments.Count > 0; it.BodyCached = true; it.HasInvite = v.Calendar != null && v.Calendar.IndexOf("BEGIN:VEVENT", StringComparison.OrdinalIgnoreCase) >= 0;
         }
+        public void ApplyPlan(ImapClient c, MailItem it, Engine.Plan p) { Need(c); Apply(c, it, p); }   // 1.3: Rules > Run now
         void Apply(ImapClient c, MailItem it, Engine.Plan p)
         {
             try
@@ -612,6 +622,7 @@ namespace HallowEmail
                 {
                     if (p.ToJunk) dest = idx.Folders.FirstOrDefault(f => f.Role == "junk");
                     else if (p.MoveTo != null) dest = idx.Folders.FirstOrDefault(f => f.Name.Equals(p.MoveTo, StringComparison.OrdinalIgnoreCase) || f.Short.Equals(p.MoveTo, StringComparison.OrdinalIgnoreCase));
+                    else if (p.Trash) dest = idx.Folders.FirstOrDefault(f => f.Role == "trash");   // 1.3: a rule's Delete = to Trash (never expunged)
                     else if (p.Archive) dest = idx.Folders.FirstOrDefault(f => f.Role == "archive") ?? new FolderInfo { Name = "Archive", Role = "archive" };
                 }
                 if (p.ToJunk && dest == null) { E.Note(A.Id + ": no Junk folder - spam stays in the inbox, marked"); return; }

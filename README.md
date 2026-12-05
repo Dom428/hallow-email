@@ -8,6 +8,22 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 1.3:**
+- **Contacts**: an address book built from the mail you send and receive (no newsletters or no-reply senders), with add, edit,
+  merge (it spots the same name twice), favourites and a contact card showing your recent mail with that person. **To / Cc / Bcc
+  suggest people as you type** - favourites first, then the people you write to most.
+- **Calendar invites**: an invite shows as a card - when (in your time zone, and the organiser's when it differs), where, who
+  organises it and who's invited. **Accept / Tentative / Decline** send a standard calendar reply (iTIP, after you confirm);
+  **Add to calendar** saves an .ics and opens it in your calendar app.
+- **Snooze that really comes back**: snoozed mail returns to the inbox unread and at the top (moved back from wherever it was) -
+  while Hallow Email runs, or as soon as it starts if it was closed. More snooze times, and Send later catches up the same way.
+- **Unsubscribe** button on newsletters in the reader - one click, always asks first (one-click unsubscribe or a mailto that
+  you see before it's sent).
+- **Templates and quick replies**, and **signatures per account** that go into new mail, replies and forwards and swap when
+  you pick another From account.
+- **Rules** can delete (to Trash), and **Run now...** runs a rule on a folder you already have - it shows how many messages
+  match and asks first.
+
 **New in 1.2.2:** Update prompts show the full version number (e.g. v1.4.1).
 
 **New in 1.2.1:** Cleaner wording: Hallow's own names on everyday screens; the parts that power it are listed under Settings > About.
@@ -16,6 +32,11 @@ own mail servers (and Cloudflare, if you set up masked addresses). Light and dar
 unread mail in bold rather than colour, quick actions when you point at a message, and a layout that fits narrow windows.
 
 ![The unified inbox: People, with a conversation open (made-up mailboxes)](docs/inbox.png)
+
+| | |
+|---|---|
+| ![A calendar invite with Accept / Tentative / Decline (1.3)](docs/invite.png) | ![Contacts and the contact card (1.3)](docs/contacts.png) |
+| ![Suggestions while typing an address (1.3)](docs/compose-autocomplete.png) | ![Templates and signatures (1.3)](docs/templates.png) |
 
 ## What it does
 
@@ -29,7 +50,7 @@ unread mail in bold rather than colour, quick actions when you point at a messag
   Starred, Snoozed, Sent, Drafts, Spam and the Outbox.
 - **Fast, encrypted local cache**: summaries, a text copy of each body for search, and the messages you opened or that were
   pre-fetched - AES-256 + HMAC with a key protected by Windows DPAPI (only your Windows user on this PC can open it).
-  **Search** across every account: words, `from:`, `to:`, `subject:`, `has:attachment`, `is:unread`, `is:starred`, `label:`, "quoted phrases".
+  **Search** across every account: words, `from:`, `to:`, `with:` (from or to someone), `subject:`, `has:attachment`, `has:invite`, `is:unread`, `is:starred`, `label:`, "quoted phrases".
 - **Push**: IMAP **IDLE** on each inbox - new mail appears at once; other folders are checked every 5 minutes.
 - **Privacy**: every HTML mail is rebuilt token by token (MimeKit's HTML tokenizer) without scripts, frames, forms, event handlers,
   `javascript:` links, `<base>`, meta refresh or remote CSS. **Remote images are blocked by default**; "Load images from this sender"
@@ -51,15 +72,27 @@ unread mail in bold rather than colour, quick actions when you point at a messag
   Hallow Shield's badware hosts. Spam is **moved to the account's Junk folder** (so it syncs) with **"Why is this spam?"** -
   never deleted. People you've written to are never marked as spam. Sensitivity Low / Normal / High per account.
 - **Sorting help**: **rules** (sender / subject / to / list / attachment -> move to a folder, label, mark read, star, skip the inbox,
-  show in a tab, notify), "Create rule from this email", **suggestions** ("You always move mail from X to Y - make a rule?", "You
+  show in a tab, notify, delete to Trash) on new mail, or **Run now...** on a folder you pick (it counts the matches and asks first), "Create rule from this email", **suggestions** ("You always move mail from X to Y - make a rule?", "You
   never open these newsletters - unsubscribe or archive automatically?"), **labels** (kept locally and as IMAP keywords where the
   server allows), the **Screener** (first-time senders wait until you let them in; screened-out senders are archived quietly) and
   **bulk actions** (select all from a sender > archive / delete to Trash / move).
 - **Unsubscribe finder**: newsletters by volume with how often you opened them; **one-click unsubscribe** (RFC 8058
-  List-Unsubscribe-Post) or the mailto / web link - always after you confirm, and a rule archives anything that still comes.
-- **Writing**: rich text or plain, attachments, a **signature** per account, **Send as** addresses, **drafts saved to the server**,
-  **Undo send** (10 s by default, 0-30 s), **Send later** and **Snooze** (both wait on this PC - Hallow Email has to be running
-  then; anything overdue goes out when it starts), an Outbox that keeps and retries failed sends.
+  List-Unsubscribe-Post) or the mailto / web link - always after you confirm, and a rule archives anything that still comes. The
+  reader has an **Unsubscribe** button on mailing-list mail too (it asks first; a mailto unsubscribe is never sent silently).
+- **Contacts**: built from your mail (people you write to, and people who write to you - not newsletters, mailing lists, no-reply
+  senders, spam or the Screener), add / edit / merge / delete (a deleted contact isn't learned again), favourites, a note, and a
+  card with your recent mail with them (from or to) and "Show all mail". **Autocomplete** in To / Cc / Bcc (Up / Down, Enter or
+  Tab, Esc; screen readers hear how many suggestions there are).
+- **Calendar invites** (text/calendar or .ics): a card with the time in your time zone (Windows zones, IANA zones via Windows'
+  ICU or a built-in list, or the invite's own VTIMEZONE rules), the organiser's own time when it differs, all-day and repeating
+  events, place, organiser and who's invited. **Accept / Tentative / Decline** queue an RFC 5546 iTIP REPLY (text/calendar;
+  method=REPLY, your own ATTENDEE line with PARTSTAT, the same UID / SEQUENCE) to the organiser - after you confirm. **Add to
+  calendar** saves an .ics (METHOD:PUBLISH, without the guest list) in the data folder and opens it with your calendar app.
+- **Writing**: rich text or plain, attachments, **templates** (insert at the cursor; "{first name}" fills in) and **quick replies**
+  from the reader, a **signature** per account (in new mail, replies and forwards, swapped when you change From), **Send as**
+  addresses, **drafts saved to the server**, **Undo send** (10 s by default, 0-30 s), **Send later** and **Snooze** (both wait on
+  this PC: due ones are handled every second while Hallow Email runs and at the next start if it was closed; snoozed mail comes
+  back to the inbox unread, at the top, moved back on the server if it had been archived), an Outbox that keeps and retries failed sends.
 - **Your own domain and masked addresses**: how to use **Cloudflare Email Routing** for your domain (e.g. hallowservices.com):
   forwarding to your inbox, and replying "as" your domain through your provider's SMTP. **Masked addresses** (`shop.7c2e91a4@yourdomain`)
   are created and turned off through the Cloudflare API with a token **you** create (Email Routing Rules: Edit) - off until it's set,
@@ -105,7 +138,8 @@ Windows 11; without it mail is shown as plain text).
 ## Privacy and data
 
 - Data: `%APPDATA%\HallowEmail` - `settings.json` (look and switches only), `profile.bin` (accounts' server settings, rules, sender
-  lists, the spam filter, snoozes, the Outbox - encrypted), `secrets.dat` (app passwords, refresh tokens, the Cloudflare token -
+  lists, the spam filter, snoozes, the Outbox, contacts, templates - encrypted), `invites\` (.ics files you chose to add
+  to your calendar), `secrets.dat` (app passwords, refresh tokens, the Cloudflare token -
   DPAPI), `cache.key` (the cache key, DPAPI), `cache\<account>\` (the encrypted mail cache), `status.json`, `crashes\`. WebView2's
   own scratch folder: `%LOCALAPPDATA%\HallowEmail\WebView2` (no mail is kept there - mail is loaded from memory).
 - Passwords and tokens are never logged, never in status or over the pipe, and scrubbed from crash reports.
@@ -116,7 +150,7 @@ Windows 11; without it mail is shown as plain text).
 ## Hallow family link
 
 - Pipe `HallowFamily.Email.<user>` (this user only): `ping`, `status` (unread count per account - no subjects, senders or
-  addresses), `open [inbox|people|newsletters|receipts|notifications|screener|spam|sent|drafts|unsubscribe|masked|rules|settings]`,
+  addresses), `open [inbox|people|newsletters|receipts|notifications|screener|spam|sent|drafts|unsubscribe|masked|rules|contacts|templates|settings]`,
   `accounts` (1.1: just the per-account list below), `compose <address>` (opens a new email - never sends), `menu`, `invoke <id>`, `sync`, `quit`. `HallowEmail.exe --cmd "<line>"`
   prints the reply (exit 0 ok, 1 error, 2 not running). `HallowEmail.exe mailto:someone@example.com` opens a new email.
 - `%APPDATA%\HallowEmail\status.json`: `{"app":"Email","version":"1.0","running":true,"accounts":[{"account":"Personal","unread":3,"state":"idle","id":"3f9a1c07","label":"Personal","labelUserChosen":true,"labelHasAddress":false,"needsAttention":false,"attention":null,"attentionText":null}],"unread":3,"needsAttention":0,"outbox":0,"snoozed":1,"screener":false,"spamFilter":true,"look":"dark","startsWithWindows":false,"lastCrash":null}`.
@@ -136,9 +170,11 @@ Windows 11; without it mail is shown as plain text).
 
 `build.ps1` builds `HallowEmail.exe` with the C# compiler that ships with Windows (.NET Framework 4.8) against MailKit 5.0.0 /
 MimeKit.Core 5.0.0 and the WebView2 SDK in `lib\` (versions, hashes and licences: [licenses/THIRD-PARTY.md](licenses/THIRD-PARTY.md)).
-`build.ps1 -Tests` also builds `tests\EmailTests.exe`: 278 checks (with a 5-minute kill timeout) against **local stand-ins only** - a small IMAP4rev1 + SMTP server
+`build.ps1 -Tests` also builds `tests\EmailTests.exe`: 393 checks (with a 5-minute kill timeout) against **local stand-ins only** - a small IMAP4rev1 + SMTP server
 on 127.0.0.1 (sync, IDLE push, folders, search, conversations, flags, moves, rules, the Screener, spam to Junk, drafts, Undo send,
-Send later, retries, XOAUTH2, and the attention reasons from its sign-in answers or a closed port), stand-in web endpoints for one-click unsubscribe, Cloudflare and the OAuth token endpoint, a stand-in
+Send later, retries, XOAUTH2, the attention reasons from its sign-in answers or a closed port, and 1.3's invite answers, rules that
+delete or run on a folder, snoozed mail coming back after a restart and overdue Send later), the 1.3 contacts / autocomplete /
+.ics / time zone / iTIP / template / signature checks, stand-in web endpoints for one-click unsubscribe, Cloudflare and the OAuth token endpoint, a stand-in
 Microsoft Defender, the HTML / tracker / phishing / attachment fixtures, the spam filter on made-up ham and spam, cache encryption,
 the light palette's contrast, the WebView2 sandbox in an off-screen window, and the family pipe of a headless test copy.
 `HallowEmail.exe --snap <folder>` renders every window in dark and light with made-up mailboxes.

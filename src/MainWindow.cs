@@ -24,12 +24,12 @@ namespace HallowEmail
         public static readonly string[][] Pages = {
             new[] { "inbox", "Inbox", "inbox" }, new[] { "screener", "Screener", "user-clock" }, new[] { "starred", "Starred", "star" }, new[] { "snoozed", "Snoozed", "clock" },
             new[] { "sent", "Sent", "paper-plane" }, new[] { "drafts", "Drafts", "file" }, new[] { "spam", "Spam", "ban" }, new[] { "outbox", "Outbox", "hourglass-half" } };
-        public static readonly string[][] Tools = { new[] { "unsubscribe", "Unsubscribe finder", "bell-slash" }, new[] { "masked", "Your addresses", "user-secret" }, new[] { "rules", "Rules", "list-check" }, new[] { "settings", "Settings", "gear" } };
+        public static readonly string[][] Tools = { new[] { "unsubscribe", "Unsubscribe finder", "bell-slash" }, new[] { "masked", "Your addresses", "user-secret" }, new[] { "rules", "Rules", "list-check" }, new[] { "contacts", "Contacts", "users" }, new[] { "templates", "Templates", "file" }, new[] { "settings", "Settings", "gear" } };
         public static string PageId(string s)
         {
             var v = (s ?? "").Trim().ToLowerInvariant();
             if (Sorter.Categories.Contains(v)) return v;
-            if (v == "accounts") return "settings"; if (v == "junk") return "spam"; if (v == "unsub") return "unsubscribe"; if (v == "addresses") return "masked";
+            if (v == "accounts") return "settings"; if (v == "junk") return "spam"; if (v == "unsub") return "unsubscribe"; if (v == "addresses") return "masked"; if (v == "people" || v == "addressbook") return "contacts";
             return Pages.Any(p => p[0] == v) || Tools.Any(p => p[0] == v) ? v : null;
         }
 
@@ -259,11 +259,11 @@ namespace HallowEmail
         {
             var items = View(Page == "search" ? "inbox" : Page, Tab);
             if (!string.IsNullOrWhiteSpace(Query)) items = MailStore.Search(Page == "inbox" ? c.Store.All().Where(i => !i.Screened).ToList() : items, Query, c.P);
-            return items.GroupBy(i => i.Thread ?? i.Key).Select(g => new Conv { Key = g.Key, Items = g.OrderByDescending(x => x.When).ToList() }).OrderByDescending(x => x.Newest.When).Take(400).ToList();
+            return items.GroupBy(i => i.Thread ?? i.Key).Select(g => new Conv { Key = g.Key, Items = g.OrderByDescending(x => x.When).ToList() }).OrderByDescending(x => x.Items.Max(i => i.Sort)).Take(400).ToList();
         }
         public void RefreshList()
         {
-            if (listPanel == null) { if (Page == "outbox" || Page == "unsubscribe" || Page == "masked") content.Child = PageBuilder.Build(this, Page); return; }
+            if (listPanel == null) { if (Page == "outbox" || Page == "unsubscribe" || Page == "masked" || Page == "contacts") content.Child = PageBuilder.Build(this, Page); return; }
             listPanel.Children.Clear();
             var convs = Conversations();
             BuildBulk(convs);
@@ -309,6 +309,8 @@ namespace HallowEmail
             if (!string.IsNullOrEmpty(m.SpamWhy)) pills.Children.Add(Small("Spam", "Red", "RedBg"));
             foreach (var l in c.E.LabelsOf(m)) pills.Children.Add(Small(l, "Lilac", "LilacBg"));
             if (c.E.IsSnoozed(m)) pills.Children.Add(Small("Snoozed", "Amber", "AmberBg"));
+            if (cv.Items.Any(i => i.HasInvite)) pills.Children.Add(Small("Invite", "Lilac", "LilacBg"));   // 1.3
+            if (!string.IsNullOrEmpty(m.Back) && !m.Seen) pills.Children.Add(Small("Back from snooze", "Amber", "AmberBg"));
             var prev = new TextBlock { Text = m.Preview ?? "", FontSize = 12, Foreground = Ui.R("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
             stack.Children.Add(prev);
             if (pills.Children.Count > 0) stack.Children.Add(pills);
@@ -371,7 +373,8 @@ namespace HallowEmail
             add(Page == "spam" ? "Not spam" : "Spam", () => Act(() => All(cv, i => c.E.MarkSpam(i, Page != "spam"))));
             menu.Items.Add(new Separator());
             foreach (var cat in Sorter.Categories) { var cc = cat; if (cc != (m.Category ?? "people")) add("Always show " + (m.FromAddr ?? "this sender") + " in " + Sorter.Title(cc), () => MoveSender(m, cc)); }
-            add("Snooze until tomorrow 8:00", () => { c.E.SnoozeIt(m, DateTime.Today.AddDays(1).AddHours(8)); Say("Snoozed until tomorrow 8:00."); MailChanged(); });
+            var sz = new MenuItem { Header = "Snooze" }; SnoozeChoices.Fill(sz, this, m, null); menu.Items.Add(sz);   // 1.3: the same choices as the reader
+            if (!string.IsNullOrEmpty(m.FromAddr)) add("Contact card for " + m.FromAddr, () => ContactsPage.OpenFor(this, m.FromAddr, m.FromName));
             add("Create rule from this email...", () => PageBuilder.EditRule(this, Rules.FromMail(m), true));
             add("Select all from " + (m.FromAddr ?? "this sender"), () => SelectSender(m.FromAddr));
             return menu;
