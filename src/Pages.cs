@@ -38,6 +38,7 @@ namespace HallowEmail
                 case "contacts": return ContactsPage.Build(w);   // 1.3
                 case "templates": return TemplatesPage.Build(w);
                 case "calendar": return CalendarPage.Build(w);   // 1.4
+                case "attachments": return AttachmentsPage.Build(w);   // 1.5
             }
             return Ui.Muted("Nothing here.", 12);
         }
@@ -102,6 +103,8 @@ namespace HallowEmail
                 Ui.Switch("A quiet note for new mail from People (through Hallow Hub's icon when it hosts it)", S.NotifyPeople, on => { S.NotifyPeople = on; S.Save(); }),
                 Ui.Switch("Also while a game is running", S.NotifyDuringGames, on => { S.NotifyDuringGames = on; S.Save(); }),
                 Ui.Muted("Newsletters, receipts, notifications and the Screener never notify. Games: Delta Force, Discovery, and whatever Hallow Hub says you're playing.", 11.5, 0)));
+            // 1.5: back up (Backup150.cs)
+            sp.Children.Add(Section("Backup", BackupUi.Items(w)));
             // app
             var app = new WrapPanel();
             app.Children.Add(Ui.Ghost("Check for updates", () => c.CheckForUpdate(true)));

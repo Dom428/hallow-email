@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text;
@@ -169,6 +170,10 @@ namespace HallowEmail
         [DataMember] public Dictionary<string, string> InviteReplies = new Dictionary<string, string>();   // event UID -> ACCEPTED / TENTATIVE / DECLINED
         [DataMember] public Dictionary<string, string> Unsubscribed = new Dictionary<string, string>();    // sender -> when
         [DataMember] public List<string> Returning = new List<string>();        // account|Message-ID of snoozed mail moved back to the inbox
+        // 1.5: follow-ups ("Remind me if no reply" / "Remind me"), pinned and muted conversations (FollowUps150.cs, Pin150.cs)
+        [DataMember] public List<FollowUp> FollowUps = new List<FollowUp>();
+        [DataMember] public List<ConvMark> Pinned = new List<ConvMark>();
+        [DataMember] public List<ConvMark> Muted = new List<ConvMark>();
 
         public void Fix()
         {
@@ -182,6 +187,9 @@ namespace HallowEmail
             if (MaskedAddresses == null) MaskedAddresses = new List<Masked>();
             if (Contacts == null) Contacts = new List<Contact>(); if (ContactsHidden == null) ContactsHidden = new List<string>(); if (Templates == null) Templates = new List<Template>();
             if (InviteReplies == null) InviteReplies = new Dictionary<string, string>(); if (Unsubscribed == null) Unsubscribed = new Dictionary<string, string>(); if (Returning == null) Returning = new List<string>();
+            if (FollowUps == null) FollowUps = new List<FollowUp>(); if (Pinned == null) Pinned = new List<ConvMark>(); if (Muted == null) Muted = new List<ConvMark>();   // 1.5
+            foreach (var f in FollowUps) if (f.Refs == null) f.Refs = new List<string>();
+            foreach (var m in Pinned.Concat(Muted)) if (m.Ids == null) m.Ids = new List<string>();
             foreach (var ct in Contacts) if (ct.Emails == null) ct.Emails = new List<string>();
             foreach (var a in Accounts) { if (a.SendAs == null) a.SendAs = new List<string>(); if (string.IsNullOrEmpty(a.Sensitivity)) a.Sensitivity = "normal"; }
         }

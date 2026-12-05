@@ -20,6 +20,7 @@ namespace HallowEmail
     {
         public string Account, From, To, Cc, Bcc, Subject, Html, Text, InReplyTo; public List<string> References = new List<string>();
         public bool Rich = true; public uint DraftUid; public List<string[]> Files = new List<string[]>();   // name, base64 (in memory only)
+        public int RemindDays; public DateTime? RemindAt; public bool RemindShown;   // 1.5: "Remind me if no reply" (FollowUps150.cs)
         public static ComposeState New(Controller c, string to)
         {
             var a = c.P.Accounts.FirstOrDefault(); var s = new ComposeState { Account = a == null ? null : a.Id, From = a == null ? null : a.Email, To = to ?? "", Subject = "" };
@@ -42,6 +43,7 @@ namespace HallowEmail
             foreach (var f in Files) b.Attachments.Add(f[0], Convert.FromBase64String(f[1]));
             m.Body = b.ToMessageBody();
             m.Headers.Add("X-Mailer", "Hallow Email " + Program.Version);
+            if (string.IsNullOrEmpty(m.MessageId)) m.MessageId = MimeKit.Utils.MimeUtils.GenerateMessageId();   // 1.5: follow-ups wait for replies to it
             return m;
         }
         static void Add(InternetAddressList l, string s)
@@ -97,9 +99,15 @@ namespace HallowEmail
             var right = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(right, Dock.Right);
             right.Children.Add(Ui.Ghost("Save draft", () => SaveDraft(true)));
             right.Children.Add(Ui.Ghost("Send later...", SendLater));
+            // 1.5: Remind me if no reply - the choices fold out above the buttons
+            var remind = Ui.Ghost(FollowUpUi.ComposeLabel(st), null, "Remind me if nobody replies"); remind.Content = Icons.WithText(st.RemindDays > 0 || st.RemindAt != null ? "bell" : "hourglass-half", FollowUpUi.ComposeLabel(st), 13, Ui.R(st.RemindDays > 0 || st.RemindAt != null ? "AccentBrush" : "Text"));
+            System.Windows.Automation.AutomationProperties.SetName(remind, "Remind me if no reply");
+            remind.Click += (o, e) => { Collect(); st.RemindShown = !st.RemindShown; Rebuild(); };
+            right.Children.Insert(0, remind);
             var send = Ui.Btn("Send", () => Send(null), true); send.Margin = new Thickness(8, 0, 0, 0); send.MinWidth = 96; send.Padding = new Thickness(16, 8, 16, 8); right.Children.Add(send);
             bar.Children.Add(right); bar.Children.Add(msg);
             DockPanel.SetDock(bar, Dock.Bottom); root.Children.Add(bar);
+            if (st.RemindShown) { var rp = FollowUpUi.ComposePanel(st, this, () => { Collect(); Rebuild(); }); DockPanel.SetDock(rp, Dock.Bottom); root.Children.Add(rp); }
             // fields
             var grid = new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) }); grid.ColumnDefinitions.Add(new ColumnDefinition());
             int row = 0;
@@ -273,6 +281,7 @@ namespace HallowEmail
             var msgObj = st.Build(a);
             bool undo = at == null && c.S.UndoSeconds > 0;
             var q = c.E.Queue(a, msgObj, at ?? DateTime.Now.AddSeconds(c.S.UndoSeconds), undo);
+            FollowUpUi.AfterSend(c, a, msgObj, q, at ?? DateTime.Now, st);   // 1.5
             if (st.DraftUid != 0) { var uid = st.DraftUid; c.E.Do(a.Id, cl => { try { c.E.W(a.Id).DeleteFrom(cl, "drafts", uid); } catch { } }); }
             sentOrDiscarded = true;
             if (c.Main != null) { if (undo) c.Main.ShowUndo(q, c.S.UndoSeconds); c.Main.Say(at != null ? "Will be sent " + at.Value.ToString("ddd d MMM HH:mm") + " (Hallow Email needs to be running then)." : undo ? "Sending in " + c.S.UndoSeconds + " s - Undo is at the top." : "Sending..."); }

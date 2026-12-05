@@ -18,14 +18,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Email")]
 [assembly: AssemblyProduct("Hallow Email")]
 [assembly: AssemblyDescription("A private desktop email client, Hallow style")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 
 namespace HallowEmail
 {
     public static class Program
     {
-        public const string Version = "1.4";
+        public const string Version = "1.5";
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 
         // MailKit / MimeKit and their helpers sit next to the exe; older references (System.Memory 4.0.1.x etc.) are answered with the copy we ship
@@ -117,10 +117,11 @@ namespace HallowEmail
             E.NewMail += l => ui.BeginInvoke(new Action(() => NewMail(l)));
             E.Sent += (q, err) => ui.BeginInvoke(new Action(() => { if (err != null) Say("Couldn't send \"" + q.Subject + "\": " + err + (q.Tries < 5 ? " - it'll try again." : "")); else Say("Sent: " + q.Subject); }));
             E.SnoozeDue += l => ui.BeginInvoke(new Action(() => { foreach (var s in l) Notify("Snoozed mail is back", s.Subject ?? "(no subject)", false); }));
+            E.FollowUpsDue += l => ui.BeginInvoke(new Action(() => { foreach (var f in l) { var hn = HeldNotes.For(f); FollowNotes.Add(hn[0], hn[1]); } FlushFollowNotes(); if (Main != null) Main.MailChanged(); }));   // 1.5
             Family.Serve("Email", Command);
             E.Start();
             Cal140 = new CalHost(this, ui);   // 1.4: the calendar (CalendarUi140.cs)
-            tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; tick.Tick += (s, e) => { E.Tick(); if (Main != null) Main.TickUndo(); }; tick.Start();
+            tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; tick.Tick += (s, e) => { E.Tick(); FlushFollowNotes(); if (Main != null) Main.TickUndo(); }; tick.Start();
             if (!MailSettings.Headless)
             {
                 SetupTray();
@@ -173,6 +174,14 @@ namespace HallowEmail
             Application.Current.Shutdown();
         }
         public void Say(string text) { if (Main != null) Main.Say(text); Log("say: " + text); }
+        // 1.5: "No reply yet" / "Follow up" notes - quiet, and held while a game runs (like the calendar's reminders)
+        public readonly HeldNotes FollowNotes = new HeldNotes(); bool followHeldLogged;
+        void FlushFollowNotes()
+        {
+            if (FollowNotes.Count == 0) return;
+            var n = FollowNotes.Flush(S.NotifyDuringGames || MailSettings.TestDir != null, () => Games.Running(S.ExtraGames), (t, x) => Notify(t, x, false));
+            if (n == 0 && !followHeldLogged) { followHeldLogged = true; Log("follow-up note held: a game is running"); } else if (n > 0) followHeldLogged = false;
+        }
 
         // ---------------- new mail: a quiet note (through Hallow Hub when it hosts the icon) for People only; nothing while you play
         void NewMail(List<MailItem> l)
@@ -330,6 +339,7 @@ namespace HallowEmail
             var d = new Dictionary<string, object> { { "app", "Email" }, { "version", Program.Version }, { "updated", Family.Time(DateTime.Now) }, { "running", running },
                 { "accounts", acc }, { "unread", acc.Sum(x => (int)x["unread"]) }, { "needsAttention", acc.Count(x => (bool)x["needsAttention"]) } };
             lock (P) { d["outbox"] = P.Outbox.Count; d["snoozed"] = P.Snoozed.Count; }
+            d["waiting"] = E.WaitingCount(); d["followUpsDue"] = E.FollowUpsDueCount();   // 1.5
             d["screener"] = S.Screener; d["spamFilter"] = S.SpamFilter; d["look"] = Program.Light ? "light" : "dark"; d["startsWithWindows"] = StartsWithWindows();
             d["lastCrash"] = Crash.LastTime() == null ? null : Family.Time(Crash.LastTime().Value);
             if (MailSettings.TestDir != null) { lock (E.Log) d["log"] = E.Log.ToArray(); d["notifications"] = Notifications; }

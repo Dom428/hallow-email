@@ -400,6 +400,7 @@ namespace HallowEmail
             acts.Children.Add(Ui.Ghost("Edit", () => Edit(w, x, false)));
             acts.Children.Add(Ui.Ghost("Merge...", () => MergeWith(w, x)));
             acts.Children.Add(Ui.Ghost("Show all mail", () => ShowMail(w, x, null)));
+            if (x.Emails.Count > 0) acts.Children.Add(Ui.Ghost("Clean up mail...", () => CleanupDialog.Open(w, x.Email, x.Shown), "Archive or trash their mail in one go (asks first, can be undone)"));   // 1.5
             acts.Children.Add(Ui.Danger("Delete", () =>
             {
                 if (!Dialogs.Confirm(w, "Delete " + x.Shown + " from your contacts?", "Your mail with them stays. Hallow Email won't add them back by itself - add them again with + if you change your mind.", "Delete", true)) return;

@@ -56,6 +56,22 @@ namespace HallowEmail
             }
             return v;
         }
+        // 1.5: the attachments the server's BODYSTRUCTURE lists (the same choice as Body() above: real attachments and named parts,
+        // not inline cid: images); null when the server sent no structure. Sizes are the decoded estimate.
+        public static List<AttMeta> PartsOf(IMessageSummary s)
+        {
+            if (s == null || s.Body == null) return null;
+            var l = new List<AttMeta>();
+            foreach (var p in s.BodyParts)
+            {
+                var name = p.FileName;
+                if (!p.IsAttachment && !string.IsNullOrEmpty(p.ContentId) && p.ContentType.MediaType.Equals("image", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!(p.IsAttachment || (name != null && !(p is BodyPartText && p.ContentDisposition == null)))) continue;
+                long size = p.Octets; if (string.Equals(p.ContentTransferEncoding, "base64", StringComparison.OrdinalIgnoreCase)) size = size * 3 / 4;
+                l.Add(new AttMeta { Name = name ?? "attachment", Type = p.ContentType.MimeType.ToLowerInvariant(), Size = size });
+            }
+            return l;
+        }
         public static string Preview(string text) { var t = Regex.Replace(text ?? "", @"\s+", " ").Trim(); return t.Length > 180 ? t.Substring(0, 180) : t; }
         public static string Clip(string text, int n) { if (text == null) return null; var t = Regex.Replace(text, @"[ \t]+", " "); return t.Length > n ? t.Substring(0, n) : t; }
 
@@ -245,7 +261,7 @@ namespace HallowEmail
         }
         public bool Undo(string id)
         {
-            lock (P) { var q = P.Outbox.FirstOrDefault(x => x.Id == id); if (q == null || sending.Contains(id)) return false; P.Outbox.Remove(q); }
+            lock (P) { var q = P.Outbox.FirstOrDefault(x => x.Id == id); if (q == null || sending.Contains(id)) return false; P.Outbox.Remove(q); P.FollowUps.RemoveAll(f => f.QueueId == id); }   // 1.5: its follow-up goes too
             P.Save(); Note("send undone"); Fire(); return true;
         }
         readonly HashSet<string> sending = new HashSet<string>();
@@ -289,6 +305,7 @@ namespace HallowEmail
             // snoozes that are due come back
             List<Snooze> back; lock (P) { back = P.Snoozed.Where(s => DateTime.Parse(s.Until) <= DateTime.Now).ToList(); foreach (var s in back) P.Snoozed.Remove(s); }
             if (back.Count > 0) { foreach (var s in back) Resurface(s); P.Save(); var h = SnoozeDue; if (h != null) try { h(back); } catch { } Fire(); }
+            TickFollowUps();   // 1.5: follow-ups that are due, and the ones a reply has cleared (FollowUps150.cs)
         }
         public event Action<List<Snooze>> SnoozeDue;
         public void SnoozeIt(MailItem m, DateTime until) { lock (P) { P.Snoozed.RemoveAll(s => s.Key == m.Key); P.Snoozed.Add(new Snooze { Key = m.Key, Until = until.ToString("s"), Subject = m.Subject, Account = m.Account, MessageId = m.MessageId }); } P.Save(); Fire(); }
@@ -553,9 +570,10 @@ namespace HallowEmail
             if (fresh.Count > 0)
             {
                 foreach (var batch in Batches(fresh, 100))
-                    foreach (var s in f.Fetch(batch, MessageSummaryItems.UniqueId | MessageSummaryItems.Flags | MessageSummaryItems.InternalDate | MessageSummaryItems.Size | MessageSummaryItems.Headers, stop.Token))
+                    foreach (var s in f.Fetch(batch, MessageSummaryItems.UniqueId | MessageSummaryItems.Flags | MessageSummaryItems.InternalDate | MessageSummaryItems.Size | MessageSummaryItems.Headers | MessageSummaryItems.BodyStructure, stop.Token))
                     {
                         var it = Parse.Item(A.Id, info, s.UniqueId, s.Flags, s.Headers, s.Size ?? 0, s.InternalDate);
+                        try { var parts = Parse.PartsOf(s); if (parts != null) { it.Parts = parts; if (parts.Count > 0) it.HasAttachments = true; } } catch { }   // 1.5: the Attachments view, before the body is here
                         added.Add(it);
                     }
             }
@@ -582,6 +600,11 @@ namespace HallowEmail
                 {
                     var plan = E.Classify(it, v, info);
                     if (initial) { it.Screened = false; if (plan.ToJunk) it.SpamWhy = null; E.Store.Put(it); continue; }
+                    if (!plan.ToJunk && E.MutedReply(it))   // 1.5: a reply in a muted conversation skips the inbox quietly (read, archived, no note)
+                    {
+                        plan.MarkRead = true; it.Seen = true; it.Screened = false; if (!plan.Trash && plan.MoveTo == null) plan.Archive = true;
+                        plans.Add(new KeyValuePair<MailItem, Engine.Plan>(it, plan)); E.Store.Put(it); E.Note(A.Id + ": a reply in a muted conversation was archived quietly"); continue;
+                    }
                     plans.Add(new KeyValuePair<MailItem, Engine.Plan>(it, plan));
                     if (!plan.ToJunk && !plan.Trash && plan.MoveTo == null && !plan.Archive && !it.Screened && !it.Seen && !plan.MarkRead && it.Category == "people") notify.Add(it);
                     else if (plan.Notify && !plan.Trash && !plan.ToJunk) notify.Add(it);
@@ -607,7 +630,9 @@ namespace HallowEmail
         }
         public static void Fill(MailItem it, BodyView v)
         {
-            it.Text = Parse.Clip(v.Text, 4000); it.Preview = Parse.Preview(v.Text); it.HasAttachments = v.Attachments.Count > 0; it.BodyCached = true; it.HasInvite = v.Calendar != null && v.Calendar.IndexOf("BEGIN:VEVENT", StringComparison.OrdinalIgnoreCase) >= 0;
+            it.Text = Parse.Clip(v.Text, 4000); it.Preview = Parse.Preview(v.Text); it.HasAttachments = v.Attachments.Count > 0; it.BodyCached = true;
+            it.Parts = v.Attachments.Select(a => new AttMeta { Name = a.Name, Type = a.Type, Size = a.Data.LongLength }).ToList(); it.PartsFromBody = true;   // 1.5
+            it.HasInvite = v.Calendar != null && v.Calendar.IndexOf("BEGIN:VEVENT", StringComparison.OrdinalIgnoreCase) >= 0;
             if (it.HasInvite) CalInvites.Seen(v.Calendar);   // 1.4: an organiser's update or cancellation changes the event on your calendar
         }
         public void ApplyPlan(ImapClient c, MailItem it, Engine.Plan p) { Need(c); Apply(c, it, p); }   // 1.3: Rules > Run now
@@ -670,6 +695,24 @@ namespace HallowEmail
         public void MoveMsg(ImapClient c, MailItem it, FolderInfo dest)
         {
             Need(c);
+            var target = Target(c, dest);
+            var f = OpenRw(c, it.Folder);
+            f.MoveTo(new UniqueId(it.UidValidity, it.Uid), target, stop.Token);
+            E.Store.DropBody(it); full = true;
+        }
+        // 1.5: many messages of one folder at once (Clean up by sender and its Undo): old UID -> new UID where the server says (UIDPLUS)
+        public Dictionary<uint, uint> MoveBatch(ImapClient c, string folder, uint validity, List<uint> uids, FolderInfo dest)
+        {
+            Need(c);
+            var target = Target(c, dest);
+            var f = OpenRw(c, folder);
+            var map = f.MoveTo(uids.Select(u => new UniqueId(validity, u)).ToList(), target, stop.Token);
+            var r = new Dictionary<uint, uint>();
+            if (map != null) for (int i = 0; i < map.Source.Count && i < map.Destination.Count; i++) r[map.Source[i].Id] = map.Destination[i].Id;
+            full = true; return r;
+        }
+        IMailFolder Target(ImapClient c, FolderInfo dest)
+        {
             var target = remote.FirstOrDefault(x => x.FullName == dest.Name);
             if (target == null)
             {
@@ -678,9 +721,7 @@ namespace HallowEmail
                 target = root.Create(dest.Name, true, stop.Token); remote.Add(target);
                 lock (E.Store.Lock) { var idx = E.Store.Index(A.Id); if (!idx.Folders.Any(x => x.Name == target.FullName)) idx.Folders.Add(new FolderInfo { Name = target.FullName, Role = dest.Role }); }
             }
-            var f = OpenRw(c, it.Folder);
-            f.MoveTo(new UniqueId(it.UidValidity, it.Uid), target, stop.Token);
-            E.Store.DropBody(it); full = true;
+            return target;
         }
         public void DeleteFrom(ImapClient c, string role, uint uid)
         {

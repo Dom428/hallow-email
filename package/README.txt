@@ -1,7 +1,20 @@
-HALLOW EMAIL 1.4 - a private desktop email client, Hallow style
+HALLOW EMAIL 1.5 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 1.5
+- Follow-ups: "Remind me if no reply" when you write (1, 3 or 7 days, or a date). The Waiting for reply view lists
+  them. No reply in time: the email comes back to the top of your inbox with "No reply yet" and a quiet note (held while
+  you play). A reply clears it by itself. "Remind me" on any email you got brings it back later too.
+- Pin a conversation to the top of the inbox (P); mute one so new replies skip the inbox without a note (M).
+- An Attachments view: every attachment in your mail, by kind (images, PDFs, documents, archives), search and sort.
+  Opening one checks it and scans it with Microsoft Defender first, like the reader.
+- Clean up mail from a sender: archive it all, move it all to Trash, or keep the newest few - it asks first, shows
+  progress, and Undo moves everything back for 10 minutes. Optionally a rule for their future mail.
+- Save an email as .eml or PDF, or print it (you pick the printer). Settings > Backup exports a folder or a whole
+  account to .mbox files (Stop any time - it carries on next time) and imports .mbox / .eml files (asks first, skips
+  ones already there).
 
 WHAT'S NEW IN 1.4
 - A Calendar tab, like Outlook's: day, week, month and agenda views, Today, keyboard shortcuts, time zones, light / dark.

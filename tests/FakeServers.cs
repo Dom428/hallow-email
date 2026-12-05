@@ -1,6 +1,6 @@
 ﻿// Hallow Email tests - local stand-ins only (127.0.0.1, random ports). Never a real mail server, never real mail.
 //  FakeImap : a tiny IMAP4rev1 server - enough of the protocol for what MailKit sends: CAPABILITY, LOGIN, AUTHENTICATE PLAIN / XOAUTH2,
-//             LIST, SELECT / EXAMINE, UID SEARCH, UID FETCH (FLAGS, INTERNALDATE, RFC822.SIZE, BODY.PEEK[HEADER], BODY.PEEK[]),
+//             LIST, SELECT / EXAMINE, UID SEARCH, UID FETCH (FLAGS, INTERNALDATE, RFC822.SIZE, BODY.PEEK[HEADER], BODY.PEEK[], BODYSTRUCTURE),
 //             UID STORE (flags + keywords), UID MOVE, UID EXPUNGE / EXPUNGE, APPEND (literals), CREATE, IDLE (pushes EXISTS), NOOP, LOGOUT
 //  FakeSmtp : EHLO, AUTH PLAIN / LOGIN, MAIL, RCPT, DATA - every message is captured, nothing goes anywhere
 //  FakeHttp : HttpListener on 127.0.0.1 for the unsubscribe / Cloudflare / OAuth token stand-ins (records each request)
@@ -17,6 +17,24 @@ using System.Threading;
 
 namespace HallowEmail.Tests
 {
+    // 1.5: BODYSTRUCTURE from the message itself (MimeKit), so the Attachments view can list parts without the bodies
+    public static class FakeBodyStructure
+    {
+        static string Q(string s) { return s == null ? "NIL" : "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""; }
+        static string Params(MimeKit.ContentType ct, bool withName) { var l = ct.Parameters.Select(p => Q(p.Name.ToUpperInvariant()) + " " + Q(p.Value)).ToList(); return l.Count == 0 ? "NIL" : "(" + string.Join(" ", l) + ")"; }
+        public static string Of(byte[] raw) { using (var ms = new MemoryStream(raw)) return Part(MimeKit.MimeMessage.Load(ms).Body); }
+        static string Part(MimeKit.MimeEntity e)
+        {
+            var mp = e as MimeKit.Multipart;
+            if (mp != null) return "(" + string.Concat(mp.Select(Part)) + " " + Q(mp.ContentType.MediaSubtype.ToUpperInvariant()) + " " + Params(mp.ContentType, false) + " NIL NIL NIL)";
+            var p = e as MimeKit.MimePart; var ct = e.ContentType; bool text = ct.MediaType.Equals("text", StringComparison.OrdinalIgnoreCase);
+            var type = ct.MediaType.Equals("message", StringComparison.OrdinalIgnoreCase) ? "APPLICATION" : ct.MediaType.ToUpperInvariant(); var sub = type == "APPLICATION" && !ct.MediaType.Equals("application", StringComparison.OrdinalIgnoreCase) ? "OCTET-STREAM" : ct.MediaSubtype.ToUpperInvariant();
+            byte[] body = new byte[0]; if (p != null && p.Content != null) using (var b = new MemoryStream()) { p.Content.WriteTo(b); body = b.ToArray(); }
+            var enc = p == null ? "7BIT" : p.ContentTransferEncoding == MimeKit.ContentEncoding.Base64 ? "BASE64" : p.ContentTransferEncoding == MimeKit.ContentEncoding.QuotedPrintable ? "QUOTED-PRINTABLE" : p.ContentTransferEncoding == MimeKit.ContentEncoding.EightBit ? "8BIT" : "7BIT";
+            var disp = e.ContentDisposition == null ? "NIL" : "(" + Q(e.ContentDisposition.Disposition.ToUpperInvariant()) + " " + (e.ContentDisposition.Parameters.Count == 0 ? "NIL" : "(" + string.Join(" ", e.ContentDisposition.Parameters.Select(x => Q(x.Name.ToUpperInvariant()) + " " + Q(x.Value))) + ")") + ")";
+            return "(" + Q(type) + " " + Q(sub) + " " + Params(ct, true) + " " + Q(e.ContentId == null ? null : "<" + e.ContentId + ">") + " NIL " + Q(enc) + " " + body.Length + (text ? " " + body.Count(x => x == (byte)'\n') : "") + " NIL " + disp + " NIL NIL)";
+        }
+    }
     public class FakeMsg { public uint Uid; public HashSet<string> Flags = new HashSet<string>(StringComparer.OrdinalIgnoreCase); public byte[] Raw; public DateTime Date = DateTime.Now; }
     public class FakeFolder { public string Name; public string Attr; public uint Validity = 7; public uint Next = 1; public List<FakeMsg> Msgs = new List<FakeMsg>(); }
 
@@ -230,6 +248,7 @@ namespace HallowEmail.Tests
                                 if (items.Contains("FLAGS")) parts.Add("FLAGS " + Flags(m));
                                 if (items.Contains("INTERNALDATE")) parts.Add("INTERNALDATE \"" + m.Date.ToString("dd-MMM-yyyy HH:mm:ss +0000", CultureInfo.InvariantCulture) + "\"");
                                 if (items.Contains("RFC822.SIZE")) parts.Add("RFC822.SIZE " + m.Raw.Length);
+                                if (items.Contains("BODYSTRUCTURE")) parts.Add("BODYSTRUCTURE " + FakeBodyStructure.Of(m.Raw));   // 1.5
                                 byte[] lit = null; string litName = null;
                                 if (items.Contains("BODY.PEEK[HEADER]") || items.Contains("BODY[HEADER]")) { var t = Encoding.UTF8.GetString(m.Raw); var e = t.IndexOf("\r\n\r\n"); lit = Encoding.UTF8.GetBytes(e < 0 ? t : t.Substring(0, e + 4)); litName = "BODY[HEADER]"; }
                                 else if (items.Contains("BODY.PEEK[]") || items.Contains("BODY[]") || items.Contains("RFC822")) { lit = m.Raw; litName = "BODY[]"; if (items.Contains("BODY[]") && !items.Contains("PEEK") && !readOnly) m.Flags.Add("\\Seen"); }

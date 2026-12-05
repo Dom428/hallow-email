@@ -21,7 +21,10 @@ namespace HallowEmail
     {
         readonly MainWindow w; readonly Controller c;
         public readonly DockPanel Root = new DockPanel();
-        MailItem item; BodyView body; CleanHtml clean; bool remoteOk;
+        MailItem item; BodyView body; CleanHtml clean; bool remoteOk; List<MailItem> conversation;
+        public MailItem Item { get { return item; } }      // 1.5: save / print / the shortcuts
+        public BodyView Body { get { return body; } }
+        public List<MailItem> Conversation { get { return conversation ?? (item == null ? new List<MailItem>() : new List<MailItem> { item }); } }
         WebView2 web; bool webReady; static bool? webAvailable; static CoreWebView2Environment env;
         public string LastHtml;   // tests / snap
         ScrollViewer notes;
@@ -49,7 +52,7 @@ namespace HallowEmail
 
         public void Show(MailItem m, List<MailItem> conv)
         {
-            item = m; body = null; clean = null;
+            item = m; body = null; clean = null; conversation = conv;
             string err; body = c.E.Open(m, out err);
             if (body == null) { Root.Children.Clear(); Root.Children.Add(Ui.Muted(err ?? "Couldn't open it.", 12.5, 0)); ((FrameworkElement)Root.Children[0]).Margin = new Thickness(24); return; }
             m = c.Store.Find(m.Key) ?? m; item = m;
@@ -122,6 +125,16 @@ namespace HallowEmail
             top.Children.Add(who);
             var labels = c.E.LabelsOf(m);
             if (labels.Count > 0) { var lp = new WrapPanel { Margin = new Thickness(48, 0, 0, 4) }; foreach (var l in labels) lp.Children.Add(Ui.Pill(l, "Lilac", "LilacBg")); top.Children.Add(lp); }
+            // 1.5: waiting for a reply / came back with no reply / a reminder; pinned or muted
+            var fb = FollowUpUi.Banner(w, m, () => Build(m, conv, firstTime)); if (fb != null) top.Children.Add(fb);
+            var convList = conv ?? new List<MailItem> { m };
+            if (c.E.IsMuted(convList))
+            {
+                var mp = new WrapPanel(); var mi = Icons.Make("bell-slash", 13, Ui.R("Muted")); mi.Margin = new Thickness(0, 1, 8, 0); mi.VerticalAlignment = VerticalAlignment.Center; mp.Children.Add(mi);
+                var mt = Ui.T("Muted - new replies skip your inbox and don't notify you.", 12, false, Ui.R("Text")); mt.VerticalAlignment = VerticalAlignment.Center; mp.Children.Add(mt);
+                var ub = Ui.Ghost("Unmute", () => { c.E.Unmute(convList); w.Say("Unmuted - new replies come to your inbox again."); Build(m, conv, firstTime); }); ub.Margin = new Thickness(8, -5, 0, -5); mp.Children.Add(ub);
+                top.Children.Add(Bar(mp, "Lilac", "LilacBg"));
+            }
             // 1.3: a calendar invite - when (in your time zone), where, who, and Accept / Tentative / Decline / Add to calendar
             if (body.Calendar != null) { var inv = Invites.Parse(body.Calendar); if (inv != null) top.Children.Add(InviteCard.Make(w, m, inv, () => Build(m, conv, firstTime))); }
             // the conversation
@@ -231,18 +244,25 @@ namespace HallowEmail
         {
             try
             {
-                if (env == null)
-                {
-                    var data = Path.Combine(MailSettings.TestDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HallowEmail"), "WebView2");
-                    var opt = new CoreWebView2EnvironmentOptions("--disable-background-networking --disable-sync --no-pings");
-                    env = await CoreWebView2Environment.CreateAsync(null, data, opt);
-                }
+                await SharedEnv();
                 await web.EnsureCoreWebView2Async(env);
                 Lockdown(web.CoreWebView2, env, () => remoteOk, u => w.Dispatcher.BeginInvoke(new Action(() => Link(u))));
                 webReady = true;
                 web.CoreWebView2.NavigateToString(LastHtml ?? html);
             }
             catch (Exception e) { c.Log("WebView2: " + e.Message); webAvailable = false; if (item != null) { Root.Children.RemoveAt(Root.Children.Count - 1); Root.Children.Add(TextView()); } }
+        }
+        // one WebView2 environment for the reader, the PDF maker and the print window (1.5)
+        public static async Task<CoreWebView2Environment> SharedEnv()
+        {
+            if (env == null)
+            {
+                var data = Path.Combine(MailSettings.TestDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HallowEmail"), "WebView2");
+                var opt = new CoreWebView2EnvironmentOptions("--disable-background-networking --disable-sync --no-pings");
+                var made = await CoreWebView2Environment.CreateAsync(null, data, opt);
+                if (env == null) env = made;
+            }
+            return env;
         }
         // the reader's WebView2 rules (also used by the tests): scripts off, nothing remote unless allowed, links never navigate here
         public static void Lockdown(CoreWebView2 cw, CoreWebView2Environment env, Func<bool> remoteOk, Action<string> link)
@@ -280,35 +300,9 @@ namespace HallowEmail
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception e) { w.Say("Couldn't open it: " + e.Message); }
         }
 
-        // ---------------- attachments: flagged ones ask first; everything is scanned with Microsoft Defender before it opens
-        string TempDir { get { return Path.Combine(MailSettings.Dir, "open"); } }
-        void OpenAttachment(AttachPart a)
-        {
-            if (a.Info.Dangerous && !Dialogs.Confirm(w, "Open " + a.Name + "?", string.Join("\n", a.Info.Flags.Select(f => "- " + f.Text)) + "\n\nOnly open it if you were expecting it from this sender. It's scanned for viruses first.", "Scan and open", true)) return;
-            string path; try { path = Write(a); } catch (Exception e) { w.Say("Couldn't save it: " + e.Message); return; }
-            w.Say("Scanning " + a.Name + " for viruses...");
-            Task.Factory.StartNew(() => { bool clean; var msg = Defender.Scan(path, out clean); return Tuple.Create(clean, msg); }).ContinueWith(t =>
-            {
-                var r = t.Result; w.Say(r.Item2);
-                if (!r.Item1) { try { File.Delete(path); } catch { } Dialogs.Info(w, "Not opened", r.Item2); return; }
-                if (MailSettings.TestDir != null) return;
-                try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch (Exception e) { w.Say("Windows couldn't open it: " + e.Message); }
-            }, TaskScheduler.FromCurrentSynchronizationContext());
-        }
-        string Write(AttachPart a)
-        {
-            Directory.CreateDirectory(TempDir);
-            foreach (var old in Directory.GetFiles(TempDir)) try { if (File.GetCreationTime(old) < DateTime.Now.AddDays(-1)) File.Delete(old); } catch { }
-            var name = string.Join("_", (a.Name ?? "attachment").Split(Path.GetInvalidFileNameChars())).Trim(); if (name.Length == 0) name = "attachment";
-            var p = Path.Combine(TempDir, name); for (int i = 2; File.Exists(p); i++) p = Path.Combine(TempDir, Path.GetFileNameWithoutExtension(name) + " (" + i + ")" + Path.GetExtension(name));
-            File.WriteAllBytes(p, a.Data); return p;
-        }
-        void SaveAttachment(AttachPart a)
-        {
-            var d = new Microsoft.Win32.SaveFileDialog { FileName = a.Name, Title = "Save attachment" };
-            if (d.ShowDialog(w) != true) return;
-            try { File.WriteAllBytes(d.FileName, a.Data); w.Say("Saved. " + (a.Info.Flags.Count > 0 ? "Careful with it: " + a.Info.Flags[0].Text : "")); } catch (Exception e) { w.Say("Couldn't save it: " + e.Message); }
-        }
+        // ---------------- attachments: flagged ones ask first; everything is scanned with Microsoft Defender before it opens (Attach150.cs)
+        void OpenAttachment(AttachPart a) { AttachmentActions.Open(w, a); }
+        void SaveAttachment(AttachPart a) { AttachmentActions.SaveAs(w, a); }
 
         void SnoozeMenu(Button b, MailItem m)
         {
@@ -318,7 +312,13 @@ namespace HallowEmail
         }
         void MoreMenu(Button b, MailItem m, bool inJunk)
         {
-            var menu = new ContextMenu { PlacementTarget = b };
+            var menu = MoreItems(m, inJunk); menu.PlacementTarget = b;
+            menu.IsOpen = true;
+        }
+        // the More menu (1.5: pin, mute, remind me, clean up, save, print added); public for the snapshots
+        public ContextMenu MoreItems(MailItem m, bool inJunk)
+        {
+            var menu = new ContextMenu();
             Action<string, Action> add = (t, a) => { var mi = new MenuItem { Header = t }; mi.Click += (s, e) => a(); menu.Items.Add(mi); };
             add(inJunk ? "Not spam" : "Spam", () => w.Act(() => c.E.MarkSpam(m, !inJunk)));
             add("Mark as unread", () => { c.E.SetSeen(m, false); w.Current = null; w.MailChanged(); });
@@ -330,7 +330,18 @@ namespace HallowEmail
             add("Contact card", () => ContactsPage.OpenFor(w, m.FromAddr, m.FromName));
             if (!string.IsNullOrEmpty(m.ListUnsubscribe)) add("Unsubscribe...", () => PageBuilder.UnsubscribeOne(w, m.FromAddr, m.Sender, m.ListUnsubscribe, m.ListUnsubscribePost, m.Account));
             add("Show the headers", () => Dialogs.Info(w, "Headers", HeadersText(m)));
-            menu.IsOpen = true;
+            // 1.5
+            menu.Items.Add(new Separator());
+            var conv = conversation ?? new List<MailItem> { m }; var v = body;
+            add(c.E.IsPinned(conv) ? "Unpin conversation (P)" : "Pin to the top of the inbox (P)", () => w.PinConv(conv));
+            add(c.E.IsMuted(conv) ? "Unmute conversation (M)" : "Mute conversation (M)", () => w.MuteConv(conv));
+            var rm = new MenuItem { Header = c.E.IsMine(m.FromAddr) ? "Remind me if no reply" : "Remind me" }; FollowUpUi.FillRemind(rm, w, m, () => { if (item != null && item.Key == m.Key) Build(m, conversation, false); }); menu.Items.Add(rm);
+            if (!c.E.IsMine(m.FromAddr) && !string.IsNullOrEmpty(m.FromAddr)) add("Clean up mail from " + CleanupDialog.Short(m) + "...", () => CleanupDialog.Open(w, m.FromAddr, m.FromName));
+            menu.Items.Add(new Separator());
+            add("Save as .eml... (Ctrl+S)", () => SavePrint.SaveEml(w, m, v));
+            add("Save as PDF...", () => SavePrint.SavePdf(w, m, v));
+            add("Print... (Ctrl+P)", () => SavePrint.Print(w, m, v));
+            return menu;
         }
         string HeadersText(MailItem m)
         {

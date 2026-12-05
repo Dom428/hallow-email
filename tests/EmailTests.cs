@@ -35,7 +35,7 @@ namespace HallowEmail.Tests
             Trackers.ShieldRulesDir = Path.Combine(Out, "no-lists");
             Dialogs.AutoAnswer = t => true;
             foreach (var t in new Action[] { VaultTests, CacheTests, LookTests, PrivacyTests, ShieldListTests, PhishTests, AttachmentTests, DefenderTests, SortTests, ThreadSearchTests,
-                SpamTests, RuleTests, SuggestionTests, ScreenerTests, UnsubTests, CloudflareTests, OAuthTests, NoteTests, ImapTests, AttentionTests, Tests130, Tests140, PipeTests, () => WebViewTests.Run(Ok, Out) })
+                SpamTests, RuleTests, SuggestionTests, ScreenerTests, UnsubTests, CloudflareTests, OAuthTests, NoteTests, ImapTests, AttentionTests, Tests130, Tests140, Tests150, PipeTests, () => WebViewTests.Run(Ok, Out) })
             {
                 try { t(); } catch (Exception e) { Ok(false, t.Method.Name + " threw " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace); }
             }
@@ -669,6 +669,8 @@ namespace HallowEmail.Tests
                 Ok(Cmd(exe, env, "compose sam@example.org").StartsWith("0 ok"), "pipe: compose <to>");
                 Ok(Cmd(exe, env, "compose not-an-address").StartsWith("1 error"), "pipe: compose refuses a non-address");
                 Ok(Cmd(exe, env, "open inbox").StartsWith("0 ok") && Cmd(exe, env, "open nowhere").StartsWith("1 error"), "pipe: open <page>");
+                st = Cmd(exe, env, "status");
+                Ok(Cmd(exe, env, "open waiting").StartsWith("0 ok") && Cmd(exe, env, "open attachments").StartsWith("0 ok") && st.Contains("\"waiting\":0") && st.Contains("\"followUpsDue\":0"), "pipe: 1.5 open waiting / open attachments, status has waiting and followUpsDue");
                 Ok(Cmd(exe, env, "frobnicate").StartsWith("1 error unknown command"), "pipe: unknown command");
                 Ok(Cmd(exe, env, "test-setlook light").Contains("ok light") && Cmd(exe, env, "test-setlook dark").Contains("ok dark"), "pipe: Look override switches light / dark");
                 Ok(Cmd(exe, env, "test-autostart on").Contains("True") && Cmd(exe, env, "test-autostart off").Contains("False"), "pipe: start with Windows (test file, not the registry)");

@@ -8,6 +8,34 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 1.5: follow-ups, pin and mute, an Attachments view, clean up by sender, save / print / back up.**
+- **Follow-ups**: when you write, **Remind me if no reply** (off, 1 / 3 / 7 days or a date you pick). The **Waiting for reply**
+  view lists what you're waiting on. If nobody answers in time, the sent message comes back to the **top of your inbox** with a
+  "**No reply yet**" chip and a quiet note (held while a game runs, like reminders); a reply in the same conversation (from anyone
+  but you) clears it by itself. **Remind me** on any message you received is a reminder to yourself (it clears when you answer).
+  Kept on this PC, encrypted with the rest of your profile; ones due while Hallow Email was closed come back when it starts.
+- **Pin and mute**: **pin** a conversation to the top of the inbox (P), **mute** one so new replies skip the inbox - read, kept
+  in the archive / its folder, no note (M; Unmute from the reader). From the reader's More menu, the right-click menu and a hover
+  action. Per account, kept between restarts.
+- **Attachments view**: every attachment in the mail on this PC across your accounts - name, kind, size, sender, date - with
+  **Images / PDFs / Documents / Archives / Other**, search by name and newest / largest first. **Open** (the same safety flags and
+  Microsoft Defender scan as the reader), **Save as...**, **Show the email**. Mail whose body isn't downloaded yet is listed from
+  the server's structure (BODYSTRUCTURE), or says "open the email to load them".
+- **Clean up by sender** (reader More menu, right-click, contact card): how many messages from them in each folder, then
+  **Archive all**, **Move all to Trash** or **Keep the newest N and archive the rest** - always asks first with the count, runs in
+  the background with progress and Stop, and **Undo** moves everything back for 10 minutes. Optionally "do the same with their
+  future mail" (a rule). Nothing is deleted for good.
+- **Save, print, back up**: **Save as .eml** (Ctrl+S), **Save as PDF** and **Print** (Ctrl+P, Windows' print dialog - you pick
+  the printer) from the reader, using the same cleaned mail with remote images still blocked (a plain-text PDF without WebView2).
+  **Settings > Backup**: export a folder or a whole account to **.mbox** files straight from the server (progress, Stop - it picks
+  up where it left off), and **import** an .mbox file or a folder of .eml files into a folder on the server (it shows the count
+  and asks first; messages already there are skipped by Message-ID).
+
+| | |
+|---|---|
+| ![Waiting for reply (made-up mail)](docs/waiting.png) | ![The Attachments view in light mode](docs/attachments-light.png) |
+| ![Remind me if no reply, while writing](docs/compose-followup.png) | ![Clean up by sender, with Undo](docs/cleanup.png) |
+
 **New in 1.4: a Calendar tab, like Outlook's.**
 - **Day, week, month and agenda** views with Today, a mini month, keyboard navigation (T, arrows, D / W / M / A, N for a new
   event, Ctrl+F to search), time zones (an event keeps its own zone; you see it in yours) and light / dark.
@@ -171,7 +199,7 @@ Windows 11; without it mail is shown as plain text).
 ## Privacy and data
 
 - Data: `%APPDATA%\HallowEmail` - `settings.json` (look and switches only), `profile.bin` (accounts' server settings, rules, sender
-  lists, the spam filter, snoozes, the Outbox, contacts, templates - encrypted), `calendar.bin` (1.4: your calendars and events, encrypted the same way), `invites\` (.ics files you chose to add
+  lists, the spam filter, snoozes, the Outbox, contacts, templates, 1.5's follow-ups, pins and mutes - encrypted), `calendar.bin` (1.4: your calendars and events, encrypted the same way), `invites\` (.ics files you chose to add
   to your calendar), `secrets.dat` (app passwords, refresh tokens, the Cloudflare token -
   DPAPI), `cache.key` (the cache key, DPAPI), `cache\<account>\` (the encrypted mail cache), `status.json`, `crashes\`. WebView2's
   own scratch folder: `%LOCALAPPDATA%\HallowEmail\WebView2` (no mail is kept there - mail is loaded from memory).
@@ -184,10 +212,13 @@ Windows 11; without it mail is shown as plain text).
 ## Hallow family link
 
 - Pipe `HallowFamily.Email.<user>` (this user only): `ping`, `status` (unread count per account - no subjects, senders or
-  addresses), `open [inbox|people|newsletters|receipts|notifications|screener|spam|sent|drafts|unsubscribe|masked|rules|contacts|templates|settings]`,
+  addresses), `open [inbox|people|newsletters|receipts|notifications|screener|spam|sent|drafts|unsubscribe|masked|rules|contacts|templates|settings]`
+  (1.5 adds `open waiting` - the Waiting for reply view - and `open attachments`),
   `accounts` (1.1: just the per-account list below), `compose <address>` (opens a new email - never sends), `menu`, `invoke <id>`, `sync`, `quit`. `HallowEmail.exe --cmd "<line>"`
   prints the reply (exit 0 ok, 1 error, 2 not running). `HallowEmail.exe mailto:someone@example.com` opens a new email.
 - `%APPDATA%\HallowEmail\status.json`: `{"app":"Email","version":"1.0","running":true,"accounts":[{"account":"Personal","unread":3,"state":"idle","id":"3f9a1c07","label":"Personal","labelUserChosen":true,"labelHasAddress":false,"needsAttention":false,"attention":null,"attentionText":null}],"unread":3,"needsAttention":0,"outbox":0,"snoozed":1,"screener":false,"spamFilter":true,"look":"dark","startsWithWindows":false,"lastCrash":null}`.
+- 1.5 adds two counts to status.json (and `status`): `"waiting"` - follow-ups still waiting for a reply - and `"followUpsDue"` -
+  follow-ups and reminders that came back to the inbox and aren't done yet. Just numbers: no subjects or addresses.
 - Per account (1.1): `id` is opaque (random when the account was added, never derived from the address); `label` is the label you
   typed, or a made-up one ("Gmail", "Account 2") when you left it empty or kept the wizard's default - `labelUserChosen` says which,
   and `labelHasAddress` says whether your own label looks like an email address, so Hallow Remote can decide whether to show it.
@@ -204,7 +235,7 @@ Windows 11; without it mail is shown as plain text).
 
 `build.ps1` builds `HallowEmail.exe` with the C# compiler that ships with Windows (.NET Framework 4.8) against MailKit 5.0.0 /
 MimeKit.Core 5.0.0 and the WebView2 SDK in `lib\` (versions, hashes and licences: [licenses/THIRD-PARTY.md](licenses/THIRD-PARTY.md)).
-`build.ps1 -Tests` also builds `tests\EmailTests.exe`: 555 checks (with a 5-minute kill timeout) against **local stand-ins only** - a small IMAP4rev1 + SMTP server
+`build.ps1 -Tests` also builds `tests\EmailTests.exe`: 664 checks (with a 5-minute kill timeout) against **local stand-ins only** - a small IMAP4rev1 + SMTP server
 on 127.0.0.1 (sync, IDLE push, folders, search, conversations, flags, moves, rules, the Screener, spam to Junk, drafts, Undo send,
 Send later, retries, XOAUTH2, the attention reasons from its sign-in answers or a closed port, and 1.3's invite answers, rules that
 delete or run on a folder, snoozed mail coming back after a restart and overdue Send later), the 1.3 contacts / autocomplete /
@@ -216,6 +247,12 @@ York, .ics round trips with VTIMEZONE, exceptions and left-out days, "this one /
 updates and cancellations, search, and two-way sync against a **stand-in CalDAV server and stand-in Google Calendar / Microsoft
 Graph endpoints on 127.0.0.1** (discovery, ctag / sync-token / delta paging, If-Match and 412 conflicts with Keep mine / Keep
 theirs, deletes both ways, one meeting of a series, the offline queue, refused sign-ins, the calendar's own token and scope).
+1.5 adds 109 checks: follow-ups coming back and being cleared by replies (not by your own mail or Spam), reminders to yourself,
+catch-up at start, Undo send taking the follow-up away, notes held during games, pin / mute (a muted conversation's new reply
+archived and read on the stand-in server, with no note), attachment kinds / filters / search and BODYSTRUCTURE from the stand-in,
+clean up by sender with progress, Stop and Undo (archive and Trash), .eml, the plain-text PDF and a WebView2 PrintToPdf into the
+test folder (nothing is ever printed), mboxrd escaping, export with Stop and resume, whole-account export, and import from .eml
+files and .mbox with duplicates skipped.
 `HallowEmail.exe --snap <folder>` renders every window in dark and light with made-up mailboxes.
 
 Font Awesome Free icons (CC BY 4.0). MailKit and MimeKit by Jeffrey Stedfast / .NET Foundation (MIT).

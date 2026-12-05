@@ -44,12 +44,16 @@ namespace HallowEmail
         [DataMember] public bool Classified;
         [DataMember] public string Back;          // 1.3: when snoozed mail came back (it sorts by then)
         [DataMember] public bool HasInvite;       // 1.3: a calendar invite (text/calendar) inside
+        [DataMember] public List<AttMeta> Parts;  // 1.5: its attachments (name, type, size) - from the cached body, or the server's BODYSTRUCTURE
+        [DataMember] public bool PartsFromBody;   // 1.5: Parts came from the whole message (false = from BODYSTRUCTURE only)
         public DateTime Sort { get { DateTime b; return Back != null && DateTime.TryParse(Back, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out b) && b > When ? b : When; } }
         public string Key { get { return Account + "|" + Folder + "|" + UidValidity + "|" + Uid; } }
         public DateTime When { get { DateTime d; return DateTime.TryParse(Date, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d) ? d : DateTime.MinValue; } }
         public string Sender { get { return string.IsNullOrEmpty(FromName) ? FromAddr : FromName; } }
         public string Domain { get { var a = FromAddr ?? ""; var i = a.LastIndexOf('@'); return i < 0 ? "" : a.Substring(i + 1).ToLowerInvariant(); } }
     }
+
+    [DataContract] public class AttMeta { [DataMember] public string Name; [DataMember] public string Type; [DataMember] public long Size; }   // 1.5
 
     [DataContract]
     public class MailIndex
