@@ -37,6 +37,7 @@ namespace HallowEmail
                 case "outbox": return Outbox(w);
                 case "contacts": return ContactsPage.Build(w);   // 1.3
                 case "templates": return TemplatesPage.Build(w);
+                case "calendar": return CalendarPage.Build(w);   // 1.4
             }
             return Ui.Muted("Nothing here.", 12);
         }
@@ -59,6 +60,7 @@ namespace HallowEmail
                 foreach (var o in new[] { new[] { "low", "Spam filter: low" }, new[] { "normal", "Spam filter: normal" }, new[] { "high", "Spam filter: high" } }) { var it = new ComboBoxItem { Content = o[1], Tag = o[0], Style = Ui.S("ComboItem") }; sens.Items.Add(it); if (o[0] == aa.Sensitivity) sens.SelectedItem = it; }
                 sens.SelectionChanged += (s, e) => { aa.Sensitivity = (string)((ComboBoxItem)sens.SelectedItem).Tag; c.P.Save(); };
                 b.Children.Add(sens);
+                b.Children.Add(Ui.Ghost("Calendar...", () => { CalAccountWindow.Open(w, aa); w.Show("settings"); }, aa.CalendarOn ? "The calendar is on for this account" : "Show this account's calendar (asks for permission first)"));   // 1.4
                 b.Children.Add(Ui.Danger("Remove", () => { if (!Dialogs.Confirm(w, "Remove " + aa.Email + "?", "Hallow Email forgets this account: its password, its cached mail on this PC and any mail waiting to be sent from it. Your mail on the server isn't touched.", "Remove", true)) return; c.RemoveAccount(aa); w.Show("settings"); }));
                 sens.VerticalAlignment = VerticalAlignment.Center; sens.Margin = new Thickness(6, 0, 8, 0);
                 var info = new StackPanel();

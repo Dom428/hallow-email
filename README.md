@@ -8,6 +8,29 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 1.4: a Calendar tab, like Outlook's.**
+- **Day, week, month and agenda** views with Today, a mini month, keyboard navigation (T, arrows, D / W / M / A, N for a new
+  event, Ctrl+F to search), time zones (an event keeps its own zone; you see it in yours) and light / dark.
+- **Make, change and delete events** - drag to move (between days too) or drag the bottom edge to resize, all-day events,
+  **repeating events** (daily / weekly / monthly / yearly, "the last Friday", every weekday, until a date or n times) with
+  "**just this one / all events**" for changes and deletes.
+- **Reminders** as Hallow-style notes in the corner (Open, Snooze 5 min, Dismiss) - ones missed while Hallow Email was closed
+  show when it starts if the meeting hasn't ended. Held while a game runs, like new-mail notes.
+- **Invites land on the calendar**: Accept / Tentative puts the event on that account's calendar; the organiser's updates move
+  it and cancellations mark it cancelled (a cancelled meeting of a series is left out).
+- **Sync, two-way**: **CalDAV** (iCloud, Fastmail, Yahoo and others) with the account's app password, **Google Calendar** and
+  **Outlook / Microsoft 365** with the sign-in the account already uses. Calendar access is asked for **only when you turn the
+  calendar on for that account**, with an explanation first. Changes made offline wait and go up later; if an event changed
+  here and on the server, nothing is overwritten - you pick **Keep mine** or **Keep theirs**. An **"On this PC"** calendar for
+  events that stay here. Show / hide and a colour per calendar.
+- **In the inbox**: a **Next up** card (today's meetings and the next ones) and a "**starts in 8 min**" heads-up.
+- **Search** across events, **.ics export and import**.
+
+| | |
+|---|---|
+| ![The week view (made-up calendar)](docs/calendar-week.png) | ![The month view in light mode](docs/calendar-month-light.png) |
+| ![An event with its repeat and reminder](docs/calendar-event.png) | ![Turning the calendar on for a Google account](docs/calendar-permission.png) |
+
 **New in 1.3:**
 - **Contacts**: an address book built from the mail you send and receive (no newsletters or no-reply senders), with add, edit,
   merge (it spots the same name twice), favourites and a contact card showing your recent mail with that person. **To / Cc / Bcc
@@ -129,6 +152,16 @@ Windows 11; without it mail is shown as plain text).
 - **OAuth instead (optional)**: register your own app - Google Cloud console (OAuth client ID, type Desktop app, scope
   `https://mail.google.com/`) or Microsoft Entra (public client, redirect `http://localhost`, delegated IMAP.AccessAsUser.All,
   SMTP.Send, offline_access) - and paste the client ID into the wizard.
+- **Calendar (1.4, optional)**: Settings > Accounts > **Calendar...** for the account (or "Turn on for ..." in the Calendar tab).
+  - **Google** (OAuth accounts): in your own Google Cloud project, enable the **Google Calendar API** and add the scope
+    `https://www.googleapis.com/auth/calendar` to the OAuth consent screen; then **Allow calendar access** and approve it in the
+    browser. It's a separate permission with its own token - your mail sign-in isn't changed.
+  - **Outlook / Microsoft 365** (OAuth accounts): in Microsoft Entra, add the delegated Microsoft Graph permission
+    **Calendars.ReadWrite** to your app registration; then **Allow calendar access** and approve it in the browser.
+  - **iCloud, Fastmail, Yahoo and other app-password accounts** (CalDAV): check the calendar address it suggests (iCloud
+    `https://caldav.icloud.com/`, Fastmail `https://caldav.fastmail.com/`, otherwise your provider's) and press **Test and turn on** -
+    it uses the account's app password.
+  - Turning it off (or removing the account) forgets the calendar permission and takes that account's calendars off this PC.
 - **Your own domain (optional)**: Cloudflare dashboard > your domain > Email > Email Routing > Enable, add and verify your inbox as
   a destination, add a rule (or catch-all). To reply from it, add it as a "Send as" address in your provider (e.g. Gmail >
   Settings > Accounts > Send mail as) and in Hallow Email (Settings > Accounts > Send as...). For **masked addresses**, create an
@@ -138,12 +171,13 @@ Windows 11; without it mail is shown as plain text).
 ## Privacy and data
 
 - Data: `%APPDATA%\HallowEmail` - `settings.json` (look and switches only), `profile.bin` (accounts' server settings, rules, sender
-  lists, the spam filter, snoozes, the Outbox, contacts, templates - encrypted), `invites\` (.ics files you chose to add
+  lists, the spam filter, snoozes, the Outbox, contacts, templates - encrypted), `calendar.bin` (1.4: your calendars and events, encrypted the same way), `invites\` (.ics files you chose to add
   to your calendar), `secrets.dat` (app passwords, refresh tokens, the Cloudflare token -
   DPAPI), `cache.key` (the cache key, DPAPI), `cache\<account>\` (the encrypted mail cache), `status.json`, `crashes\`. WebView2's
   own scratch folder: `%LOCALAPPDATA%\HallowEmail\WebView2` (no mail is kept there - mail is loaded from memory).
 - Passwords and tokens are never logged, never in status or over the pipe, and scrubbed from crash reports.
-- Network: only your IMAP / SMTP servers; Cloudflare's API when you create or turn off a masked address; one-click unsubscribe
+- Network: only your IMAP / SMTP servers; your calendar servers when the calendar is on for an account (CalDAV, Google Calendar
+  or Microsoft Graph); Cloudflare's API when you create or turn off a masked address; one-click unsubscribe
   requests when you confirm one; GitHub for update checks; images you chose to load.
 - "Forget this account" (Settings > Accounts > Remove) deletes its password and its cache on this PC; the mail on the server stays.
 
@@ -170,13 +204,18 @@ Windows 11; without it mail is shown as plain text).
 
 `build.ps1` builds `HallowEmail.exe` with the C# compiler that ships with Windows (.NET Framework 4.8) against MailKit 5.0.0 /
 MimeKit.Core 5.0.0 and the WebView2 SDK in `lib\` (versions, hashes and licences: [licenses/THIRD-PARTY.md](licenses/THIRD-PARTY.md)).
-`build.ps1 -Tests` also builds `tests\EmailTests.exe`: 393 checks (with a 5-minute kill timeout) against **local stand-ins only** - a small IMAP4rev1 + SMTP server
+`build.ps1 -Tests` also builds `tests\EmailTests.exe`: 555 checks (with a 5-minute kill timeout) against **local stand-ins only** - a small IMAP4rev1 + SMTP server
 on 127.0.0.1 (sync, IDLE push, folders, search, conversations, flags, moves, rules, the Screener, spam to Junk, drafts, Undo send,
 Send later, retries, XOAUTH2, the attention reasons from its sign-in answers or a closed port, and 1.3's invite answers, rules that
 delete or run on a folder, snoozed mail coming back after a restart and overdue Send later), the 1.3 contacts / autocomplete /
 .ics / time zone / iTIP / template / signature checks, stand-in web endpoints for one-click unsubscribe, Cloudflare and the OAuth token endpoint, a stand-in
 Microsoft Defender, the HTML / tracker / phishing / attachment fixtures, the spam filter on made-up ham and spam, cache encryption,
 the light palette's contrast, the WebView2 sandbox in an off-screen window, and the family pipe of a headless test copy.
+1.4 adds 162 calendar checks: repeating rules (last Friday, BYSETPOS, leap years, UNTIL), daylight-saving changes in London and New
+York, .ics round trips with VTIMEZONE, exceptions and left-out days, "this one / all" edits, reminders and catching up, invite
+updates and cancellations, search, and two-way sync against a **stand-in CalDAV server and stand-in Google Calendar / Microsoft
+Graph endpoints on 127.0.0.1** (discovery, ctag / sync-token / delta paging, If-Match and 412 conflicts with Keep mine / Keep
+theirs, deletes both ways, one meeting of a series, the offline queue, refused sign-ins, the calendar's own token and scope).
 `HallowEmail.exe --snap <folder>` renders every window in dark and light with made-up mailboxes.
 
 Font Awesome Free icons (CC BY 4.0). MailKit and MimeKit by Jeffrey Stedfast / .NET Foundation (MIT).

@@ -35,7 +35,7 @@ namespace HallowEmail.Tests
             Trackers.ShieldRulesDir = Path.Combine(Out, "no-lists");
             Dialogs.AutoAnswer = t => true;
             foreach (var t in new Action[] { VaultTests, CacheTests, LookTests, PrivacyTests, ShieldListTests, PhishTests, AttachmentTests, DefenderTests, SortTests, ThreadSearchTests,
-                SpamTests, RuleTests, SuggestionTests, ScreenerTests, UnsubTests, CloudflareTests, OAuthTests, NoteTests, ImapTests, AttentionTests, Tests130, PipeTests, () => WebViewTests.Run(Ok, Out) })
+                SpamTests, RuleTests, SuggestionTests, ScreenerTests, UnsubTests, CloudflareTests, OAuthTests, NoteTests, ImapTests, AttentionTests, Tests130, Tests140, PipeTests, () => WebViewTests.Run(Ok, Out) })
             {
                 try { t(); } catch (Exception e) { Ok(false, t.Method.Name + " threw " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace); }
             }

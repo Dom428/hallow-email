@@ -62,7 +62,7 @@ namespace HallowEmail
         public static string AuthorizeUrl(OAuthProvider p, string clientId, string redirect, string state, string challenge, string loginHint)
         {
             var q = Http.Form("client_id", clientId, "redirect_uri", redirect, "response_type", "code", "scope", p.Scope, "state", state, "code_challenge", challenge, "code_challenge_method", "S256",
-                "access_type", p == Google ? "offline" : null, "prompt", p == Google ? "consent" : "select_account", "login_hint", loginHint);
+                "access_type", p.AuthUrl == Google.AuthUrl ? "offline" : null, "prompt", p.AuthUrl == Google.AuthUrl ? "consent" : "select_account", "login_hint", loginHint);
             return p.AuthUrl + "?" + q;
         }
         public class Tokens { public string Access, Refresh; public DateTime Expires; public string Error; }
@@ -80,7 +80,7 @@ namespace HallowEmail
         }
         public static Tokens Refresh(OAuthProvider p, string clientId, string clientSecret, string refresh)
         {
-            int st; var d = Http.Call("POST", TokenOverride ?? p.TokenUrl, null, Http.Form("grant_type", "refresh_token", "refresh_token", refresh, "client_id", clientId, "client_secret", string.IsNullOrEmpty(clientSecret) ? null : clientSecret, "scope", p == Microsoft ? p.Scope : null), "application/x-www-form-urlencoded", out st);
+            int st; var d = Http.Call("POST", TokenOverride ?? p.TokenUrl, null, Http.Form("grant_type", "refresh_token", "refresh_token", refresh, "client_id", clientId, "client_secret", string.IsNullOrEmpty(clientSecret) ? null : clientSecret, "scope", p.TokenUrl == Microsoft.TokenUrl ? p.Scope : null), "application/x-www-form-urlencoded", out st);
             var t = Parse(d, st); if (t.Refresh == null) t.Refresh = refresh; return t;
         }
         // the whole sign-in: opens the browser, waits (max 5 min) for the provider to come back to 127.0.0.1, swaps the code for tokens

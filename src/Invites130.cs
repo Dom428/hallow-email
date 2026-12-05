@@ -329,7 +329,9 @@ namespace HallowEmail
             var msg = ReplyMessage(a, from, inv, partstat, mail == null ? null : mail.MessageId, DateTime.UtcNow);
             e.Queue(a, msg, DateTime.Now, false);
             lock (e.P) e.P.InviteReplies[inv.Uid] = partstat;
-            e.P.Save(); return null;
+            e.P.Save();
+            try { if (inv.Calendar != null) CalInvites.Answered(Cal.Current, string.Join("\r\n", inv.Calendar.Lines), partstat, a.Id); } catch { }   // 1.4: accepted = on your calendar
+            return null;
         }
         // ---- Add to calendar: an .ics (METHOD:PUBLISH - an event to keep, not a meeting request) saved and opened with your calendar app
         public static string CalendarFile(Invite inv)

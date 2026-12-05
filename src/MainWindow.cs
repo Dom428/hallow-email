@@ -22,7 +22,7 @@ namespace HallowEmail
         StackPanel listPanel; ScrollViewer listScroll; public Reader Reader; TextBox search;
         public bool Exiting;
         public static readonly string[][] Pages = {
-            new[] { "inbox", "Inbox", "inbox" }, new[] { "screener", "Screener", "user-clock" }, new[] { "starred", "Starred", "star" }, new[] { "snoozed", "Snoozed", "clock" },
+            new[] { "inbox", "Inbox", "inbox" }, new[] { "calendar", "Calendar", "calendar" }, new[] { "screener", "Screener", "user-clock" }, new[] { "starred", "Starred", "star" }, new[] { "snoozed", "Snoozed", "clock" },
             new[] { "sent", "Sent", "paper-plane" }, new[] { "drafts", "Drafts", "file" }, new[] { "spam", "Spam", "ban" }, new[] { "outbox", "Outbox", "hourglass-half" } };
         public static readonly string[][] Tools = { new[] { "unsubscribe", "Unsubscribe finder", "bell-slash" }, new[] { "masked", "Your addresses", "user-secret" }, new[] { "rules", "Rules", "list-check" }, new[] { "contacts", "Contacts", "users" }, new[] { "templates", "Templates", "file" }, new[] { "settings", "Settings", "gear" } };
         public static string PageId(string s)
@@ -52,7 +52,9 @@ namespace HallowEmail
         }
         void OnKey(object s, KeyEventArgs e)
         {
+            if (CalendarKey(e)) { e.Handled = true; return; }   // 1.4
             if (e.OriginalSource is TextBox) return;
+            if (Page == "calendar") return;
             var it = CurrentItem();
             if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control) { c.Compose(null); e.Handled = true; }
             else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && search != null) { search.Focus(); e.Handled = true; }
@@ -192,7 +194,7 @@ namespace HallowEmail
             }
             return r.ToList();
         }
-        bool IsMailPage { get { return Pages.Any(p => p[0] == Page && p[0] != "outbox") || Page.StartsWith("folder:") || Page == "search"; } }
+        bool IsMailPage { get { return Pages.Any(p => p[0] == Page && p[0] != "outbox" && p[0] != "calendar") || Page.StartsWith("folder:") || Page == "search"; } }
 
         public void BuildPage()
         {
@@ -229,6 +231,7 @@ namespace HallowEmail
                 }
                 top.Children.Add(tabs);
             }
+            if (Page == "inbox" && Cal.Current != null) top.Children.Add(NextUpHost());   // 1.4: today's and the next events
             if (Page == "screener") top.Children.Add(Ui.Muted("First-time senders wait here until you say yes. Yes = their mail goes to your inbox from now on; No = it's archived without bothering you. Turn the Screener on or off in Settings.", 11.5, 4));
             if (Page == "spam") top.Children.Add(Ui.Muted("Mail the spam filter or your provider moved to Junk. Nothing here is deleted by Hallow Email. \"Not spam\" moves it back and teaches the filter.", 11.5, 4));
             DockPanel.SetDock(top, Dock.Top); left.Children.Add(top);

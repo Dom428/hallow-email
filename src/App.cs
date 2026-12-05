@@ -18,14 +18,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Email")]
 [assembly: AssemblyProduct("Hallow Email")]
 [assembly: AssemblyDescription("A private desktop email client, Hallow style")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 namespace HallowEmail
 {
     public static class Program
     {
-        public const string Version = "1.3";
+        public const string Version = "1.4";
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 
         // MailKit / MimeKit and their helpers sit next to the exe; older references (System.Memory 4.0.1.x etc.) are answered with the copy we ship
@@ -94,6 +94,7 @@ namespace HallowEmail
         public readonly MailSettings S = MailSettings.Load();
         public readonly Profile P; public readonly MailStore Store; public readonly Engine E;
         public readonly bool SnapMode;
+        public CalHost Cal140;
         readonly Dispatcher ui;
         public MainWindow Main; WF.NotifyIcon tray; bool hubHosts, hubLists, quitting, balloonOwn;
         readonly List<string> log = new List<string>();
@@ -118,6 +119,7 @@ namespace HallowEmail
             E.SnoozeDue += l => ui.BeginInvoke(new Action(() => { foreach (var s in l) Notify("Snoozed mail is back", s.Subject ?? "(no subject)", false); }));
             Family.Serve("Email", Command);
             E.Start();
+            Cal140 = new CalHost(this, ui);   // 1.4: the calendar (CalendarUi140.cs)
             tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; tick.Tick += (s, e) => { E.Tick(); if (Main != null) Main.TickUndo(); }; tick.Start();
             if (!MailSettings.Headless)
             {
@@ -163,6 +165,7 @@ namespace HallowEmail
         {
             if (quitting) return; quitting = true;
             try { E.StopAll(); } catch { }
+            try { if (Cal140 != null) Cal140.Stop(); } catch { }
             try { P.Save(); foreach (var a in P.Accounts) Store.Save(a.Id); } catch { }
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
             WriteStatus(false);

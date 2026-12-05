@@ -103,6 +103,8 @@ namespace HallowEmail
         [DataMember] public string Sensitivity = "normal";   // spam filter: low, normal, high
         [DataMember] public bool SentSavedByServer;    // Gmail / Outlook.com save sent mail themselves
         [DataMember] public bool Off;
+        // 1.4: the calendar for this account (CalSync140.cs) - off until you turn it on; CalDAV address and user name if they differ
+        [DataMember] public bool CalendarOn; [DataMember] public string CalDavUrl; [DataMember] public string CalUser;
         public string Display { get { return string.IsNullOrEmpty(Label) ? Email : Label; } }
     }
 

@@ -24,6 +24,7 @@ namespace HallowEmail
             var store = new MailStore(Path.Combine(dir, "unused")) { Memory = true };
             var p = Profile0();
             Invites.LocalZone = TimeZoneInfo.FindSystemTimeZoneById("GMT Standard Time");   // 1.3: invite times shown in a fixed zone
+            Cal.Current = CalSnap.Store();   // 1.4: a made-up calendar (before the mail, so the invite card sees it)
             var c = new Controller(true, true, p, store);
             Fill(c);
             // 1.3: the address book from the mail above, a favourite, a second "Sam Lee" to merge, and the starter templates
@@ -79,6 +80,7 @@ namespace HallowEmail
             Snap.Save(Dialogs.ConfirmWindow(RuleRun.Question(p.Rules[0], 3, "Inbox"), "It will " + RuleRun.What(p.Rules[0]) + ". Moves happen on the server, so every device sees them.", "Run it", false, null), F("dialog-run-rule-confirm"), 440, 0);
             Snap.Save(PageBuilder.RuleWindow(c, new Rule { Id = "r3", Name = "Flash sales", From = "deals@", Delete = true }, true, null), F("dialog-rule-delete"), 560, 0);
             Snap.Save(CrashNotice.Make(Path.Combine(dir, "example.txt")), F("crash"), 440, 0);
+            CalSnap.Shots(c, w, F);   // 1.4
         }
         static string Key(MainWindow w, string sender) { var cv = w.Conversations().FirstOrDefault(x => x.Items.Any(i => (i.FromName ?? "").StartsWith(sender))); return cv == null ? null : cv.Key; }
         static void Open(MainWindow w, string sender)
@@ -92,6 +94,7 @@ namespace HallowEmail
             var p = new Profile(); p.Fix();
             p.Accounts.Add(new Account { Id = "acc1", Email = "alex.rivera@example.com", Name = "Alex Rivera", Label = "Personal", Preset = "gmail", ImapHost = "imap.gmail.com", SmtpHost = "smtp.gmail.com", SendAs = new List<string> { "alex@rivera-family.example" }, Signature = "Alex" });
             p.Accounts.Add(new Account { Id = "acc2", Email = "alex@northwind.example", Name = "Alex Rivera", Label = "Work", Preset = "custom", ImapHost = "mail.northwind.example", SmtpHost = "mail.northwind.example", SendAs = new List<string>() });
+            foreach (var a in p.Accounts) a.CalendarOn = true;   // 1.4
             p.Trusted.AddRange(new[] { "sam@example.org", "mum@example.net", "casey@northwind.example" });
             p.Known.AddRange(new[] { "sam@example.org", "mum@example.net", "casey@northwind.example", "hello@trailhead-weekly.example", "orders@northwind-supplies.example", "news@pixelforge.example" });
             p.Rules.Add(new Rule { Id = "r1", Name = "Receipts to their folder", From = "orders@", MoveTo = "Receipts", MarkRead = true, Hits = 14 });

@@ -1,7 +1,20 @@
-HALLOW EMAIL 1.3 - a private desktop email client, Hallow style
+HALLOW EMAIL 1.4 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 1.4
+- A Calendar tab, like Outlook's: day, week, month and agenda views, Today, keyboard shortcuts, time zones, light / dark.
+- Make, change and delete events; drag to move or resize; all-day and repeating events, with "just this one / all events".
+- Reminders as Hallow-style notes (Open, Snooze, Dismiss); ones missed while it was closed show at start.
+- Accepting an invite puts it on your calendar; the organiser's updates and cancellations change it there.
+- Two-way sync: iCloud / Fastmail / Yahoo and other CalDAV calendars (app password), Google Calendar and Outlook /
+  Microsoft 365 (the sign-in the account already uses). Offline changes wait and go up later; when an event changed in
+  both places you choose Keep mine or Keep theirs. Plus an "On this PC" calendar. Show / hide and colour per calendar.
+- In the inbox: a "Next up" card and a heads-up 10 minutes before a meeting. Search events; .ics export and import.
+- FIRST TIME: Settings > Accounts > Calendar... for each account. Google and Microsoft accounts ask for calendar
+  permission then (Google: enable the Calendar API and the .../auth/calendar scope in your own Cloud project first;
+  Microsoft: add Graph's Calendars.ReadWrite to your Entra app). CalDAV accounts: check the address, Test and turn on.
 
 WHAT'S NEW IN 1.3
 - Contacts: an address book built from your mail (add, edit, merge, favourites) with a card showing your recent mail with

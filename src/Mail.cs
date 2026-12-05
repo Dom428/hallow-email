@@ -608,6 +608,7 @@ namespace HallowEmail
         public static void Fill(MailItem it, BodyView v)
         {
             it.Text = Parse.Clip(v.Text, 4000); it.Preview = Parse.Preview(v.Text); it.HasAttachments = v.Attachments.Count > 0; it.BodyCached = true; it.HasInvite = v.Calendar != null && v.Calendar.IndexOf("BEGIN:VEVENT", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (it.HasInvite) CalInvites.Seen(v.Calendar);   // 1.4: an organiser's update or cancellation changes the event on your calendar
         }
         public void ApplyPlan(ImapClient c, MailItem it, Engine.Plan p) { Need(c); Apply(c, it, p); }   // 1.3: Rules > Run now
         void Apply(ImapClient c, MailItem it, Engine.Plan p)
