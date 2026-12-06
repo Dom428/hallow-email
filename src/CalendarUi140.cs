@@ -544,10 +544,16 @@ namespace HallowEmail
         {
             var sp = new StackPanel { Margin = new Thickness(20, 4, 20, 20), MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
             var now = Cal.Now;
-            if (occ.Count == 0) sp.Children.Add(Ui.Muted(searching ? "No events match \"" + Query + "\"." : "Nothing in the next 60 days.", 12.5));
-            foreach (var g in occ.GroupBy(o => o.LocalStart.Date))
+            // 1.6: open tasks sit on their due day (overdue ones on today)
+            var tasks = searching || TaskStore.Current == null ? new List<TaskItem>() : TaskStore.Current.All().Where(t => !t.Done && t.DueDate.HasValue && !TaskStore.Current.Hidden(t) && t.DueDate.Value.Date < Day.AddDays(60) && (t.DueDate.Value.Date >= Day || (Day <= now.Date && Day.AddDays(60) > now.Date))).ToList();
+            Func<TaskItem, DateTime> tday = t => t.DueDate.Value.Date < now.Date && Day <= now.Date ? now.Date : t.DueDate.Value.Date;
+            if (occ.Count == 0 && tasks.Count == 0) sp.Children.Add(Ui.Muted(searching ? "No events match \"" + Query + "\"." : "Nothing in the next 60 days.", 12.5));
+            var days = occ.Select(o => o.LocalStart.Date).Concat(tasks.Select(tday)).Distinct().OrderBy(d => d).ToList();
+            foreach (var day in days)
             {
-                var h = Ui.T(CalUi.DayWord(g.Key, now), 13, true, Ui.R(g.Key == now.Date ? "AccentBrush" : "Text")); h.Margin = new Thickness(0, 14, 0, 6); sp.Children.Add(h);
+                var dd = day; var g = occ.Where(o => o.LocalStart.Date == dd).ToList();
+                var h = Ui.T(CalUi.DayWord(day, now), 13, true, Ui.R(day == now.Date ? "AccentBrush" : "Text")); h.Margin = new Thickness(0, 14, 0, 6); sp.Children.Add(h);
+                foreach (var t in tasks.Where(x => tday(x) == dd).OrderBy(x => x.Title)) sp.Children.Add(TaskUi.AgendaRow(w, t));
                 foreach (var o in g)
                 {
                     var oo = o; var hex = CalUi.ColorFor(s, o.Master); var b = TemplatesPage.Row(); b.Padding = new Thickness(10, 8, 10, 8); b.Background = Ui.R("Panel");
@@ -1007,7 +1013,8 @@ namespace HallowEmail
         public static bool Collapsed;
         public static FrameworkElement Make(MainWindow w)
         {
-            var s = Cal.Current; if (s == null) return null;
+            var s = Cal.Current;
+            if (s == null) { var only = TaskUi.NextUp(w); return only == null ? null : new Border { Background = Ui.R("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 0, 10, 10), Margin = new Thickness(0, 4, 0, 6), Child = only }; }   // 1.6: tasks without a calendar
             var now = Cal.Now; var list = CalReminders.NextUp(s, now, 2); var soon = CalReminders.HeadsUp(s, now);
             var sp = new StackPanel();
             var head = new DockPanel { Background = Brushes.Transparent, Cursor = Cursors.Hand };
@@ -1040,6 +1047,7 @@ namespace HallowEmail
                     row.MouseLeftButtonUp += (x, e) => { CalendarPage.Anchor = oo.LocalStart.Date; w.Show("calendar"); };
                     sp.Children.Add(row);
                 }
+                var tn = TaskUi.NextUp(w); if (tn != null) sp.Children.Add(tn);   // 1.6: and the tasks due
             }
             return new Border { Background = Ui.R("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8, 10, 10), Margin = new Thickness(0, 4, 0, 6), Child = sp };
         }

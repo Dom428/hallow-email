@@ -39,11 +39,24 @@ namespace HallowEmail
                 case "templates": return TemplatesPage.Build(w);
                 case "calendar": return CalendarPage.Build(w);   // 1.4
                 case "attachments": return AttachmentsPage.Build(w);   // 1.5
+                case "tasks": return TasksPage.Build(w);   // 1.6
             }
             return Ui.Muted("Nothing here.", 12);
         }
 
         // ---------------- settings
+        // 1.6: Settings > Reading: what to do when someone asks for a read receipt
+        static FrameworkElement ReceiptChoice(MainWindow w)
+        {
+            var S = w.c.S; var sp = new StackPanel { Margin = new Thickness(0, 8, 0, 6) };
+            var row = new DockPanel(); var t = Ui.Muted("Read receipts", 12.5); t.Width = 130; t.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(t);
+            var wp = new WrapPanel();
+            foreach (var o in new[] { new[] { "ask", "Ask" }, new[] { "always", "Always send" }, new[] { "never", "Never send" } })
+            { var v = o[0]; var b = new ToggleButton { Style = Ui.S("Chip"), Content = o[1], IsChecked = (S.ReadReceipts ?? "ask") == v, Margin = new Thickness(0, 0, 6, 0) }; b.Click += (s, e) => { S.ReadReceipts = v; S.Save(); w.Show("settings"); }; wp.Children.Add(b); }
+            row.Children.Add(wp); sp.Children.Add(row);
+            sp.Children.Add(Ui.Muted("Even with Always, newsletters, automatic mail and people you've never written to are only asked about.", 11.5, 0));
+            return sp;
+        }
         static FrameworkElement Settings(MainWindow w)
         {
             var c = w.c; var S = c.S;
@@ -62,6 +75,10 @@ namespace HallowEmail
                 sens.SelectionChanged += (s, e) => { aa.Sensitivity = (string)((ComboBoxItem)sens.SelectedItem).Tag; c.P.Save(); };
                 b.Children.Add(sens);
                 b.Children.Add(Ui.Ghost("Calendar...", () => { CalAccountWindow.Open(w, aa); w.Show("settings"); }, aa.CalendarOn ? "The calendar is on for this account" : "Show this account's calendar (asks for permission first)"));   // 1.4
+                // 1.6: each asks for its own permission only when you turn it on
+                b.Children.Add(Ui.Ghost("Tasks...", () => { FeatureWindow.Open(w, aa, TaskUi.Spec(c)); w.Show("settings"); }, aa.TasksOn ? "Tasks are on for this account" : "Sync this account's task lists (asks for permission first)"));
+                b.Children.Add(Ui.Ghost("Contacts...", () => { FeatureWindow.Open(w, aa, ContactSync.Spec(c)); w.Show("settings"); }, aa.ContactsOn ? "Contacts sync is on for this account" : "Sync this account's address book (asks for permission first)"));
+                b.Children.Add(Ui.Ghost("Automatic replies...", () => { AutoReplies.Open(w, aa); w.Show("settings"); }, "Out of office: an automatic answer while you're away"));
                 b.Children.Add(Ui.Danger("Remove", () => { if (!Dialogs.Confirm(w, "Remove " + aa.Email + "?", "Hallow Email forgets this account: its password, its cached mail on this PC and any mail waiting to be sent from it. Your mail on the server isn't touched.", "Remove", true)) return; c.RemoveAccount(aa); w.Show("settings"); }));
                 sens.VerticalAlignment = VerticalAlignment.Center; sens.Margin = new Thickness(6, 0, 8, 0);
                 var info = new StackPanel();
@@ -80,12 +97,26 @@ namespace HallowEmail
             { var v = o[0]; var t = new ToggleButton { Style = Ui.S("Chip"), Content = o[1], IsChecked = S.Look == v, Margin = new Thickness(0, 0, 6, 0) }; t.Click += (s, e) => { c.SetLook(v); if (c.Main != null) c.Main.Show("settings"); }; look.Children.Add(t); }
             sp.Children.Add(Section("Look", look, Ui.Muted("Follow Hallow = the Light / Dark / Same as Windows switch in Hallow Toolkit.", 11.5, 6),
                 Ui.Switch("Use the Hallow accent colour", S.UseHallowAccent, on => { S.UseHallowAccent = on; S.Save(); c.ApplyLook(); }),
-                Ui.Switch("Use the Hallow icon (Hallow Hub's tray menu) instead of my own", S.UseHallowIcon, on => { S.UseHallowIcon = on; S.Save(); c.CheckHost(); })));
+                Ui.Switch("Use the Hallow icon (Hallow Hub's tray menu) instead of my own", S.UseHallowIcon, on => { S.UseHallowIcon = on; S.Save(); c.CheckHost(); }),
+                WindowsUi.LookItems(w)));   // 1.6: reading pane, density, conversations
             // reading & privacy
             sp.Children.Add(Section("Reading and privacy",
                 Ui.Muted("Remote images and tracking pixels are always blocked until you click \"Load images from this sender\" - trackers stay blocked even then. Tracker list: " + Trackers.Source + " (" + Trackers.Count + " hosts).", 12, 6),
                 Ui.Switch("Always show mail as plain text (no formatted view)", S.SafeTextView, on => { S.SafeTextView = on; S.Save(); }),
+                ReceiptChoice(w),   // 1.6
                 SenderList(w, "Senders allowed to show images", c.P.ImageSenders)));
+            // 1.6: writing
+            sp.Children.Add(Section("Writing",
+                Ui.Switch("Check spelling as I type (in the Windows language)", S.SpellCheck, on => { S.SpellCheck = on; S.Save(); }),
+                Ui.Muted("Right-click a word with a red line for suggestions, Ignore or Add to dictionary. Your own words: " + Spelling.Words().Count + " (custom.lex in the data folder). Paste or drag pictures straight into the text; type @ and a name to add someone to To.", 11.5, 0)));
+            // 1.6: Quick Steps
+            sp.Children.Add(Section("Quick Steps", QuickStepsUi.Items(w)));
+            // 1.6: contacts
+            var groups = new WrapPanel { Margin = new Thickness(-10, 0, 0, 0) }; groups.Children.Add(Ui.Ghost("Groups...", () => ContactGroupsUi.Manage(w), "Contact groups you can send to in one go"));
+            sp.Children.Add(Section("Contacts",
+                Ui.Switch("Show contact photos from synced address books", S.ContactPhotos, on => { S.ContactPhotos = on; S.Save(); if (ContactSync.Current != null) ContactSync.Current.SyncNow(); }),
+                Ui.Muted("Turn on contacts sync per account (Accounts > Contacts...). Synced contacts merge with the ones learned from your mail by email address - no duplicates.", 11.5, 4),
+                groups));
             // sorting & spam
             sp.Children.Add(Section("Spam filter and sorting",
                 Ui.Switch("Spam filter (private, learns from your Spam / Not spam clicks)", S.SpamFilter, on => { S.SpamFilter = on; S.Save(); }),
@@ -102,6 +133,7 @@ namespace HallowEmail
             sp.Children.Add(Section("Notifications",
                 Ui.Switch("A quiet note for new mail from People (through Hallow Hub's icon when it hosts it)", S.NotifyPeople, on => { S.NotifyPeople = on; S.Save(); }),
                 Ui.Switch("Also while a game is running", S.NotifyDuringGames, on => { S.NotifyDuringGames = on; S.Save(); }),
+                Ui.Switch("Reply straight from the note (when one new message comes in)", S.ReplyNotes, on => { S.ReplyNotes = on; S.Save(); }),   // 1.6
                 Ui.Muted("Newsletters, receipts, notifications and the Screener never notify. Games: Delta Force, Discovery, and whatever Hallow Hub says you're playing.", 11.5, 0)));
             // 1.5: back up (Backup150.cs)
             sp.Children.Add(Section("Backup", BackupUi.Items(w)));

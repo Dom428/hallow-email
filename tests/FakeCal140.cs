@@ -79,7 +79,7 @@ namespace HallowEmail.Tests
                         R("/cal/alex/home/", "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>Home</d:displayname><ic:calendar-color>#3DBE8BFF</ic:calendar-color><cs:getctag>" + CTag + "</cs:getctag><c:supported-calendar-component-set><c:comp name=\"VEVENT\"/></c:supported-calendar-component-set><d:current-user-privilege-set><d:privilege><d:read/></d:privilege><d:privilege><d:write/></d:privilege></d:current-user-privilege-set>") +
                         R("/cal/alex/tasks/", "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>Tasks</d:displayname><c:supported-calendar-component-set><c:comp name=\"VTODO\"/></c:supported-calendar-component-set>") +
                         R("/cal/alex/shared/", "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>Club (shared)</d:displayname><d:current-user-privilege-set><d:privilege><d:read/></d:privilege></d:current-user-privilege-set>"));
-                if (Cols.ContainsKey(p)) return Multi(R(p, "<cs:getctag>" + (p == "/cal/alex/home/" ? CTag : 1) + "</cs:getctag>"));
+                if (Cols.ContainsKey(p)) return Multi(R(p, "<cs:getctag>" + (p == "/cal/alex/shared/" ? 1 : CTag) + "</cs:getctag>"));   // 1.6: the tasks list changes its tag too
                 return new FakeWeb.Resp { Status = 404 };
             }
             Dictionary<string, Obj> col;

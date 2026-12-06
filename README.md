@@ -8,6 +8,33 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 1.6: tasks, contacts sync, automatic replies, better writing, saved searches and Quick Steps, read receipts, pop-out windows.**
+- **Tasks**, like Outlook's To Do: a **Tasks** view with **My Day**, Planned, Important, **Flagged email** and All, your own lists,
+  due dates, reminders (Hallow toasts, held during games), repeating tasks, steps and notes. **Flag as task** on any message (More
+  menu, right-click) puts a task pill on it; open tasks show in the calendar's agenda and the Next up card. Synced both ways -
+  only for accounts where you turn it on - with **Google Tasks**, **Microsoft To Do** or **CalDAV task lists** (iCloud Reminders,
+  Fastmail, Nextcloud), with Keep mine / Keep theirs when a task changed in two places. An "On this PC" list needs nothing.
+- **Contacts sync**: your address book on **Google**, **Microsoft** or **CardDAV**, merged with the contacts learned from your mail
+  by email address (no duplicates); edits, merges and deletes go back. Optional photos, phone and company on the card.
+  **Contact groups** you can type into To / Cc / Bcc (they become their members when you send).
+- **Automatic replies** (Settings > Accounts > Automatic replies...): on, off or between two dates, set on the server so they
+  answer while this PC is off - Microsoft 365 / Outlook (separate inside / outside messages, only my contacts), Gmail, or any
+  server with ManageSieve. A banner above the mail list while they're on, with Turn off.
+- **Writing**: spell check as you type (Windows' own, with Add to dictionary), **pictures** pasted or dropped inline, **tables**,
+  **@mentions** that add the person to To, contact groups, drafts saved every 30 seconds, and **reply straight from the new-mail
+  note**.
+- **Saved searches** in the side bar (with unread counts) and **Quick Steps** - several actions in one click (move, label, read,
+  star, pin, archive, delete, reply with text, forward to, make a task), from the More menu, right-click or Ctrl+Shift+1..9.
+- **Read receipts**: when someone asks for one, a bar asks you (Settings > Reading: Ask / Always send / Never send - "Always" only
+  for people you've written to). You can ask for one when you write.
+- **Pop-out windows and layout**: open any message in its own window (double-click, Shift+Enter or the Pop out button); the
+  reading pane on the right, below or off; comfortable or compact rows; conversations on or off; a 15-second Undo after an action.
+
+| | |
+|---|---|
+| ![The Tasks view (made-up tasks)](docs/tasks.png) | ![Tasks in Next up, a task pill and automatic replies on, light mode](docs/inbox-tasks-light.png) |
+| ![Automatic replies for a Microsoft 365 account](docs/autoreply.png) | ![A picture, a table, a contact group and a read receipt while writing](docs/compose-table.png) |
+
 **New in 1.5: follow-ups, pin and mute, an Attachments view, clean up by sender, save / print / back up.**
 - **Follow-ups**: when you write, **Remind me if no reply** (off, 1 / 3 / 7 days or a date you pick). The **Waiting for reply**
   view lists what you're waiting on. If nobody answers in time, the sent message comes back to the **top of your inbox** with a
@@ -190,6 +217,21 @@ Windows 11; without it mail is shown as plain text).
     `https://caldav.icloud.com/`, Fastmail `https://caldav.fastmail.com/`, otherwise your provider's) and press **Test and turn on** -
     it uses the account's app password.
   - Turning it off (or removing the account) forgets the calendar permission and takes that account's calendars off this PC.
+- **Tasks, Contacts and Automatic replies (1.6, optional)**: Settings > Accounts > **Tasks...**, **Contacts...** or **Automatic
+  replies...** for the account (Tasks also from "Turn on for ..." in the Tasks view). Each permission is asked for only when you turn
+  that feature on, in your browser, with its own token - your mail sign-in isn't changed.
+  - **Google** (OAuth accounts): in your own Google Cloud project enable the **Google Tasks API**, the **People API** and/or the
+    **Gmail API**, and add the matching scope to the OAuth consent screen: tasks `https://www.googleapis.com/auth/tasks`, contacts
+    `https://www.googleapis.com/auth/contacts`, automatic replies `https://www.googleapis.com/auth/gmail.settings.basic`.
+  - **Outlook / Microsoft 365** (OAuth accounts): in Microsoft Entra add the delegated Microsoft Graph permissions you want -
+    **Tasks.ReadWrite** (tasks), **Contacts.ReadWrite** (contacts), **MailboxSettings.ReadWrite** (automatic replies); each is asked
+    for together with offline_access.
+  - **iCloud, Fastmail and other app-password accounts**: tasks use the account's **CalDAV** address and contacts its **CardDAV**
+    address (iCloud `https://contacts.icloud.com/`, Fastmail `https://carddav.fastmail.com/`) - check it and press **Test and
+    turn on**; the app password you saved for mail is used. Automatic replies use **ManageSieve** (port 4190, TLS) where the
+    server has it; Gmail / Outlook.com without OAuth, iCloud and Yahoo say where to set them instead.
+  - Turning one off (or removing the account) forgets that permission and takes that account's task lists / address books off this
+    PC (they stay on the server).
 - **Your own domain (optional)**: Cloudflare dashboard > your domain > Email > Email Routing > Enable, add and verify your inbox as
   a destination, add a rule (or catch-all). To reply from it, add it as a "Send as" address in your provider (e.g. Gmail >
   Settings > Accounts > Send mail as) and in Hallow Email (Settings > Accounts > Send as...). For **masked addresses**, create an
@@ -199,7 +241,7 @@ Windows 11; without it mail is shown as plain text).
 ## Privacy and data
 
 - Data: `%APPDATA%\HallowEmail` - `settings.json` (look and switches only), `profile.bin` (accounts' server settings, rules, sender
-  lists, the spam filter, snoozes, the Outbox, contacts, templates, 1.5's follow-ups, pins and mutes - encrypted), `calendar.bin` (1.4: your calendars and events, encrypted the same way), `invites\` (.ics files you chose to add
+  lists, the spam filter, snoozes, the Outbox, contacts, templates, 1.5's follow-ups, pins and mutes, 1.6's saved searches, Quick Steps, contact groups, synced address books and automatic replies - encrypted), `calendar.bin` (1.4: your calendars and events, encrypted the same way), `tasks.bin` (1.6: your tasks, encrypted the same way), `custom.lex` (1.6: words you added to the spelling dictionary), `invites\` (.ics files you chose to add
   to your calendar), `secrets.dat` (app passwords, refresh tokens, the Cloudflare token -
   DPAPI), `cache.key` (the cache key, DPAPI), `cache\<account>\` (the encrypted mail cache), `status.json`, `crashes\`. WebView2's
   own scratch folder: `%LOCALAPPDATA%\HallowEmail\WebView2` (no mail is kept there - mail is loaded from memory).
@@ -213,12 +255,14 @@ Windows 11; without it mail is shown as plain text).
 
 - Pipe `HallowFamily.Email.<user>` (this user only): `ping`, `status` (unread count per account - no subjects, senders or
   addresses), `open [inbox|people|newsletters|receipts|notifications|screener|spam|sent|drafts|unsubscribe|masked|rules|contacts|templates|settings]`
-  (1.5 adds `open waiting` - the Waiting for reply view - and `open attachments`),
+  (1.5 adds `open waiting` - the Waiting for reply view - and `open attachments`; 1.6 adds `open tasks`),
   `accounts` (1.1: just the per-account list below), `compose <address>` (opens a new email - never sends), `menu`, `invoke <id>`, `sync`, `quit`. `HallowEmail.exe --cmd "<line>"`
   prints the reply (exit 0 ok, 1 error, 2 not running). `HallowEmail.exe mailto:someone@example.com` opens a new email.
 - `%APPDATA%\HallowEmail\status.json`: `{"app":"Email","version":"1.0","running":true,"accounts":[{"account":"Personal","unread":3,"state":"idle","id":"3f9a1c07","label":"Personal","labelUserChosen":true,"labelHasAddress":false,"needsAttention":false,"attention":null,"attentionText":null}],"unread":3,"needsAttention":0,"outbox":0,"snoozed":1,"screener":false,"spamFilter":true,"look":"dark","startsWithWindows":false,"lastCrash":null}`.
 - 1.5 adds two counts to status.json (and `status`): `"waiting"` - follow-ups still waiting for a reply - and `"followUpsDue"` -
   follow-ups and reminders that came back to the inbox and aren't done yet. Just numbers: no subjects or addresses.
+- 1.6 adds `"tasksDue"` (open tasks due today or overdue - a number) and `"autoReplyOn"` (true while automatic replies are on for
+  any account).
 - Per account (1.1): `id` is opaque (random when the account was added, never derived from the address); `label` is the label you
   typed, or a made-up one ("Gmail", "Account 2") when you left it empty or kept the wizard's default - `labelUserChosen` says which,
   and `labelHasAddress` says whether your own label looks like an email address, so Hallow Remote can decide whether to show it.
@@ -235,7 +279,7 @@ Windows 11; without it mail is shown as plain text).
 
 `build.ps1` builds `HallowEmail.exe` with the C# compiler that ships with Windows (.NET Framework 4.8) against MailKit 5.0.0 /
 MimeKit.Core 5.0.0 and the WebView2 SDK in `lib\` (versions, hashes and licences: [licenses/THIRD-PARTY.md](licenses/THIRD-PARTY.md)).
-`build.ps1 -Tests` also builds `tests\EmailTests.exe`: 664 checks (with a 5-minute kill timeout) against **local stand-ins only** - a small IMAP4rev1 + SMTP server
+`build.ps1 -Tests` also builds `tests\EmailTests.exe`: 839 checks (with a 5-minute kill timeout) against **local stand-ins only** - a small IMAP4rev1 + SMTP server
 on 127.0.0.1 (sync, IDLE push, folders, search, conversations, flags, moves, rules, the Screener, spam to Junk, drafts, Undo send,
 Send later, retries, XOAUTH2, the attention reasons from its sign-in answers or a closed port, and 1.3's invite answers, rules that
 delete or run on a folder, snoozed mail coming back after a restart and overdue Send later), the 1.3 contacts / autocomplete /
@@ -253,6 +297,13 @@ archived and read on the stand-in server, with no note), attachment kinds / filt
 clean up by sender with progress, Stop and Undo (archive and Trash), .eml, the plain-text PDF and a WebView2 PrintToPdf into the
 test folder (nothing is ever printed), mboxrd escaping, export with Stop and resume, whole-account export, and import from .eml
 files and .mbox with duplicates skipped.
+1.6 adds 175 checks: tasks (due words, repeats, My Day / Planned, reminders, flag as task) and two-way task sync against stand-in
+CalDAV (VTODO), Google Tasks and Microsoft To Do servers (subtasks / checklist items, If-Match conflicts, deletes both ways,
+refused sign-ins); contacts sync against stand-in CardDAV, Google People and Graph servers (vCard round trips, merge with learned
+contacts, etag conflicts, deletes, groups expanded on send); automatic replies on stand-in Graph and Gmail endpoints and a
+stand-in ManageSieve server (STARTTLS, PUTSCRIPT / SETACTIVE, your own rules kept); read receipts (RFC 8098 reports, who gets
+one automatically); writing (inline pictures as cid: parts, tables, mentions, spell-check settings); saved searches, Quick Steps,
+the new settings' defaults and each feature's own scope.
 `HallowEmail.exe --snap <folder>` renders every window in dark and light with made-up mailboxes.
 
 Font Awesome Free icons (CC BY 4.0). MailKit and MimeKit by Jeffrey Stedfast / .NET Foundation (MIT).

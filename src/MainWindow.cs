@@ -22,7 +22,7 @@ namespace HallowEmail
         StackPanel listPanel; ScrollViewer listScroll; public Reader Reader; TextBox search;
         public bool Exiting;
         public static readonly string[][] Pages = {
-            new[] { "inbox", "Inbox", "inbox" }, new[] { "calendar", "Calendar", "calendar" }, new[] { "screener", "Screener", "user-clock" }, new[] { "starred", "Starred", "star" }, new[] { "snoozed", "Snoozed", "clock" },
+            new[] { "inbox", "Inbox", "inbox" }, new[] { "calendar", "Calendar", "calendar" }, new[] { "tasks", "Tasks", "list-check" }, new[] { "screener", "Screener", "user-clock" }, new[] { "starred", "Starred", "star" }, new[] { "snoozed", "Snoozed", "clock" },
             new[] { "waiting", "Waiting for reply", "reply" },   // 1.5
             new[] { "sent", "Sent", "paper-plane" }, new[] { "drafts", "Drafts", "file" }, new[] { "attachments", "Attachments", "paperclip" }, new[] { "spam", "Spam", "ban" }, new[] { "outbox", "Outbox", "hourglass-half" } };
         public static readonly string[][] Tools = { new[] { "unsubscribe", "Unsubscribe finder", "bell-slash" }, new[] { "masked", "Your addresses", "user-secret" }, new[] { "rules", "Rules", "list-check" }, new[] { "contacts", "Contacts", "users" }, new[] { "templates", "Templates", "file" }, new[] { "settings", "Settings", "gear" } };
@@ -30,7 +30,8 @@ namespace HallowEmail
         {
             var v = (s ?? "").Trim().ToLowerInvariant();
             if (Sorter.Categories.Contains(v)) return v;
-            if (v == "accounts") return "settings"; if (v == "junk") return "spam"; if (v == "unsub") return "unsubscribe"; if (v == "addresses") return "masked"; if (v == "people" || v == "addressbook") return "contacts";
+            if (v == "accounts") return "settings"; if (v == "junk") return "spam"; if (v == "unsub") return "unsubscribe"; if (v == "addresses") return "masked"; if (v == "people" || v == "addressbook") return "contacts"; if (v == "todo" || v == "todos" || v == "task") return "tasks";   // 1.6
+            if (v.StartsWith("search:")) return v;   // 1.6: a saved search
             return Pages.Any(p => p[0] == v) || Tools.Any(p => p[0] == v) ? v : null;
         }
 
@@ -54,10 +55,13 @@ namespace HallowEmail
         void OnKey(object s, KeyEventArgs e)
         {
             if (CalendarKey(e)) { e.Handled = true; return; }   // 1.4
+            if (Page == "tasks") { if (TasksPage.Current != null && TasksPage.Current.Key(e)) e.Handled = true; return; }   // 1.6
             if (e.OriginalSource is TextBox) return;
             if (Page == "calendar") return;
             var it = CurrentItem();
+            if (it != null && QuickSteps.Key(this, e, it, OpenConv(it))) { e.Handled = true; return; }   // 1.6: Ctrl+Shift+1..9
             if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control) { c.Compose(null); e.Handled = true; }
+            else if (it != null && e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Shift) { PopOutCurrent(); e.Handled = true; }   // 1.6: in its own window
             else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && search != null) { search.Focus(); e.Handled = true; }
             else if (it != null && e.Key == Key.E) { Act(() => c.E.Archive(it)); e.Handled = true; }
             else if (it != null && e.Key == Key.Delete) { Act(() => c.E.Trash(it)); e.Handled = true; }
@@ -84,7 +88,7 @@ namespace HallowEmail
         public void Act(Func<string> f) { var err = f(); if (err != null) Say(err); else { Current = null; MailChanged(); } }
 
         // ---------------- the frame
-        DockPanel side; Grid body;
+        DockPanel side; Grid body; Border autoHost;
         public void Rebuild()
         {
             Ui.Restyle(this);
@@ -107,6 +111,8 @@ namespace HallowEmail
             undoBar = new Border { Background = Ui.R("PanelHi"), Child = undoRow, Visibility = undoId == null ? Visibility.Collapsed : Visibility.Visible };
             DockPanel.SetDock(undoBar, Dock.Top); right.Children.Add(undoBar);
             var cb = CleanupBar(); DockPanel.SetDock(cb, Dock.Top); right.Children.Add(cb);   // 1.5: Undo a clean-up for 10 minutes
+            var ab = ActionUndoBar(); DockPanel.SetDock(ab, Dock.Top); right.Children.Add(ab);   // 1.6: Undo a deleted task and the like
+            autoHost = new Border { Padding = new Thickness(16, 10, 16, 0), Visibility = Visibility.Collapsed }; DockPanel.SetDock(autoHost, Dock.Top); right.Children.Add(autoHost);   // 1.6: "Automatic replies are on"
             content = new Border(); right.Children.Add(content);
             root.Children.Add(right);
             Content = root;
@@ -139,7 +145,7 @@ namespace HallowEmail
             {
                 if (p[0] == "screener" && !c.S.Screener && !all.Any(i => i.Screened)) continue;
                 if (p[0] == "outbox" && c.P.Outbox.Count == 0) continue;
-                int n = p[0] == "inbox" ? Unread(View("inbox", "all", all)) : p[0] == "screener" ? View("screener", null, all).Count : p[0] == "spam" ? Unread(View("spam", null, all)) : p[0] == "outbox" ? c.P.Outbox.Count : p[0] == "snoozed" ? c.P.Snoozed.Count : p[0] == "waiting" ? c.E.WaitingCount() : 0;
+                int n = p[0] == "tasks" ? (TaskStore.Current == null ? 0 : TaskStore.Current.DueBy(TaskStore.Today).Count) : p[0] == "inbox" ? Unread(View("inbox", "all", all)) : p[0] == "screener" ? View("screener", null, all).Count : p[0] == "spam" ? Unread(View("spam", null, all)) : p[0] == "outbox" ? c.P.Outbox.Count : p[0] == "snoozed" ? c.P.Snoozed.Count : p[0] == "waiting" ? c.E.WaitingCount() : 0;
                 sp.Children.Add(NavBtn(p[0], p[1], p[2], n));
             }
             foreach (var a in c.P.Accounts)
@@ -160,6 +166,7 @@ namespace HallowEmail
                     sp.Children.Add(b);
                 }
             }
+            SavedSearchSide(sp);   // 1.6
             var tools = new StackPanel { Margin = new Thickness(0, 16, 0, 8) };
             tools.Children.Add(new TextBlock { Text = "TOOLS", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Ui.R("Muted"), Margin = new Thickness(20, 0, 0, 4) });
             foreach (var t in Tools) if (t[0] != "settings") tools.Children.Add(NavBtn(t[0], t[1], t[2], 0));   // Settings sits in the footer
@@ -212,23 +219,21 @@ namespace HallowEmail
                 case "spam": r = all.Where(i => role(i) == "junk"); break;
                 default:
                     if (page != null && page.StartsWith("folder:")) { var k = page.Substring(7); r = all.Where(i => i.Account + "|" + i.Folder == k && !c.E.IsSnoozed(i)); }
+                    else if (page != null && page.StartsWith("search:")) { var ss = SearchOf(c.P, page); r = ss == null ? new List<MailItem>() : SavedSearches.Run(c.P, c.Store, ss); }   // 1.6
                     else r = new MailItem[0];
                     break;
             }
             return r.ToList();
         }
-        bool IsMailPage { get { return Pages.Any(p => p[0] == Page && p[0] != "outbox" && p[0] != "calendar" && p[0] != "attachments") || Page.StartsWith("folder:") || Page == "search"; } }
+        bool IsMailPage { get { return Pages.Any(p => p[0] == Page && p[0] != "outbox" && p[0] != "calendar" && p[0] != "tasks" && p[0] != "attachments") || Page.StartsWith("folder:") || Page.StartsWith("search:") || Page == "search"; } }
 
         public void BuildPage()
         {
             BuildSide();
             if (Reader != null) { Reader.Dispose(); Reader = null; }
+            if (autoHost != null) { var bn = AutoReplies.Banner(this); autoHost.Child = bn; autoHost.Visibility = bn == null ? Visibility.Collapsed : Visibility.Visible; }   // 1.6
+            if (Page.StartsWith("search:") && SearchOf(c.P, Page) == null) Page = "inbox";
             if (!IsMailPage) { listPanel = null; content.Child = PageBuilder.Build(this, Page); return; }
-            body = new Grid();
-            // the list and the reader share the width (2 : 3) so narrow windows still fit; the reader sits on the lighter surface
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 330 });
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star), MinWidth = 400 });
             var left = new DockPanel();
             var top = new StackPanel { Margin = new Thickness(16, 16, 16, 6) };
             var title = new DockPanel();
@@ -241,6 +246,18 @@ namespace HallowEmail
             var hint = new TextBlock { Text = "Search all mail", Foreground = Ui.R("Muted"), FontSize = 13, Margin = new Thickness(34, 12, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Visibility = string.IsNullOrEmpty(Query) ? Visibility.Visible : Visibility.Collapsed };
             top.Children.Add(new Grid { Children = { search, hint, mag } });
             search.TextChanged += (s, e) => { hint.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; };
+            // 1.6: keep a search as a folder
+            var saveRow = new WrapPanel { Margin = new Thickness(0, -4, 0, 6), Visibility = string.IsNullOrWhiteSpace(Query) || Page.StartsWith("search:") ? Visibility.Collapsed : Visibility.Visible };
+            var saveBtn = Ui.Ghost("Save search", () => SaveSearch(), "Keep this search in the folder list, with its unread count"); saveBtn.Padding = new Thickness(6, 2, 6, 2); saveBtn.FontSize = 11.5; saveRow.Children.Add(saveBtn); top.Children.Add(saveRow);
+            search.TextChanged += (s, e) => { saveRow.Visibility = string.IsNullOrWhiteSpace(search.Text) || Page.StartsWith("search:") ? Visibility.Collapsed : Visibility.Visible; };
+            var sso = SearchOf(c.P, Page);
+            if (sso != null)
+            {
+                var sr = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+                var eb = Ui.Ghost("Edit", () => EditSearch(sso), "Change what this saved search looks for"); eb.Padding = new Thickness(6, 2, 6, 2); eb.FontSize = 11.5; DockPanel.SetDock(eb, Dock.Right); sr.Children.Add(eb);
+                var qt = Ui.Muted("Saved search: " + sso.Query, 11.5, 0); qt.VerticalAlignment = VerticalAlignment.Center; qt.TextTrimming = TextTrimming.CharacterEllipsis; qt.TextWrapping = TextWrapping.NoWrap; sr.Children.Add(qt);
+                top.Children.Add(sr);
+            }
             if (Page == "inbox")
             {
                 var tabs = new WrapPanel { Margin = new Thickness(-2, 0, 0, 2) };
@@ -254,7 +271,7 @@ namespace HallowEmail
                 }
                 top.Children.Add(tabs);
             }
-            if (Page == "inbox" && Cal.Current != null) top.Children.Add(NextUpHost());   // 1.4: today's and the next events
+            if (Page == "inbox" && (Cal.Current != null || TaskStore.Current != null)) top.Children.Add(NextUpHost());   // 1.4: today's and the next events (1.6: and tasks)
             if (Page == "screener") top.Children.Add(Ui.Muted("First-time senders wait here until you say yes. Yes = their mail goes to your inbox from now on; No = it's archived without bothering you. Turn the Screener on or off in Settings.", 11.5, 4));
             if (Page == "waiting")
             {
@@ -268,17 +285,16 @@ namespace HallowEmail
             listPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
             listScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = listPanel };
             left.Children.Add(listScroll);
-            body.Children.Add(left);
-            // no line between the list and the reader: a see-through splitter on the edge of the reader's surface
-            var split = new GridSplitter { Width = 6, Background = Brushes.Transparent, ResizeBehavior = GridResizeBehavior.PreviousAndNext, ResizeDirection = GridResizeDirection.Columns, Cursor = Cursors.SizeWE };
-            Grid.SetColumn(split, 1); body.Children.Add(split);
-            Reader = new Reader(this); Grid.SetColumn(Reader.Root, 2); body.Children.Add(Reader.Root);
+            // the list and the reader share the width (2 : 3) so narrow windows still fit; the reader sits on the lighter surface;
+            // no line between them: a see-through splitter on the edge of the reader's surface (1.6: or the reader below, or none)
+            bool readerShown; body = Layout(left, out readerShown);
             content.Child = body;
             RefreshList();
         }
         string PageTitle()
         {
             if (Page.StartsWith("folder:")) { var k = Page.Substring(7).Split(new[] { '|' }, 2); var a = c.P.Find(k[0]); return (a == null ? "" : a.Display + " - ") + new FolderInfo { Name = k[1] }.Short; }
+            var ss = SearchOf(c.P, Page); if (ss != null) return ss.Name;   // 1.6
             var p = Pages.FirstOrDefault(x => x[0] == Page); return p == null ? "Mail" : p[0] == "inbox" ? "Inbox - every account" : p[1];
         }
         StackPanel bulkHost;
@@ -290,7 +306,8 @@ namespace HallowEmail
         {
             var items = View(Page == "search" ? "inbox" : Page, Tab);
             if (!string.IsNullOrWhiteSpace(Query)) items = MailStore.Search(Page == "inbox" ? c.Store.All().Where(i => !i.Screened).ToList() : items, Query, c.P);
-            var convs = items.GroupBy(i => i.Thread ?? i.Key).Select(g => new Conv { Key = g.Key, Items = g.OrderByDescending(x => x.When).ToList() });
+            var convs = items.GroupBy(i => c.S.Conversations ? i.Thread ?? i.Key : i.Key).Select(   // 1.6: conversations can be off
+                g => new Conv { Key = g.Key, Items = g.OrderByDescending(x => x.When).ToList() });
             if (Page == "waiting") return convs.OrderBy(x => x.Items.Select(i => c.E.FollowUpOf(i)).Where(f => f != null).Select(f => f.DueAt).DefaultIfEmpty(DateTime.MaxValue).Min()).Take(400).ToList();
             bool pins = Page == "inbox" && string.IsNullOrWhiteSpace(Query);   // 1.5: pinned conversations first
             return convs.OrderByDescending(x => pins && c.E.IsPinned(x.Items)).ThenByDescending(x => x.Items.Max(i => i.Sort)).Take(400).ToList();
@@ -314,7 +331,7 @@ namespace HallowEmail
         FrameworkElement Row(Conv cv, bool many)
         {
             var m = cv.Newest; bool unread = cv.Items.Any(i => !i.Seen); bool sel = Selected.Contains(cv.Key) || cv.Items.Any(i => i.Key == Current);
-            var g = new DockPanel { Margin = new Thickness(12, 9, 12, 9) };
+            var g = new DockPanel { Margin = Compact ? new Thickness(12, 5, 12, 5) : new Thickness(12, 9, 12, 9) };   // 1.6: Compact rows
             var line1 = new DockPanel();
             // right of the name: the date (and star / paperclip); under the mouse they make way for quick actions
             var meta = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
@@ -351,8 +368,9 @@ namespace HallowEmail
             var chip = cv.Items.Select(i => FollowUpUi.Chip(c.E, i, Page)).FirstOrDefault(x => x != null);   // 1.5: "No reply yet" / "Follow up" / waiting
             if (chip != null) pills.Children.Add(Small(chip.Item1, chip.Item2, chip.Item3));
             else if (!string.IsNullOrEmpty(m.Back) && !m.Seen) pills.Children.Add(Small("Back from snooze", "Amber", "AmberBg"));
+            var tp = cv.Items.Select(TaskUi.Pill).FirstOrDefault(x => x != null); if (tp != null) pills.Children.Add(Small(tp.Item1, tp.Item2, tp.Item3));   // 1.6: flagged as a task
             var prev = new TextBlock { Text = m.Preview ?? "", FontSize = 12, Foreground = Ui.R("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
-            stack.Children.Add(prev);
+            if (!Compact) stack.Children.Add(prev);
             if (pills.Children.Count > 0) stack.Children.Add(pills);
             g.Children.Add(stack);
             // rows: no rules between them; hover is a soft veil, the open / selected one a soft accent tint
@@ -361,6 +379,7 @@ namespace HallowEmail
             row.MouseEnter += (s, e) => { hover(true); if (!(Selected.Contains(cv.Key) || cv.Items.Any(i => i.Key == Current))) row.Background = Ui.R("RowHover"); };
             row.MouseLeave += (s, e) => { hover(false); row.Background = Selected.Contains(cv.Key) || cv.Items.Any(i => i.Key == Current) ? Ui.R("RowSel") : Brushes.Transparent; };
             if (Snap.On && HoverKey == cv.Key) { hover(true); if (!sel) row.Background = Ui.R("RowHover"); }
+            row.MouseLeftButtonDown += (s, e) => { if (e.ClickCount == 2 && Page != "drafts") { e.Handled = true; PopOut(cv); } };   // 1.6: double-click = its own window
             row.MouseLeftButtonUp += (s, e) =>
             {
                 if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) { if (!Selected.Remove(cv.Key)) Selected.Add(cv.Key); RefreshList(); return; }
@@ -390,6 +409,7 @@ namespace HallowEmail
             if (Page == "drafts" && !Snap.On) { OpenDraft(m); return; }
             Current = m.Key; RefreshList();
             if (Reader != null) Reader.Show(m, cv == null ? new List<MailItem> { m } : cv.Items);
+            else if (!Snap.On) WindowsUi.PopOut(this, m, cv == null ? null : cv.Items);   // 1.6: reading pane off
             BuildSideLater();
         }
         // a draft opens in the editor; saving or sending replaces the copy on the server
@@ -423,6 +443,11 @@ namespace HallowEmail
             add(c.E.IsMuted(cv.Items) ? "Unmute conversation" : "Mute conversation", () => MuteConv(cv.Items));
             var rm = new MenuItem { Header = c.E.IsMine(m.FromAddr) ? "Remind me if no reply" : "Remind me" }; FollowUpUi.FillRemind(rm, this, m, null); menu.Items.Add(rm);
             if (!string.IsNullOrEmpty(m.FromAddr) && !c.E.IsMine(m.FromAddr)) add("Clean up mail from " + CleanupDialog.Short(m) + "...", () => CleanupDialog.Open(this, m.FromAddr, m.FromName));
+            // 1.6
+            menu.Items.Add(new Separator());
+            var fl = new MenuItem { Header = "Flag as task" }; TaskUi.FillFlag(fl, this, m, () => MailChanged()); menu.Items.Add(fl);
+            menu.Items.Add(QuickSteps.Menu(this, m, cv.Items, () => null));
+            add("Open in its own window (Shift+Enter)", () => PopOut(cv));
             return menu;
         }
         static string All(Conv cv, Func<MailItem, string> f) { string err = null; foreach (var i in cv.Items) { var e = f(i); if (e != null) err = e; } return err; }

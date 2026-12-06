@@ -18,14 +18,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Email")]
 [assembly: AssemblyProduct("Hallow Email")]
 [assembly: AssemblyDescription("A private desktop email client, Hallow style")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.6.0.0")]
 
 namespace HallowEmail
 {
     public static class Program
     {
-        public const string Version = "1.5";
+        public const string Version = "1.6";
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 
         // MailKit / MimeKit and their helpers sit next to the exe; older references (System.Memory 4.0.1.x etc.) are answered with the copy we ship
@@ -95,6 +95,7 @@ namespace HallowEmail
         public readonly Profile P; public readonly MailStore Store; public readonly Engine E;
         public readonly bool SnapMode;
         public CalHost Cal140;
+        public TaskHost Tasks160;   // 1.6: tasks (TasksUi160.cs)
         readonly Dispatcher ui;
         public MainWindow Main; WF.NotifyIcon tray; bool hubHosts, hubLists, quitting, balloonOwn;
         readonly List<string> log = new List<string>();
@@ -109,8 +110,10 @@ namespace HallowEmail
             Store = snapStore ?? new MailStore(Path.Combine(MailSettings.Dir, "cache"));
             E = new Engine(P, S, Store) { Offline = snapMode };
             foreach (var a in P.Accounts) Store.Index(a.Id);
+            ComposeState.Book = P;   // 1.6: contact groups in To / Cc / Bcc
             if (snapMode) return;
             Templates.Seed(P);   // 1.3: a few quick replies to start with, and the address book from the mail already here
+            QuickSteps.Seed(P);   // 1.6: "Reply and archive", "Move to Receipts and mark read", "To my manager..."
             if (!P.ContactsBuilt) { try { Contacts.Rebuild(P, Store); } catch (Exception ex) { Log("contacts: " + ex.Message); } P.Save(); }
             if (!File.Exists(Path.Combine(MailSettings.Dir, "profile.bin"))) P.Save();   // the cache key exists from the first start
             E.Changed += () => { statusDirty = true; ui.BeginInvoke(new Action(() => { if (Main != null) Main.MailChanged(); })); };
@@ -121,6 +124,10 @@ namespace HallowEmail
             Family.Serve("Email", Command);
             E.Start();
             Cal140 = new CalHost(this, ui);   // 1.4: the calendar (CalendarUi140.cs)
+            Tasks160 = new TaskHost(this, ui);   // 1.6: tasks and their sync
+            var cs = new ContactSync(P, S, Log); ContactSync.Current = cs;   // 1.6: address books (only for accounts that turned it on)
+            cs.Changed += () => ui.BeginInvoke(new Action(() => { if (Main != null && Main.Page == "contacts") Main.Show("contacts"); }));
+            cs.Start();
             tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; tick.Tick += (s, e) => { E.Tick(); FlushFollowNotes(); if (Main != null) Main.TickUndo(); }; tick.Start();
             if (!MailSettings.Headless)
             {
@@ -167,6 +174,7 @@ namespace HallowEmail
             if (quitting) return; quitting = true;
             try { E.StopAll(); } catch { }
             try { if (Cal140 != null) Cal140.Stop(); } catch { }
+            try { if (Tasks160 != null) Tasks160.Stop(); if (ContactSync.Current != null) ContactSync.Current.Stop(); } catch { }   // 1.6
             try { P.Save(); foreach (var a in P.Accounts) Store.Save(a.Id); } catch { }
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
             WriteStatus(false);
@@ -189,6 +197,7 @@ namespace HallowEmail
             if (Main != null) Main.MailChanged();
             string why; var note = NotePlan(l, S, () => Games.Running(S.ExtraGames), out why);
             if (note == null) { if (why != null) Log(why); return; }
+            if (MailToast.Want(this, l)) { MailToast.Show(this, l.First(m => !m.Screened && m.SpamWhy == null)); return; }   // 1.6: one message - a note you can reply from
             Notify(note[0], note[1], false);
         }
         // what to say about new mail (People, or a rule's "notify me"), or null: switched off, or a game is running
@@ -340,6 +349,7 @@ namespace HallowEmail
                 { "accounts", acc }, { "unread", acc.Sum(x => (int)x["unread"]) }, { "needsAttention", acc.Count(x => (bool)x["needsAttention"]) } };
             lock (P) { d["outbox"] = P.Outbox.Count; d["snoozed"] = P.Snoozed.Count; }
             d["waiting"] = E.WaitingCount(); d["followUpsDue"] = E.FollowUpsDueCount();   // 1.5
+            d["tasksDue"] = TaskStore.Current == null ? 0 : TaskStore.Current.DueBy(TaskStore.Today).Count; d["autoReplyOn"] = AutoReplies.Active(P, Cal.Now).Count > 0;   // 1.6
             d["screener"] = S.Screener; d["spamFilter"] = S.SpamFilter; d["look"] = Program.Light ? "light" : "dark"; d["startsWithWindows"] = StartsWithWindows();
             d["lastCrash"] = Crash.LastTime() == null ? null : Family.Time(Crash.LastTime().Value);
             if (MailSettings.TestDir != null) { lock (E.Log) d["log"] = E.Log.ToArray(); d["notifications"] = Notifications; }

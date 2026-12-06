@@ -17,7 +17,7 @@ using Microsoft.Web.WebView2.Wpf;
 
 namespace HallowEmail
 {
-    public class Reader : IDisposable
+    public partial class Reader : IDisposable
     {
         readonly MainWindow w; readonly Controller c;
         public readonly DockPanel Root = new DockPanel();
@@ -70,10 +70,11 @@ namespace HallowEmail
             bool inJunk = w.Page == "spam" || !string.IsNullOrEmpty(m.SpamWhy) && m.Folder.ToLowerInvariant().Contains("junk") || m.Folder.ToLowerInvariant().Contains("spam");
             var bar = new DockPanel { Margin = new Thickness(-10, 0, -8, 12) };
             var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top }; DockPanel.SetDock(right, Dock.Right);
-            right.Children.Add(Ui.IconBtn("Archive", () => w.Act(() => c.E.Archive(m)), "Archive (E)"));
-            right.Children.Add(Ui.IconBtn("Delete", () => w.Act(() => c.E.Trash(m)), "Delete - to Trash (Del)"));
+            right.Children.Add(Ui.IconBtn("Archive", () => Act(() => c.E.Archive(m)), "Archive (E)"));
+            right.Children.Add(Ui.IconBtn("Delete", () => Act(() => c.E.Trash(m)), "Delete - to Trash (Del)"));
             var snooze = Ui.IconBtn("Snooze", null, "Snooze"); snooze.Click += (s, e) => SnoozeMenu(snooze, m); right.Children.Add(snooze);
             var more = Ui.IconBtn("More actions", null); more.Click += (s, e) => MoreMenu(more, m, inJunk); right.Children.Add(more);
+            if (!PoppedOut) right.Children.Add(Ui.IconBtn("Pop out", () => WindowsUi.PopOut(w, m, conv), "Open in its own window (Shift+Enter)"));   // 1.6
             bar.Children.Add(right);
             var acts = new WrapPanel();
             acts.Children.Add(Ui.Ghost("Reply", () => ComposeWindow.Reply(c, m, false), "Reply (Ctrl+R)"));
@@ -87,7 +88,7 @@ namespace HallowEmail
                 if (done) ub.Foreground = Ui.R("Muted");
                 acts.Children.Add(ub);
             }
-            if (inJunk) acts.Children.Add(Ui.Ghost("Not spam", () => w.Act(() => c.E.MarkSpam(m, false))));
+            if (inJunk) acts.Children.Add(Ui.Ghost("Not spam", () => Act(() => c.E.MarkSpam(m, false))));
             bar.Children.Add(acts);
             top.Children.Add(bar);
             if (m.Screened)
@@ -124,7 +125,9 @@ namespace HallowEmail
             who.Children.Add(wsp);
             top.Children.Add(who);
             var labels = c.E.LabelsOf(m);
-            if (labels.Count > 0) { var lp = new WrapPanel { Margin = new Thickness(48, 0, 0, 4) }; foreach (var l in labels) lp.Children.Add(Ui.Pill(l, "Lilac", "LilacBg")); top.Children.Add(lp); }
+            var tpill = TaskUi.Pill(m);   // 1.6: flagged as a task
+            if (labels.Count > 0 || tpill != null) { var lp = new WrapPanel { Margin = new Thickness(48, 0, 0, 4) }; foreach (var l in labels) lp.Children.Add(Ui.Pill(l, "Lilac", "LilacBg")); if (tpill != null) lp.Children.Add(Ui.Pill(tpill.Item1, tpill.Item2, tpill.Item3)); top.Children.Add(lp); }
+            var rcp = Receipts.Bar(w, m, () => Build(m, conv, firstTime)); if (rcp != null) top.Children.Add(rcp);   // 1.6: they asked for a read receipt
             // 1.5: waiting for a reply / came back with no reply / a reminder; pinned or muted
             var fb = FollowUpUi.Banner(w, m, () => Build(m, conv, firstTime)); if (fb != null) top.Children.Add(fb);
             var convList = conv ?? new List<MailItem> { m };
@@ -320,9 +323,9 @@ namespace HallowEmail
         {
             var menu = new ContextMenu();
             Action<string, Action> add = (t, a) => { var mi = new MenuItem { Header = t }; mi.Click += (s, e) => a(); menu.Items.Add(mi); };
-            add(inJunk ? "Not spam" : "Spam", () => w.Act(() => c.E.MarkSpam(m, !inJunk)));
+            add(inJunk ? "Not spam" : "Spam", () => Act(() => c.E.MarkSpam(m, !inJunk)));
             add("Mark as unread", () => { c.E.SetSeen(m, false); w.Current = null; w.MailChanged(); });
-            add("Move to folder...", () => { var f = Dialogs.PickFolder(w, c, m.Account); if (f != null) w.Act(() => c.E.Move(m, null, f)); });
+            add("Move to folder...", () => { var f = Dialogs.PickFolder(w, c, m.Account); if (f != null) Act(() => c.E.Move(m, null, f)); });
             add("Add a label...", () => { var l = Dialogs.Ask(w, "Add a label", "A label is kept on this PC (and on the server too when your mail server supports labels).", ""); if (string.IsNullOrWhiteSpace(l)) return; c.E.AddLabel(m, l.Trim()); c.P.Save(); c.E.Do(m.Account, cl => c.E.W(m.Account).Keywords(cl, m, new List<string> { l.Trim() })); Show(m, null); });
             add("Create rule from this email...", () => PageBuilder.EditRule(w, Rules.FromMail(m), true));
             foreach (var cat in Sorter.Categories) { var cc = cat; if (cc != (m.Category ?? "people")) add("Always show this sender in " + Sorter.Title(cc), () => w.MoveSender(m, cc)); }
@@ -341,6 +344,11 @@ namespace HallowEmail
             add("Save as .eml... (Ctrl+S)", () => SavePrint.SaveEml(w, m, v));
             add("Save as PDF...", () => SavePrint.SavePdf(w, m, v));
             add("Print... (Ctrl+P)", () => SavePrint.Print(w, m, v));
+            // 1.6: tasks, Quick Steps, its own window
+            menu.Items.Add(new Separator());
+            var fl = new MenuItem { Header = "Flag as task" }; TaskUi.FillFlag(fl, w, m, () => { if (item != null && item.Key == m.Key) Build(m, conversation, false); w.MailChanged(); }); menu.Items.Add(fl);
+            menu.Items.Add(QuickSteps.Menu(w, m, conv, () => v));
+            if (!PoppedOut) add("Open in its own window (Shift+Enter)", () => WindowsUi.PopOut(w, m, conv));
             return menu;
         }
         string HeadersText(MailItem m)

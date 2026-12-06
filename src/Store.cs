@@ -46,6 +46,7 @@ namespace HallowEmail
         [DataMember] public bool HasInvite;       // 1.3: a calendar invite (text/calendar) inside
         [DataMember] public List<AttMeta> Parts;  // 1.5: its attachments (name, type, size) - from the cached body, or the server's BODYSTRUCTURE
         [DataMember] public bool PartsFromBody;   // 1.5: Parts came from the whole message (false = from BODYSTRUCTURE only)
+        [DataMember] public string Dnt;           // 1.6: the sender asked for a read receipt (Disposition-Notification-To), to this address
         public DateTime Sort { get { DateTime b; return Back != null && DateTime.TryParse(Back, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out b) && b > When ? b : When; } }
         public string Key { get { return Account + "|" + Folder + "|" + UidValidity + "|" + Uid; } }
         public DateTime When { get { DateTime d; return DateTime.TryParse(Date, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d) ? d : DateTime.MinValue; } }

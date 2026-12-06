@@ -21,6 +21,9 @@ namespace HallowEmail
         public string Account, From, To, Cc, Bcc, Subject, Html, Text, InReplyTo; public List<string> References = new List<string>();
         public bool Rich = true; public uint DraftUid; public List<string[]> Files = new List<string[]>();   // name, base64 (in memory only)
         public int RemindDays; public DateTime? RemindAt; public bool RemindShown;   // 1.5: "Remind me if no reply" (FollowUps150.cs)
+        // 1.6: ask for a read receipt; pictures in the text (cid, name, base64); one Message-ID for every draft save (Writing160.cs)
+        public bool ReadReceipt; public List<string[]> Images = new List<string[]>(); public string MessageId;
+        public static Profile Book;   // contact groups in To / Cc / Bcc become their members (ContactSync160.cs); set by the app
         public static ComposeState New(Controller c, string to)
         {
             var a = c.P.Accounts.FirstOrDefault(); var s = new ComposeState { Account = a == null ? null : a.Id, From = a == null ? null : a.Email, To = to ?? "", Subject = "" };
@@ -33,7 +36,8 @@ namespace HallowEmail
             var m = new MimeMessage();
             var from = string.IsNullOrEmpty(From) ? a.Email : From;
             m.From.Add(new MailboxAddress(a.Name ?? "", from));
-            Add(m.To, To); Add(m.Cc, Cc); Add(m.Bcc, Bcc);
+            Add(m.To, Groups(To)); Add(m.Cc, Groups(Cc)); Add(m.Bcc, Groups(Bcc));
+            if (ReadReceipt) m.Headers.Add("Disposition-Notification-To", new MailboxAddress(a.Name ?? "", from).ToString());   // 1.6
             m.Subject = Subject ?? "";
             if (!string.IsNullOrEmpty(InReplyTo)) m.InReplyTo = InReplyTo;
             foreach (var r in References) m.References.Add(r);
@@ -41,11 +45,15 @@ namespace HallowEmail
             if (Rich && !string.IsNullOrEmpty(Html)) { b.HtmlBody = "<!DOCTYPE html><html><body style=\"font-family:Segoe UI,Arial,sans-serif;font-size:14px\">" + Html + "</body></html>"; b.TextBody = Text ?? Privacy.ToText(Html); }
             else b.TextBody = Text ?? "";
             foreach (var f in Files) b.Attachments.Add(f[0], Convert.FromBase64String(f[1]));
+            if (Rich && !string.IsNullOrEmpty(Html)) foreach (var im in Images) if (Html.Contains("cid:" + im[0])) { var r = b.LinkedResources.Add(im[1], Convert.FromBase64String(im[2])); r.ContentId = im[0]; }   // 1.6: pictures in the text
             m.Body = b.ToMessageBody();
             m.Headers.Add("X-Mailer", "Hallow Email " + Program.Version);
+            if (!string.IsNullOrEmpty(MessageId)) m.MessageId = MessageId;
             if (string.IsNullOrEmpty(m.MessageId)) m.MessageId = MimeKit.Utils.MimeUtils.GenerateMessageId();   // 1.5: follow-ups wait for replies to it
+            MessageId = m.MessageId;
             return m;
         }
+        string Groups(string field) { if (Book == null) return field; string err; var r = ContactGroups.Expand(Book, field, out err); if (err != null) throw new FormatException(err); return r; }
         static void Add(InternetAddressList l, string s)
         {
             if (string.IsNullOrWhiteSpace(s)) return;
@@ -54,7 +62,8 @@ namespace HallowEmail
         }
         public static ComposeState FromMime(string account, MimeMessage m)
         {
-            var s = new ComposeState { Account = account, To = m.To.ToString(), Cc = m.Cc.ToString(), Bcc = m.Bcc.ToString(), Subject = m.Subject, InReplyTo = m.InReplyTo, Html = HtmlBody(m.HtmlBody), Text = m.TextBody, Rich = m.HtmlBody != null };
+            var s = new ComposeState { Account = account, To = m.To.ToString(), Cc = m.Cc.ToString(), Bcc = m.Bcc.ToString(), Subject = m.Subject, InReplyTo = m.InReplyTo, Html = HtmlBody(m.HtmlBody), Text = m.TextBody, Rich = m.HtmlBody != null, MessageId = m.MessageId, ReadReceipt = m.Headers.Contains("Disposition-Notification-To") };
+            foreach (var r in m.BodyParts.OfType<MimePart>().Where(x => !x.IsAttachment && !string.IsNullOrEmpty(x.ContentId) && x.ContentType.MediaType == "image")) using (var ms = new MemoryStream()) { r.Content.DecodeTo(ms); s.Images.Add(new[] { r.ContentId, r.FileName ?? "image.png", Convert.ToBase64String(ms.ToArray()) }); }   // 1.6
             var f = m.From.Mailboxes.FirstOrDefault(); if (f != null) s.From = f.Address;
             s.References.AddRange(m.References);
             foreach (var a in m.Attachments.OfType<MimePart>()) using (var ms = new MemoryStream()) { a.Content.DecodeTo(ms); s.Files.Add(new[] { a.FileName ?? "attachment", Convert.ToBase64String(ms.ToArray()) }); }
@@ -63,7 +72,7 @@ namespace HallowEmail
         static string HtmlBody(string h) { if (h == null) return null; var m = Regex.Match(h, "<body[^>]*>(.*)</body>", RegexOptions.Singleline | RegexOptions.IgnoreCase); return m.Success ? m.Groups[1].Value : h; }
     }
 
-    public class ComposeWindow : Window
+    public partial class ComposeWindow : Window
     {
         readonly Controller c; ComposeState st;
         ComboBox fromBox; TextBox to, cc, bcc, subject, plain; RichTextBox rich; WrapPanel files; TextBlock msg; ToggleButton richToggle;
@@ -77,6 +86,7 @@ namespace HallowEmail
             SizeToContent = SizeToContent.Manual; Height = 680; MinWidth = 600; MinHeight = 460;
             if (c.Main != null && c.Main.IsVisible) { Owner = null; WindowStartupLocation = WindowStartupLocation.CenterScreen; }
             Rebuild();
+            StartAutosave();   // 1.6: drafts keep saving while you write (Windows160.cs)
             Closing += (o, e) =>
             {
                 if (sentOrDiscarded || Snap.On || !dirty) return;
@@ -138,9 +148,10 @@ namespace HallowEmail
             foreach (var f in new[] { to, cc, bcc }) { System.Windows.Automation.AutomationProperties.SetName(f, f == to ? "To" : f == cc ? "Cc" : "Bcc"); Completers.Add(new AutoComplete(f, layer, (typed, skip) => Contacts.Suggest(c.P, typed, 6, skip))); }
             subject = Ui.Field(st.Subject); line("Subject", subject); System.Windows.Automation.AutomationProperties.SetName(subject, "Subject");
             DockPanel.SetDock(grid, Dock.Top); root.Children.Add(grid);
+            var chips = GroupChips(); if (chips != null) { DockPanel.SetDock(chips, Dock.Top); root.Children.Add(chips); }   // 1.6: contact groups as chips
             // toolbar: quiet formatting buttons, Attach / Signature, and the Rich text switch on the right
             var tools = new DockPanel { Margin = new Thickness(-8, 2, 0, 8) };
-            richToggle = new ToggleButton { Style = Ui.S("Pill"), Content = "Rich text", IsChecked = st.Rich, ToolTip = "Off = plain text only" };
+            richToggle = new ToggleButton { Style = Ui.S("Pill"), Content = "Rich text", VerticalAlignment = VerticalAlignment.Top, IsChecked = st.Rich, ToolTip = "Off = plain text only" };
             richToggle.Click += (o, e) => { Collect(); st.Rich = richToggle.IsChecked == true; if (!st.Rich) { st.Text = st.Text ?? Privacy.ToText(st.Html ?? ""); } else if (string.IsNullOrEmpty(st.Html)) st.Html = TextToHtml(st.Text); Rebuild(); };
             DockPanel.SetDock(richToggle, Dock.Right); tools.Children.Add(richToggle);
             var tl = new WrapPanel();
@@ -160,6 +171,7 @@ namespace HallowEmail
             tl.Children.Add(Ui.Ghost("Attach...", AddFile));
             tl.Children.Add(Ui.Ghost("Signature", InsertSignature));
             var tpl = Ui.Ghost("Templates", null, "Insert a template, or save this email as one"); tpl.Click += (o, e) => TemplateMenu(tpl); tl.Children.Add(tpl);
+            WritingTools(tl);   // 1.6: table, picture, read receipt (Writing160.cs)
             tools.Children.Add(tl);
             DockPanel.SetDock(tools, Dock.Top); root.Children.Add(tools);
             files = new WrapPanel(); DockPanel.SetDock(files, Dock.Bottom); root.Children.Add(files); ShowFiles();
@@ -168,14 +180,16 @@ namespace HallowEmail
             if (st.Rich)
             {
                 rich = new RichTextBox { Background = Brushes.Transparent, Foreground = Ui.R("Text"), BorderThickness = new Thickness(0), Padding = new Thickness(8), FontSize = 14, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, AcceptsTab = true, CaretBrush = Ui.R("AccentBrush"), FontFamily = (FontFamily)Application.Current.FindResource("BodyFont") };
-                rich.Document = HtmlToDoc(st.Html ?? TextToHtml(st.Text ?? Sig(true)));
+                rich.Document = HtmlToDoc(st.Html ?? TextToHtml(st.Text ?? Sig(true)), ImageData);
                 rich.Document.Foreground = Ui.R("Text"); rich.TextChanged += (o, e) => dirty = true;
+                SetupRich(rich);   // 1.6: spell check, pictures, @mentions (Writing160.cs)
                 frame.Child = rich; plain = null;
             }
             else
             {
                 plain = new TextBox { Text = st.Text ?? Sig(false), AcceptsReturn = true, AcceptsTab = true, TextWrapping = TextWrapping.Wrap, Background = Brushes.Transparent, Foreground = Ui.R("Text"), BorderThickness = new Thickness(0), Padding = new Thickness(8), FontSize = 14, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, CaretBrush = Ui.R("AccentBrush") };
                 plain.TextChanged += (o, e) => dirty = true;
+                SetupPlain(plain);   // 1.6: spell check
                 frame.Child = plain; rich = null;
             }
             root.Children.Add(frame);
@@ -241,7 +255,7 @@ namespace HallowEmail
             var t = fromBox.SelectedItem as ComboBoxItem;
             if (t != null) { var p = ((string)t.Tag).Split(new[] { '|' }, 2); st.Account = p[0]; st.From = p[1]; }
             st.To = to.Text; st.Cc = cc.Text; st.Bcc = bcc.Text; st.Subject = subject.Text;
-            if (rich != null) { st.Html = DocToHtml(rich.Document); st.Text = new TextRange(rich.Document.ContentStart, rich.Document.ContentEnd).Text; }
+            if (rich != null) { st.Html = DocToHtml(rich.Document); st.Text = new TextRange(rich.Document.ContentStart, rich.Document.ContentEnd).Text; KeepImages(); }
             if (plain != null) st.Text = plain.Text;
         }
         void AddFile()
@@ -299,17 +313,20 @@ namespace HallowEmail
             MimeMessage m; try { m = st.Build(a); } catch (Exception e) { Say(e.Message); return; }
             Say("Saving to Drafts...");
             var old = st.DraftUid;
-            var e2 = c.E.SaveDraft(a.Id, m, old);
+            uint nu; var e2 = c.E.SaveDraft(a.Id, m, old, out nu);
             if (e2 != null) { Say("Couldn't save the draft: " + e2); return; }
+            st.DraftUid = nu;   // 1.6: the next save replaces this copy
             dirty = false; Say("Saved to Drafts on the server.");
             if (!stay) sentOrDiscarded = true;
         }
 
         // ---- reply / forward / reopen after Undo
         public static void Reply(Controller c, MailItem m, bool all) { Reply(c, m, all, null); }
-        public static void Reply(Controller c, MailItem m, bool all, string start)
+        public static void Reply(Controller c, MailItem m, bool all, string start) { var s = ReplyState(c, m, all, start); if (s != null) new ComposeWindow(c, s).Show(); }
+        // 1.6: the reply itself (Quick Steps, the new-mail note's Reply and the quick reply window use it too)
+        public static ComposeState ReplyState(Controller c, MailItem m, bool all, string start)
         {
-            var a = c.P.Find(m.Account); if (a == null) return;
+            var a = c.P.Find(m.Account); if (a == null) return null;
             var s = new ComposeState { Account = a.Id, From = a.Email };
             s.To = string.IsNullOrEmpty(m.ReplyTo) ? (string.IsNullOrEmpty(m.FromName) ? m.FromAddr : "\"" + m.FromName.Replace("\"", "") + "\" <" + m.FromAddr + ">") : m.ReplyTo;
             if (all)
@@ -325,18 +342,19 @@ namespace HallowEmail
             var sigT = Templates.SigText(a);   // 1.3: the account's signature above the quote, and a quick reply's text on top
             s.Html = (start != null ? TextToHtml(start) : "<p><br></p>") + (sigT != null ? Templates.SigHtml(a) : "") + "<p>" + System.Net.WebUtility.HtmlEncode("On " + m.When.ToString("ddd d MMM yyyy HH:mm") + ", " + m.Sender + " wrote:") + "</p><blockquote>" + System.Net.WebUtility.HtmlEncode(quote).Replace("\n", "<br>") + "</blockquote>";
             s.Text = (start ?? "") + (sigT != null ? "\n\n" + sigT : "") + "\n\nOn " + m.When.ToString("ddd d MMM yyyy HH:mm") + ", " + m.Sender + " wrote:\n" + string.Join("\n", quote.Split('\n').Select(x => "> " + x));
-            new ComposeWindow(c, s).Show();
+            return s;
         }
-        public static void Forward(Controller c, MailItem m, BodyView v)
+        public static void Forward(Controller c, MailItem m, BodyView v) { var s = ForwardState(c, m, v); if (s != null) new ComposeWindow(c, s).Show(); }
+        public static ComposeState ForwardState(Controller c, MailItem m, BodyView v)
         {
-            var a = c.P.Find(m.Account); if (a == null) return;
+            var a = c.P.Find(m.Account); if (a == null) return null;
             var s = new ComposeState { Account = a.Id, From = a.Email, Subject = Regex.IsMatch(m.Subject ?? "", @"^\s*(fwd?|fw):", RegexOptions.IgnoreCase) ? m.Subject : "Fwd: " + m.Subject };
             var head = "---------- Forwarded message ----------\nFrom: " + m.Sender + " <" + m.FromAddr + ">\nDate: " + m.When.ToString("ddd d MMM yyyy HH:mm") + "\nSubject: " + m.Subject + "\nTo: " + m.To + "\n\n";
             var fsig = Templates.SigText(a);
             s.Text = (fsig != null ? "\n\n" + fsig : "") + "\n\n" + head + (v != null ? v.Text : m.Text);
             s.Html = "<p><br></p>" + (fsig != null ? Templates.SigHtml(a) : "") + "<p>" + System.Net.WebUtility.HtmlEncode(head).Replace("\n", "<br>") + "</p>" + System.Net.WebUtility.HtmlEncode(v != null ? v.Text ?? "" : m.Text ?? "").Replace("\n", "<br>");
             if (v != null) foreach (var at in v.Attachments) s.Files.Add(new[] { at.Name, Convert.ToBase64String(at.Data) });
-            new ComposeWindow(c, s).Show();
+            return s;
         }
         public static void Reopen(Controller c, Queued q)
         {
@@ -351,6 +369,7 @@ namespace HallowEmail
         static void Block(Block b, StringBuilder sb)
         {
             var p = b as Paragraph; var l = b as List; var s = b as Section;
+            if (b is Table) { TableHtml((Table)b, sb); return; }   // 1.6
             if (p != null) { sb.Append("<p style=\"margin:0 0 8px 0\">"); foreach (var i in p.Inlines) Inline(i, sb); sb.Append("</p>"); }
             else if (l != null) { sb.Append(l.MarkerStyle == TextMarkerStyle.Decimal ? "<ol>" : "<ul>"); foreach (var li in l.ListItems) { sb.Append("<li>"); foreach (var bb in li.Blocks) { var pp = bb as Paragraph; if (pp != null) foreach (var i in pp.Inlines) Inline(i, sb); else Block(bb, sb); } sb.Append("</li>"); } sb.Append(l.MarkerStyle == TextMarkerStyle.Decimal ? "</ol>" : "</ul>"); }
             else if (s != null) { sb.Append("<blockquote>"); foreach (var bb in s.Blocks) Block(bb, sb); sb.Append("</blockquote>"); }
@@ -359,6 +378,7 @@ namespace HallowEmail
         {
             var r = i as Run; var span = i as Span; var lb = i as LineBreak;
             if (lb != null) { sb.Append("<br>"); return; }
+            if (i is InlineUIContainer) { ImgHtml((InlineUIContainer)i, sb); return; }   // 1.6: a picture
             string open = "", close = "";
             if (i.FontWeight == FontWeights.Bold || i.FontWeight == FontWeights.SemiBold) { open += "<b>"; close = "</b>" + close; }
             if (i.FontStyle == FontStyles.Italic) { open += "<i>"; close = "</i>" + close; }
@@ -371,12 +391,13 @@ namespace HallowEmail
         }
         public static string TextToHtml(string t) { return string.Join("", (t ?? "").Replace("\r", "").Split('\n').Select(l => "<p style=\"margin:0 0 8px 0\">" + System.Net.WebUtility.HtmlEncode(l) + "</p>")); }
         // our own simple HTML back into the editor (anything fancier becomes text)
-        public static FlowDocument HtmlToDoc(string html)
+        public static FlowDocument HtmlToDoc(string html, Func<string, byte[]> image = null)
         {
             var d = new FlowDocument { PagePadding = new Thickness(0) };
             var tok = new MimeKit.Text.HtmlTokenizer(new StringReader(html ?? "")) { DecodeCharacterReferences = true };
             MimeKit.Text.HtmlToken t; Paragraph p = null; List list = null; bool b = false, it = false, u = false, inQuote = false;
-            Func<Paragraph> P = () => { if (p == null) { p = new Paragraph { Margin = new Thickness(0, 0, 0, 8) }; if (inQuote) { p.BorderBrush = Brushes.Gray; p.BorderThickness = new Thickness(2, 0, 0, 0); p.Padding = new Thickness(8, 0, 0, 0); } if (list != null) list.ListItems.Add(new ListItem(p)); else d.Blocks.Add(p); } return p; };
+            Table table = null; TableRow trow = null; TableCell cell = null; string href = null;   // 1.6: tables, links (@mentions)
+            Func<Paragraph> P = () => { if (p == null) { p = new Paragraph { Margin = new Thickness(0, 0, 0, 8) }; if (inQuote) { p.BorderBrush = Brushes.Gray; p.BorderThickness = new Thickness(2, 0, 0, 0); p.Padding = new Thickness(8, 0, 0, 0); } if (cell != null) { p.Margin = new Thickness(0); cell.Blocks.Add(p); } else if (list != null) list.ListItems.Add(new ListItem(p)); else d.Blocks.Add(p); } return p; };
             while (tok.ReadNextToken(out t))
             {
                 if (t.Kind == MimeKit.Text.HtmlTokenKind.Tag)
@@ -389,12 +410,18 @@ namespace HallowEmail
                     else if (n == "u") u = !tag.IsEndTag;
                     else if (n == "ul" || n == "ol") { p = null; if (tag.IsEndTag) list = null; else { list = new List { MarkerStyle = n == "ol" ? TextMarkerStyle.Decimal : TextMarkerStyle.Disc, Margin = new Thickness(0, 0, 0, 8) }; d.Blocks.Add(list); } }
                     else if (n == "blockquote") { p = null; inQuote = !tag.IsEndTag; }
+                    else if (n == "table") { p = null; if (tag.IsEndTag) { table = null; trow = null; cell = null; } else { table = NewTable(); d.Blocks.Add(table); } }
+                    else if (n == "tr" && table != null) { p = null; cell = null; if (!tag.IsEndTag) { trow = new TableRow(); table.RowGroups[0].Rows.Add(trow); } }
+                    else if ((n == "td" || n == "th") && trow != null) { p = null; if (tag.IsEndTag) cell = null; else { cell = NewCell(); trow.Cells.Add(cell); if (n == "th") b = true; } if (tag.IsEndTag && n == "th") b = false; }
+                    else if (n == "img" && !tag.IsEndTag) { var src = Attr(tag, "src"); int wd; int.TryParse(Attr(tag, "width"), out wd); var data = src != null && src.StartsWith("cid:") && image != null ? image(src.Substring(4)) : null; if (data != null) { var ui = ImageInline(data, src.Substring(4), wd); if (ui != null) P().Inlines.Add(ui); } }
+                    else if (n == "a") href = tag.IsEndTag ? null : Attr(tag, "href");
                 }
                 else if (t.Kind == MimeKit.Text.HtmlTokenKind.Data)
                 {
                     var text = ((MimeKit.Text.HtmlDataToken)t).Data; if (text.Trim().Length == 0 && text.Contains("\n")) continue;
                     var r = new Run(text); if (b) r.FontWeight = FontWeights.Bold; if (it) r.FontStyle = FontStyles.Italic; if (u) r.TextDecorations = TextDecorations.Underline;
-                    P().Inlines.Add(r);
+                    Uri hu; if (href != null && href.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(href, UriKind.Absolute, out hu)) { var h = new Hyperlink(r) { NavigateUri = hu, FontWeight = r.FontWeight }; P().Inlines.Add(h); }
+                    else P().Inlines.Add(r);
                 }
             }
             if (d.Blocks.Count == 0) d.Blocks.Add(new Paragraph());

@@ -107,7 +107,7 @@ namespace HallowEmail
                 Scrub();
             }
         }
-        public static void RemoveAccount(string id) { Set("pw:" + id, null); Set("rt:" + id, null); Set("cs:" + id, null); Set("crt:" + id, null); }
+        public static void RemoveAccount(string id) { Set("pw:" + id, null); Set("rt:" + id, null); Set("cs:" + id, null); Set("crt:" + id, null); foreach (var k in FeatureAuth.Keys) Set(k + ":" + id, null); }   // 1.6: tasks, contacts, automatic replies... (Consent160.cs)
         static void Scrub() { Crash.Secrets = cache.Values.Where(v => !string.IsNullOrEmpty(v)).ToArray(); }
     }
 }

@@ -89,6 +89,7 @@ namespace HallowEmail
             it.MessageId = Id(H("Message-ID")); it.InReplyTo = Id(H("In-Reply-To"));
             it.References = H("References") == null ? null : MimeUtils.EnumerateReferences(H("References")).Take(30).ToList();
             it.ListUnsubscribe = H("List-Unsubscribe"); it.ListUnsubscribePost = H("List-Unsubscribe-Post"); it.ListId = H("List-Id"); it.Precedence = H("Precedence"); it.AutoSubmitted = H("Auto-Submitted");
+            if (H("Disposition-Notification-To") != null && InternetAddressList.TryParse(H("Disposition-Notification-To"), out l)) { var mb = l.Mailboxes.FirstOrDefault(); if (mb != null) it.Dnt = (mb.Address ?? "").ToLowerInvariant(); }   // 1.6
             if (h != null)
             {
                 var ar = h.FirstOrDefault(x => x.Field.Equals("Authentication-Results", StringComparison.OrdinalIgnoreCase));   // the topmost = your own provider's
@@ -244,9 +245,12 @@ namespace HallowEmail
             P.Save();
             return Move(m, spam ? "junk" : "inbox", null);
         }
-        public string SaveDraft(string acc, MimeMessage msg, uint replaceUid)
+        public string SaveDraft(string acc, MimeMessage msg, uint replaceUid) { uint u; return SaveDraft(acc, msg, replaceUid, out u); }
+        // 1.6: and the new copy's UID, so the next save (autosave every 30 s) replaces it
+        public string SaveDraft(string acc, MimeMessage msg, uint replaceUid, out uint newUid)
         {
-            return DoWait(acc, c => { W(acc).AppendTo(c, "drafts", msg, MessageFlags.Draft | MessageFlags.Seen, replaceUid); return null; });
+            uint got = 0; var err = DoWait(acc, c => { got = W(acc).AppendTo(c, "drafts", msg, MessageFlags.Draft | MessageFlags.Seen, replaceUid); return null; });
+            newUid = got; return err;
         }
 
         // ---------------- sending: everything goes through the local queue (Undo send = held for a few seconds; Send later = held until then)
@@ -733,20 +737,23 @@ namespace HallowEmail
             if (c.Capabilities.Contains(ImapCapability.UidPlus)) rw.Expunge(new[] { u }, stop.Token); else rw.Expunge(stop.Token);
             E.Store.Remove(A.Id, x => x.Folder == fi.Name && x.Uid == uid); full = true;
         }
-        public void AppendTo(ImapClient c, string role, MimeMessage msg, MessageFlags flags, uint replaceUid)
+        public uint AppendTo(ImapClient c, string role, MimeMessage msg, MessageFlags flags, uint replaceUid)
         {
             Need(c);
             FolderInfo fi; lock (E.Store.Lock) fi = E.Store.Index(A.Id).Folders.FirstOrDefault(x => x.Role == role);
             if (fi == null) throw new InvalidOperationException("This account has no " + (role == "drafts" ? "Drafts" : "Sent") + " folder.");
             var f = Remote(c, fi.Name);
-            f.Append(msg, flags, stop.Token);
-            if (replaceUid != 0)
+            var added = f.Append(msg, flags, stop.Token);
+            uint newUid = added.HasValue ? added.Value.Id : 0;
+            if (newUid == 0 && !string.IsNullOrEmpty(msg.MessageId))   // 1.6: no UIDPLUS - find the copy by its Message-ID
+                try { var ro = OpenRw(c, fi.Name); var hits = ro.Search(MailKit.Search.SearchQuery.HeaderContains("Message-ID", msg.MessageId), stop.Token); if (hits.Count > 0) newUid = hits.Max(x => x.Id); } catch { }
+            if (replaceUid != 0 && replaceUid != newUid)
             {
                 var rw = OpenRw(c, fi.Name); var u = new UniqueId(rw.UidValidity, replaceUid);
                 rw.AddFlags(u, MessageFlags.Deleted, true, stop.Token);
                 if (c.Capabilities.Contains(ImapCapability.UidPlus)) rw.Expunge(new[] { u }, stop.Token); else rw.Expunge(stop.Token);
             }
-            full = true;
+            full = true; return newUid;
         }
     }
 }

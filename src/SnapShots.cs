@@ -82,6 +82,7 @@ namespace HallowEmail
             Snap.Save(CrashNotice.Make(Path.Combine(dir, "example.txt")), F("crash"), 440, 0);
             CalSnap.Shots(c, w, F);   // 1.4
             Snap150.Shots(c, w, F);   // 1.5
+            Snap160.Shots(c, w, F);   // 1.6
         }
         static string Key(MainWindow w, string sender) { var cv = w.Conversations().FirstOrDefault(x => x.Items.Any(i => (i.FromName ?? "").StartsWith(sender))); return cv == null ? null : cv.Key; }
         static void Open(MainWindow w, string sender)

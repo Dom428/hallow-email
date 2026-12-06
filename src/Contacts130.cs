@@ -30,13 +30,18 @@ namespace HallowEmail
         [DataMember] public int Received;     // mail they sent you
         [DataMember] public string Last;      // newest mail either way (ISO, local)
         [DataMember] public string Added;
+        // 1.6: synced address books (ContactSync160.cs) - the extra fields they carry, where this contact lives on each server, and edits to send
+        [DataMember] public string Phone; [DataMember] public string Company; [DataMember] public string Photo;   // Photo: base64 JPEG / PNG (only with Settings > Contact photos)
+        [DataMember] public List<ContactLink> Links = new List<ContactLink>();
+        [DataMember] public bool Dirty; [DataMember] public string Updated;
         public string Email { get { return Emails != null && Emails.Count > 0 ? Emails[0] : ""; } }
         public string Shown { get { return string.IsNullOrWhiteSpace(Name) ? Email : Name; } }
         public DateTime LastWhen { get { DateTime d; return Last != null && DateTime.TryParse(Last, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d) ? d : DateTime.MinValue; } }
         public bool Has(string addr) { return addr != null && Emails.Any(e => string.Equals(e, addr.Trim(), StringComparison.OrdinalIgnoreCase)); }
     }
 
-    public class ContactPick { public Contact Contact; public string Email; public string Text { get { return string.IsNullOrWhiteSpace(Contact.Name) ? Email : new MailboxAddress(Contact.Name, Email).ToString(); } } }
+    public class ContactPick { public Contact Contact; public string Email; public ContactGroup Group;   // 1.6: a contact group to send to
+        public string Text { get { return Group != null ? ContactGroups.Token(Group) : string.IsNullOrWhiteSpace(Contact.Name) ? Email : new MailboxAddress(Contact.Name, Email).ToString(); } } }
 
     public static class Contacts
     {
@@ -113,6 +118,7 @@ namespace HallowEmail
         {
             var q = (typed ?? "").Trim().Trim('"').ToLowerInvariant(); var r = new List<ContactPick>();
             if (q.Length == 0) return r;
+            r.AddRange(ContactGroups.Suggest(p, typed));   // 1.6: contact groups first
             List<Contact> all; lock (p) all = p.Contacts.ToList();
             foreach (var c in all.OrderByDescending(Score))
             {
@@ -159,13 +165,17 @@ namespace HallowEmail
                 keep.Favourite |= other.Favourite; keep.Edited = true;
                 if (!string.IsNullOrWhiteSpace(other.Note)) keep.Note = string.IsNullOrWhiteSpace(keep.Note) ? other.Note : keep.Note + "\n" + other.Note;
                 keep.Sent += other.Sent; keep.Received += other.Received;
+                // 1.6: the merged contact is sent to its address books; the other one's server copies go
+                if (other.Links != null) p.ContactDeletes.AddRange(other.Links.Where(l => keep.Links == null || !keep.Links.Any(k => k.Account == l.Account && k.Book == l.Book && k.RemoteId == l.RemoteId)));
+                if (string.IsNullOrWhiteSpace(keep.Phone)) keep.Phone = other.Phone; if (string.IsNullOrWhiteSpace(keep.Company)) keep.Company = other.Company; if (keep.Photo == null) keep.Photo = other.Photo;
+                keep.Dirty = true; keep.Updated = DateTime.UtcNow.ToString("o");
                 if (other.Last != null && (keep.Last == null || string.CompareOrdinal(other.Last, keep.Last) > 0)) keep.Last = other.Last;
                 p.Contacts.Remove(other);
             }
         }
         public static void Delete(Profile p, Contact c)
         {
-            lock (p) { p.Contacts.Remove(c); foreach (var e in c.Emails) if (!p.ContactsHidden.Contains(e)) p.ContactsHidden.Add(e); }
+            lock (p) { p.Contacts.Remove(c); foreach (var e in c.Emails) if (!p.ContactsHidden.Contains(e)) p.ContactsHidden.Add(e); if (c.Links != null) p.ContactDeletes.AddRange(c.Links); }   // 1.6: and from its address books
         }
         // add / edit by hand: returns an error, or null
         public static string Save(Profile p, Contact c, string name, string emails, string note, bool fav)
@@ -178,6 +188,7 @@ namespace HallowEmail
                 var clash = p.Contacts.FirstOrDefault(x => x != c && list.Any(x.Has));
                 if (clash != null) return list.First(clash.Has) + " already belongs to " + clash.Shown + " - use Merge instead.";
                 c.Name = string.IsNullOrWhiteSpace(name) ? null : name.Trim(); c.Emails = list; c.Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(); c.Favourite = fav; c.Edited = true;
+                c.Dirty = true; c.Updated = DateTime.UtcNow.ToString("o");   // 1.6: sent to its address book at the next sync
                 if (c.Id == null) c.Id = Guid.NewGuid().ToString("N").Substring(0, 10);
                 if (c.Added == null) c.Added = DateTime.Now.ToString("s");
                 if (!p.Contacts.Contains(c)) p.Contacts.Add(c);
@@ -302,6 +313,7 @@ namespace HallowEmail
             var top = new StackPanel { Margin = new Thickness(16, 16, 16, 6) };
             var title = new DockPanel();
             var add = Ui.IconBtn("New contact", () => Edit(w, new Contact(), true)); add.Margin = new Thickness(0); DockPanel.SetDock(add, Dock.Right); title.Children.Add(add);
+            var grp = Ui.IconBtn("Groups...", () => ContactGroupsUi.Manage(w), "Contact groups you can send to in one go"); grp.Margin = new Thickness(0); DockPanel.SetDock(grp, Dock.Right); title.Children.Add(grp);   // 1.6
             var tt = Ui.T("Contacts", 18, true); tt.VerticalAlignment = VerticalAlignment.Center; title.Children.Add(tt);
             top.Children.Add(title);
             top.Children.Add(Ui.Muted("Built from the mail you send and receive. Kept encrypted on this PC.", 11.5, 0));
@@ -381,7 +393,7 @@ namespace HallowEmail
             var c = w.c; var P = c.P;
             var sp = new StackPanel { Margin = new Thickness(28, 22, 28, 24) };
             var head = new DockPanel();
-            var av = Avatar(x.Shown, 56); av.Margin = new Thickness(0, 0, 16, 0); head.Children.Add(av);
+            var av0 = Avatar(x.Shown, 56); av0.Margin = new Thickness(0, 0, 16, 0); var av = ContactGroupsUi.Photo(x, av0, 56); head.Children.Add(av);   // 1.6: a synced photo
             var fav = Ui.IconBtn(x.Favourite ? "Remove from favourites" : "Add to favourites", () => { lock (P) x.Favourite = !x.Favourite; x.Edited = true; P.Save(); w.Show("contacts"); });
             fav.Foreground = Ui.R(x.Favourite ? "Amber" : "Muted"); fav.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(fav, Dock.Right); head.Children.Add(fav);
             var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -394,6 +406,7 @@ namespace HallowEmail
             if (x.Sent > 0) stats.Add("You wrote " + Times(x.Sent)); if (x.Received > 0) stats.Add("they wrote " + Times(x.Received));
             if (x.LastWhen != DateTime.MinValue) stats.Add("last mail " + MainWindow.When(x.LastWhen));
             if (stats.Count > 0) { var s0 = string.Join("  -  ", stats); sp.Children.Add(Ui.Muted(char.ToUpperInvariant(s0[0]) + s0.Substring(1), 12, 0)); ((FrameworkElement)sp.Children[sp.Children.Count - 1]).Margin = new Thickness(72, 8, 0, 0); }
+            ContactGroupsUi.CardExtras(sp, c, x);   // 1.6: phone, company, which address books
             if (!string.IsNullOrWhiteSpace(x.Note)) { var n = Ui.T(x.Note, 12.5, false, Ui.R("TextSoft")); n.Margin = new Thickness(72, 8, 0, 0); sp.Children.Add(n); }
             var acts = new WrapPanel { Margin = new Thickness(66, 14, 0, 6) };
             acts.Children.Add(Ui.Btn("Write email", () => c.Compose(new ContactPick { Contact = x, Email = x.Email }.Text)));

@@ -1,7 +1,22 @@
-HALLOW EMAIL 1.5 - a private desktop email client, Hallow style
+HALLOW EMAIL 1.6 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 1.6
+- Tasks, like Outlook's To Do: My Day, Planned, Important, Flagged email, your own lists, due dates, reminders,
+  repeating tasks and steps. "Flag as task" on any email. Syncs with Google Tasks, Microsoft To Do or CalDAV task
+  lists - only for accounts where you turn it on (Settings > Accounts > Tasks...).
+- Contacts sync with Google, Microsoft or CardDAV (Settings > Accounts > Contacts...), merged with the contacts learned
+  from your mail. Contact groups you can send to in one go.
+- Automatic replies (Settings > Accounts > Automatic replies...), set on the server so they work while your PC is off.
+- Writing: spell check, pictures in the text, tables, @mentions, drafts saved as you go, and Reply right from the
+  new-mail note.
+- Saved searches in the side bar, and Quick Steps: several actions in one click (Ctrl+Shift+1..9).
+- Read receipts: you're asked when someone wants one (Settings > Reading), and you can ask for one.
+- Open any email in its own window (double-click or Shift+Enter); reading pane right, below or off; compact rows.
+- Google / Microsoft accounts: each new feature asks for its own permission only when you turn it on. See the README
+  ("What you need to do") for the APIs and permissions to add to your own Google / Entra app.
 
 WHAT'S NEW IN 1.5
 - Follow-ups: "Remind me if no reply" when you write (1, 3 or 7 days, or a date). The Waiting for reply view lists

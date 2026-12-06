@@ -38,8 +38,12 @@ namespace HallowEmail
         [DataMember] public string LastCrashShown;
         [DataMember] public bool TrayHintShown;
         [DataMember] public List<string> ExtraGames;
+        // 1.6: the reading pane (right / bottom / off), density, conversations, spell check, read receipts (ask / always / never),
+        // the new-mail note with Reply, contact photos (Windows160.cs, Writing160.cs, Receipts160.cs, ContactSync160.cs)
+        [DataMember] public string ReadingPane = "right"; [DataMember] public string Density = "comfortable"; [DataMember] public bool Conversations = true;
+        [DataMember] public bool SpellCheck = true; [DataMember] public string ReadReceipts = "ask"; [DataMember] public bool ReplyNotes = true; [DataMember] public bool ContactPhotos;
 
-        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "hallow"; NotifyPeople = true; UndoSeconds = 10; SpamFilter = true; }
+        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "hallow"; NotifyPeople = true; UndoSeconds = 10; SpamFilter = true; ReadingPane = "right"; Density = "comfortable"; Conversations = true; SpellCheck = true; ReadReceipts = "ask"; ReplyNotes = true; }
 
         public static MailSettings Load()
         {
@@ -60,6 +64,8 @@ namespace HallowEmail
             if (ExtraGames == null) ExtraGames = new List<string>();
             if (Look != "light" && Look != "dark") Look = "hallow";
             UndoSeconds = Math.Max(0, Math.Min(30, UndoSeconds));
+            if (ReadingPane != "bottom" && ReadingPane != "off") ReadingPane = "right"; if (Density != "compact") Density = "comfortable";   // 1.6
+            if (ReadReceipts != "always" && ReadReceipts != "never") ReadReceipts = "ask";
         }
         static readonly object saveLock = new object();
         public void Save()
@@ -106,6 +112,9 @@ namespace HallowEmail
         [DataMember] public bool Off;
         // 1.4: the calendar for this account (CalSync140.cs) - off until you turn it on; CalDAV address and user name if they differ
         [DataMember] public bool CalendarOn; [DataMember] public string CalDavUrl; [DataMember] public string CalUser;
+        // 1.6: tasks and contacts sync (off until you turn them on), the address book new contacts go to, CardDAV / ManageSieve addresses
+        [DataMember] public bool TasksOn; [DataMember] public bool ContactsOn; [DataMember] public string AddressBook; [DataMember] public string CardDavUrl;
+        [DataMember] public string SieveHost; [DataMember] public int SievePort;
         public string Display { get { return string.IsNullOrEmpty(Label) ? Email : Label; } }
     }
 
@@ -174,6 +183,14 @@ namespace HallowEmail
         [DataMember] public List<FollowUp> FollowUps = new List<FollowUp>();
         [DataMember] public List<ConvMark> Pinned = new List<ConvMark>();
         [DataMember] public List<ConvMark> Muted = new List<ConvMark>();
+        // 1.6: saved searches, Quick Steps, contact groups and synced address books, automatic replies, read receipts you answered
+        [DataMember] public List<SavedSearch> Searches = new List<SavedSearch>();
+        [DataMember] public List<QuickStep> QuickSteps = new List<QuickStep>(); [DataMember] public bool QuickStepsSeeded;
+        [DataMember] public List<ContactGroup> Groups = new List<ContactGroup>(); [DataMember] public List<ContactBook> Books = new List<ContactBook>();
+        [DataMember] public List<ContactLink> ContactDeletes = new List<ContactLink>(); [DataMember] public Dictionary<string, string> ContactSyncState = new Dictionary<string, string>();
+        [DataMember] public string NewContactsAccount;   // the account whose address book (Account.AddressBook) gets contacts you make; null = this PC only
+        [DataMember] public List<AutoReply> AutoReplies = new List<AutoReply>();
+        [DataMember] public Dictionary<string, string> Receipts = new Dictionary<string, string>();   // account|Message-ID -> sent / declined
 
         public void Fix()
         {
@@ -189,8 +206,13 @@ namespace HallowEmail
             if (InviteReplies == null) InviteReplies = new Dictionary<string, string>(); if (Unsubscribed == null) Unsubscribed = new Dictionary<string, string>(); if (Returning == null) Returning = new List<string>();
             if (FollowUps == null) FollowUps = new List<FollowUp>(); if (Pinned == null) Pinned = new List<ConvMark>(); if (Muted == null) Muted = new List<ConvMark>();   // 1.5
             foreach (var f in FollowUps) if (f.Refs == null) f.Refs = new List<string>();
+            if (Searches == null) Searches = new List<SavedSearch>(); if (QuickSteps == null) QuickSteps = new List<QuickStep>(); if (Groups == null) Groups = new List<ContactGroup>();   // 1.6
+            if (Books == null) Books = new List<ContactBook>(); if (ContactDeletes == null) ContactDeletes = new List<ContactLink>(); if (ContactSyncState == null) ContactSyncState = new Dictionary<string, string>();
+            if (AutoReplies == null) AutoReplies = new List<AutoReply>(); if (Receipts == null) Receipts = new Dictionary<string, string>();
+            foreach (var q in QuickSteps) if (q.Actions == null) q.Actions = new List<QuickAction>();
+            foreach (var g in Groups) if (g.Members == null) g.Members = new List<string>();
             foreach (var m in Pinned.Concat(Muted)) if (m.Ids == null) m.Ids = new List<string>();
-            foreach (var ct in Contacts) if (ct.Emails == null) ct.Emails = new List<string>();
+            foreach (var ct in Contacts) { if (ct.Emails == null) ct.Emails = new List<string>(); if (ct.Links == null) ct.Links = new List<ContactLink>(); }
             foreach (var a in Accounts) { if (a.SendAs == null) a.SendAs = new List<string>(); if (string.IsNullOrEmpty(a.Sensitivity)) a.Sensitivity = "normal"; }
         }
         static string FilePath { get { return Path.Combine(MailSettings.Dir, "profile.bin"); } }
