@@ -292,7 +292,7 @@ namespace HallowEmail
         public void BuildPage()
         {
             BuildSide();
-            if (welcomeHost != null) { var wc = Welcome.Card(this); welcomeHost.Child = wc; welcomeHost.Visibility = wc == null ? Visibility.Collapsed : Visibility.Visible; }   // 2.0
+            if (welcomeHost != null) { var wc = Welcome.Card(this); var dc = DueUi.Card(this); if (dc != null && wc != null) { var both = new StackPanel(); dc.Margin = new Thickness(0, 0, 0, 8); both.Children.Add(dc); both.Children.Add(wc); welcomeHost.Child = both; } else welcomeHost.Child = dc ?? wc; welcomeHost.Visibility = dc == null && wc == null ? Visibility.Collapsed : Visibility.Visible; A11y.Name(welcomeHost); }   // 2.0; 2.1: the Send later while closed cards (Due210.cs)
             if (Reader != null) { Reader.Dispose(); Reader = null; }
             if (autoHost != null) { var bn = AutoReplies.Banner(this); autoHost.Child = bn; autoHost.Visibility = bn == null ? Visibility.Collapsed : Visibility.Visible; }   // 1.6
             if (Page.StartsWith("search:") && SearchOf(c.P, Page) == null) Page = "inbox";
@@ -445,6 +445,7 @@ namespace HallowEmail
             if (many) { var a = c.P.Find(m.Account); if (a != null) pills.Children.Add(Small(a.Display, "Muted", "PanelHi")); }
             if (Page == "inbox" && Tab == "all" && m.Category != null && m.Category != "people") pills.Children.Add(Small(Sorter.Title(m.Category), "Muted", "PanelHi"));
             if (!string.IsNullOrEmpty(m.SpamWhy)) pills.Children.Add(Small("Spam", "Red", "RedBg"));
+            { var via = Masks.Via(c.P, m); if (via != null) pills.Children.Add(Small("via " + via, "Lilac", "LilacBg")); }   // 2.1: sent to a masked address
             foreach (var l in c.E.LabelsOf(m)) pills.Children.Add(CategoryList.Find(c.P, l) != null ? (UIElement)CategoryList.Pill(c.P, l, true) : Small(l, "Lilac", "LilacBg"));   // 1.8: colour categories
             if (c.E.IsSnoozed(m)) pills.Children.Add(Small("Snoozed", "Amber", "AmberBg"));
             if (cv.Items.Any(i => i.HasInvite)) pills.Children.Add(Small("Invite", "Lilac", "LilacBg"));   // 1.3
@@ -537,6 +538,7 @@ namespace HallowEmail
                 add(Vips.Is(c.P, m.FromAddr) ? "Remove " + m.FromAddr + " from VIPs" : "Make " + m.FromAddr + " a VIP", () => { var on = Vips.Toggle(c.P, m.FromAddr); Say(on ? m.FromAddr + " is a VIP." : m.FromAddr + " isn't a VIP any more."); BuildSide(); MailChanged(); });
                 var fm = FocusSort.Menu(this, m); if (fm != null) menu.Items.Add(fm);
             }
+            Blocking.AddMenu(menu, this, m, () => MailChanged());   // 2.1: Block sender, Report phishing
             // 1.6
             menu.Items.Add(new Separator());
             var fl = new MenuItem { Header = "Flag as task" }; TaskUi.FillFlag(fl, this, m, () => MailChanged()); menu.Items.Add(fl);

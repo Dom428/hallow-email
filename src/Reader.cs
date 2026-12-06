@@ -130,7 +130,8 @@ namespace HallowEmail
             foreach (var sc in SmartCards.ForReader(w, m, body, () => Build(m, conv, firstTime))) top.Children.Add(sc);   // 1.9: deliveries, trips, bookings, bills
             var labels = c.E.LabelsOf(m).Union(GmailLabels.UserLabels(m)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();   // 1.7: Gmail's labels too
             var tpill = TaskUi.Pill(m);   // 1.6: flagged as a task
-            if (labels.Count > 0 || tpill != null) { var lp = new WrapPanel { Margin = new Thickness(48, 0, 0, 4) }; foreach (var l in labels) lp.Children.Add(CategoryList.Find(c.P, l) != null ? (UIElement)CategoryList.Pill(c.P, l, false) : Ui.Pill(l, "Lilac", "LilacBg"));   /* 1.8: colour categories */ if (tpill != null) lp.Children.Add(Ui.Pill(tpill.Item1, tpill.Item2, tpill.Item3)); top.Children.Add(lp); }
+            var via = Masks.Via(c.P, m);   // 2.1: sent to a masked address
+            if (labels.Count > 0 || tpill != null || via != null) { var lp = new WrapPanel { Margin = new Thickness(48, 0, 0, 4) }; if (via != null) { var vp = Ui.Pill("via " + via, "Lilac", "LilacBg"); vp.ToolTip = "Sent to your masked address for " + via + " - replies go from that address"; lp.Children.Add(vp); } foreach (var l in labels) lp.Children.Add(CategoryList.Find(c.P, l) != null ? (UIElement)CategoryList.Pill(c.P, l, false) : Ui.Pill(l, "Lilac", "LilacBg"));   /* 1.8: colour categories */ if (tpill != null) lp.Children.Add(Ui.Pill(tpill.Item1, tpill.Item2, tpill.Item3)); top.Children.Add(lp); }
             var rcp = Receipts.Bar(w, m, () => Build(m, conv, firstTime)); if (rcp != null) top.Children.Add(rcp);   // 1.6: they asked for a read receipt
             var sec = SmimeUi.Card(w, m, body); if (sec != null) top.Children.Add(sec);   // 1.7: signed / encrypted (S/MIME)
             // 1.5: waiting for a reply / came back with no reply / a reminder; pinned or muted
@@ -172,14 +173,7 @@ namespace HallowEmail
             }
             // spam reason, phishing hints
             if (!string.IsNullOrEmpty(m.SpamWhy)) top.Children.Add(Bar(Ui.T("Why is this spam? " + m.SpamWhy, 12, false, Ui.R("Text")), "Red", "RedBg"));
-            foreach (var h in Phish.Check(m, firstTime))
-            {
-                var key = h.Level == "red" ? "Red" : h.Level == "amber" ? "Amber" : h.Level == "green" ? "Green" : "Lilac";
-                var icon = h.Level == "red" || h.Level == "amber" ? "triangle-exclamation" : h.Level == "green" ? "circle-check" : "circle-info";
-                var dp = new DockPanel(); var ic = Icons.Make(icon, 13, Ui.R(key)); ic.Margin = new Thickness(0, 1, 8, 0); ic.VerticalAlignment = VerticalAlignment.Top; dp.Children.Add(ic);
-                dp.Children.Add(Ui.T(h.Text, 12, false, Ui.R("Text")));
-                top.Children.Add(Bar(dp, key, key + "Bg"));
-            }
+            Hints210(top, m, firstTime);   // 2.1: phishing hints, with DKIM / DMARC checked on this PC (Reader210.cs)
             // privacy
             if (body.Html != null)
             {
@@ -362,6 +356,7 @@ namespace HallowEmail
                 add(Vips.Is(c.P, m.FromAddr) ? "Remove " + m.FromAddr + " from VIPs" : "Make " + m.FromAddr + " a VIP", () => { var on = Vips.Toggle(c.P, m.FromAddr); w.Say(on ? m.FromAddr + " is a VIP." : m.FromAddr + " isn't a VIP any more."); w.BuildSide(); w.MailChanged(); if (item != null && item.Key == m.Key) Build(m, conversation, false); });
                 var fm = FocusSort.Menu(w, m); if (fm != null) menu.Items.Add(fm);
             }
+            Blocking.AddMenu(menu, w, m, () => { w.Current = null; w.MailChanged(); });   // 2.1: Block sender, Report phishing
             menu.Items.Add(new Separator());
             add("Read aloud", () => StartReadAloud(m));   // 1.9
             add("Focus reading (F11)", () => FocusReader.Open(w, m, v));

@@ -355,6 +355,7 @@ namespace HallowEmail
                     m.Ids = SJson.L(G(f, "ids")); m.Subject = SJson.S(G(f, "subject")); m.When = SJson.S(G(f, "when")); return true;
                 },
                 Delete = (c, id) => { var k = id.Split(new[] { '|' }, 2); if (k.Length < 2) return; bool m; var acc = c.AccountId(k[0], out m); c.P.Ignored.RemoveAll(x => x.Account == acc && x.Thread == k[1]); } },
+            Blocking.SyncType(),   // 2.1: blocked senders (Block210.cs) - a new type, older versions skip it
             new SyncType { Name = "look", Enabled = c => c.S != null && c.S.SyncLook,
                 Extract = c => new[] { R("settings", F("look", c.S.Look, "accent", c.S.UseHallowAccent, "density", c.S.Density, "readingPane", c.S.ReadingPane, "conversations", c.S.Conversations, "textSize", c.S.TextSize)) },
                 Apply = (c, id, f) =>

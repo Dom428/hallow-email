@@ -133,6 +133,7 @@ namespace HallowEmail
             fromBox = new ComboBox { Style = Ui.S("Combo") };
             foreach (var a in c.P.Accounts) { foreach (var addr in new[] { a.Email }.Concat(a.SendAs ?? new List<string>())) fromBox.Items.Add(new ComboBoxItem { Content = (a.Name ?? "") + " <" + addr + ">" + (c.P.Accounts.Count > 1 ? "   (" + a.Display + ")" : ""), Tag = a.Id + "|" + addr, Style = Ui.S("ComboItem") }); }
             foreach (var sb in SharedBoxes.Senders(c.P)) { var acc = c.P.Find(sb.Account); if (acc == null) continue; fromBox.Items.Add(new ComboBoxItem { Content = (string.IsNullOrEmpty(sb.Name) ? sb.Address : sb.Name) + " <" + sb.Address + ">   (" + (sb.Send == "behalf" ? "on behalf, through " : "shared, through ") + acc.Display + ")", Tag = acc.Id + "|" + sb.Address, Style = Ui.S("ComboItem") }); }   // 1.8
+            { var mk = Masks.Find(c.P, st.From); if (mk != null && !fromBox.Items.Cast<ComboBoxItem>().Any(x => (string)x.Tag == st.Account + "|" + mk.Address)) fromBox.Items.Add(new ComboBoxItem { Content = mk.Address + "   (masked, for " + Masks.SiteOf(mk) + ")", Tag = st.Account + "|" + mk.Address, Style = Ui.S("ComboItem"), ToolTip = "Your masked address - the reply goes out from it, so the site never sees your real address" }); }   // 2.1
             foreach (ComboBoxItem it in fromBox.Items) if ((string)it.Tag == st.Account + "|" + (st.From ?? "")) fromBox.SelectedItem = it;
             if (fromBox.SelectedItem == null) foreach (ComboBoxItem it in fromBox.Items) if (((string)it.Tag).StartsWith(st.Account + "|")) { fromBox.SelectedItem = it; break; }
             if (fromBox.SelectedItem == null && fromBox.Items.Count > 0) fromBox.SelectedIndex = 0;
@@ -340,6 +341,7 @@ namespace HallowEmail
                 foreach (var h in new[] { m.To, m.Cc }) if (h != null && InternetAddressList.TryParse(h, out l)) foreach (var x in l.Mailboxes) if (!me.Contains(x.Address) && !string.Equals(x.Address, m.FromAddr, StringComparison.OrdinalIgnoreCase)) others.Add(x.ToString());
                 s.Cc = string.Join(", ", others.Distinct());
             }
+            { var mk = Masks.To(c.P, m); if (mk != null && !mk.Off) s.From = mk.Address; }   // 2.1: mail to a masked address is answered from it
             s.Subject = Regex.IsMatch(m.Subject ?? "", @"^\s*re:", RegexOptions.IgnoreCase) ? m.Subject : "Re: " + m.Subject;
             s.InReplyTo = m.MessageId; if (m.References != null) s.References.AddRange(m.References); if (m.MessageId != null) s.References.Add(m.MessageId);
             var quote = (m.Text ?? m.Preview ?? "").Trim();

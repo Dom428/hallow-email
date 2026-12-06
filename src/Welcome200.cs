@@ -28,14 +28,25 @@ namespace HallowEmail
             var prev = S.LastVersion; var now = Program.Version;
             if (prev == now) return false;
             bool updated = prev != null ? Compare(prev, now) < 0 : existingUser;
-            if (updated && Compare(prev ?? "1.9", "2.0") < 0 && Compare(S.WhatsNewSeen == null || S.WhatsNewSeen.StartsWith(Pending) ? "0" : S.WhatsNewSeen, "2.0") < 0) S.WhatsNewSeen = Pending + "2.0";
-            else if (prev == null && S.WhatsNewSeen == null) S.WhatsNewSeen = "2.0";   // a fresh install: nothing to tell
+            if (updated && Compare(S.WhatsNewSeen == null || S.WhatsNewSeen.StartsWith(Pending) ? "0" : S.WhatsNewSeen, now) < 0) S.WhatsNewSeen = Pending + now;
+            else if (prev == null && S.WhatsNewSeen == null) S.WhatsNewSeen = now;   // a fresh install: nothing to tell
             S.LastVersion = now;
             return true;
         }
         public static bool Showing(MailSettings S) { return S.WhatsNewSeen != null && S.WhatsNewSeen.StartsWith(Pending); }
         public static void Dismiss(MailSettings S) { S.WhatsNewSeen = Showing(S) ? S.WhatsNewSeen.Substring(Pending.Length) : S.WhatsNewSeen ?? Program.Version; S.Save(); }
 
+        // 2.1
+        public static readonly string[][] New21 =
+        {
+            new[] { "Block sender", "Mail from a blocked address or domain goes straight to Junk - on Gmail, Outlook or your mail server too where it can. Report phishing is one click." },
+            new[] { "DKIM and DMARC", "Hallow Email checks the signatures itself and says in plain words whether a sender is who they claim - the provider's verdict is a second opinion." },
+            new[] { "Send later while closed", "Send later, snooze, follow-ups and repeating email work even when Hallow Email isn't open." },
+            new[] { "Working hours and timeboxing", "Shaded working hours, Book focus time, and drag a task onto the calendar to book time for it." },
+            new[] { "Share your calendar", "Give someone View or Edit access to a Google or Microsoft calendar, and see who has it." },
+            new[] { "Masked addresses with Hallow Keys", "Hallow Keys can ask for a new masked address while you sign up - you confirm it here. Replies go out from the masked address." },
+        };
+        public static string[][] New { get { return New21; } }
         public static readonly string[][] New20 =
         {
             new[] { "Hallow Email Sync", "VIPs, rules, signatures, templates, snoozes and more follow you between PCs and the phone app - end-to-end encrypted." },
@@ -54,7 +65,7 @@ namespace HallowEmail
             var t = Ui.T("What's new in Hallow Email " + Program.Version, 14, true); t.VerticalAlignment = VerticalAlignment.Center; head.Children.Add(t);
             sp.Children.Add(head);
             var grid = new WrapPanel();
-            foreach (var n in New20.Take(4))
+            foreach (var n in New.Take(4))
             {
                 var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Width = 300, Margin = new Thickness(0, 0, 16, 6), Foreground = Ui.R("Muted") };
                 tb.Inlines.Add(new System.Windows.Documents.Run(n[0] + ". ") { FontWeight = FontWeights.SemiBold, Foreground = Ui.R("Text") }); tb.Inlines.Add(new System.Windows.Documents.Run(n[1]));
@@ -62,9 +73,9 @@ namespace HallowEmail
             }
             sp.Children.Add(grid);
             var acts = new WrapPanel { Margin = new Thickness(-10, 2, 0, 0) };
-            acts.Children.Add(Ui.Ghost("Set up sync...", () => { Dismiss(S); w.Show("settings"); if (w.c.Sync != null && Dialogs.AutoAnswer == null) SyncUi.SetupWindow(w).ShowDialog(); }, "Start Hallow Email Sync"));
-            acts.Children.Add(Ui.Ghost("Today", () => { Dismiss(S); w.Show("today"); }, "Open the Today page"));
-            acts.Children.Add(Ui.Ghost("What's new", () => HistoryWindow(w).ShowDialog(), "Everything in 2.0 and before"));
+            acts.Children.Add(Ui.Ghost("Settings", () => { Dismiss(S); w.Show("settings"); }, "Blocked senders, working hours and sending while closed"));
+            acts.Children.Add(Ui.Ghost("Calendar", () => { Dismiss(S); w.Show("calendar"); }, "Working hours, focus time and sharing"));
+            acts.Children.Add(Ui.Ghost("What's new", () => HistoryWindow(w).ShowDialog(), "Everything in " + Program.Version + " and before"));
             sp.Children.Add(acts);
             var card = new Border { Child = sp, Background = Ui.R("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10, 10, 10), BorderBrush = Ui.R("AccentBrush"), BorderThickness = new Thickness(1) };
             AutomationProperties.SetName(card, "What's new in Hallow Email " + Program.Version);
@@ -74,6 +85,7 @@ namespace HallowEmail
         // ---- version history
         public static readonly string[][] History =
         {
+            new[] { "2.1", "Block sender and Report phishing; DKIM and DMARC checked by the app; Send later, snooze and repeating email while it's closed; share your calendar; working hours, focus time and timeboxing; masked addresses for Hallow Keys." },
             new[] { "2.0", "Hallow Email Sync between your PCs and the phone app (end-to-end encrypted, through a folder you pick); the Today page; Safe start and Settings > Diagnostics; quick 100,000-message mailboxes; screen readers, keyboard, high contrast and text size; moving in from Outlook, Thunderbird, Windows Live Mail and Google contacts." },
             new[] { "1.9", "Smart cards for deliveries, trips and bills; VIPs and Focused / Other; sweeps; Send later and repeating mail; signatures with pictures; ignore a conversation; read aloud; the lock screen." },
             new[] { "1.8", "Meetings you organise; colour categories; better search; folders On this PC; mail merge; shared mailboxes; server rules." },
@@ -93,7 +105,7 @@ namespace HallowEmail
             win.Content = new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 620 };
             sp.Children.Add(Ui.T("What's new", 15, true, null, 4));
             sp.Children.Add(Ui.Muted("You have Hallow Email " + Program.Version + ".", 12, 12));
-            foreach (var n in New20)
+            foreach (var n in New)
             {
                 var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.5, Margin = new Thickness(0, 0, 0, 6) };
                 tb.Inlines.Add(new System.Windows.Documents.Run(n[0] + ". ") { FontWeight = FontWeights.SemiBold }); tb.Inlines.Add(new System.Windows.Documents.Run(n[1]) { Foreground = Ui.R("Muted") });

@@ -140,6 +140,7 @@ namespace HallowEmail
             pcRow.Children.Add(Ui.Ghost("Archive old mail to this PC...", () => LocalFolders.ArchiveDialog(w)));
             sp.Children.Add(Section("Folders on this PC", Ui.Muted(LocalFolders.Count(c.Store) + " messages kept only on this PC.", 12, 6), pcRow));
             sp.Children.Add(Section("Calendar", CalExtras.SettingsCard(w)));
+            sp.Children.Add(Section("Working hours", WorkHours.Items(w)));   // 2.1 (WorkHours210.cs)
             sp.Children.Add(Section("Mail merge", MailMerge.SettingsCard(w)));
             // 1.6: contacts
             var groups = new WrapPanel { Margin = new Thickness(-10, 0, 0, 0) }; groups.Children.Add(Ui.Ghost("Groups...", () => ContactGroupsUi.Manage(w), "Contact groups you can send to in one go"));
@@ -158,7 +159,8 @@ namespace HallowEmail
             var undo = new WrapPanel();
             foreach (var n in new[] { 0, 5, 10, 20, 30 }) { var nn = n; var t = new ToggleButton { Style = Ui.S("Chip"), Content = n == 0 ? "Off" : n + " s", IsChecked = S.UndoSeconds == n, Margin = new Thickness(0, 0, 6, 0) }; t.Click += (s, e) => { S.UndoSeconds = nn; S.Save(); w.Show("settings"); }; undo.Children.Add(t); }
             sp.Children.Add(Section("Sending", Ui.Muted("Undo send: how long mail waits before it really goes.", 12, 6), undo,
-                Ui.Muted("Send later and snoozes wait on this PC: Hallow Email must be running at that time (it sends anything overdue as soon as it starts).", 11.5, 0)));
+                DueUi.Items(w)));   // 2.1: also while Hallow Email is closed (Due210.cs)
+            sp.Children.Add(Section("Blocked senders", Blocking.List(w)));   // 2.1 (Block210.cs)
             // notifications
             sp.Children.Add(Section("Inbox", FocusSort.Items(w)));   // 1.9: Focused / Other, VIPs
             var ign = IgnoreUi.Items(w); if (ign != null) sp.Children.Add(Section("Ignored conversations", ign));   // 1.9
@@ -393,25 +395,9 @@ namespace HallowEmail
             });
             save.HorizontalAlignment = HorizontalAlignment.Left;
             sp.Children.Add(Section("Connect your domain (off until a token is set)", g, save, msg));
-            // the addresses
-            var list = new StackPanel();
-            var note = Ui.Field(""); note.ToolTip = "What it's for, e.g. the shop's name - it becomes part of the address";
-            var create = Ui.Btn("Create masked address", () => CreateMasked(w, note.Text));
-            create.IsEnabled = Secrets.Has("cf") && !string.IsNullOrEmpty(P.CfZoneId) || Snap.On;
-            list.Children.Add(new DockPanel { Children = { create, note } }); DockPanel.SetDock(create, Dock.Right); create.Margin = new Thickness(8, 0, 0, 0);
-            foreach (var m in P.MaskedAddresses.OrderByDescending(x => x.Created).ToList())
-            {
-                var mm = m; var r = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-                var b = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(b, Dock.Right);
-                b.Children.Add(Ui.Ghost("Copy", () => { try { if (!Snap.On) Clipboard.SetText(mm.Address); } catch { } w.Say("Copied " + mm.Address); }));
-                if (!m.Off) b.Children.Add(Ui.Danger("Turn off", () => TurnOffMasked(w, mm)));
-                r.Children.Add(b);
-                var info = new StackPanel(); info.Children.Add(new TextBlock { Text = m.Address, FontSize = 12.5, Foreground = Ui.R(m.Off ? "Faint" : "Text") });
-                info.Children.Add(Ui.Muted((m.Note ?? "") + (m.Off ? "  (off - mail to it bounces)" : "") + "  -  made " + (m.Created ?? "").Replace("T", " "), 11.5));
-                r.Children.Add(info); list.Children.Add(r);
-            }
-            sp.Children.Add(Section("Masked addresses", list));
-            sp.Children.Add(Section("Hallow Keys (later)", Ui.Muted("Planned hook: Hallow Keys will be able to ask Hallow Email for a new masked address while you sign up for a site, over the family pipe: \"masked-new <site>\" -> ok {\"address\":\"...\"} (only after you confirm in Hallow Email). Not switched on in 1.0, and Hallow Email never reads Keys' data.", 12)));
+            // the addresses (2.1: Masked210.cs - the site, the mail count, Turn off / Turn on / Delete, Copy)
+            sp.Children.Add(Section("Masked addresses", Masks.List(w)));
+            sp.Children.Add(Section("Hallow Keys", Masks.KeysNote()));
             return Page(sp);
         }
         public static string CreateMasked(MainWindow w, string note)

@@ -53,8 +53,13 @@ namespace HallowEmail
         // (Sync200.cs), the scrubbed diagnostic log (Diag200.cs), the What's new card that was dismissed and the version that last ran (Welcome200.cs)
         [DataMember] public string StartPage = "inbox"; [DataMember] public int TextSize = 100; [DataMember] public bool SyncLook; [DataMember] public bool DiagLog;
         [DataMember] public string WhatsNewSeen; [DataMember] public string LastVersion;
+        // 2.1: Send later / snooze / follow-ups / repeating email while the app is closed (Due210.cs): on by default, armed only after its one-time
+        // explanation card; working hours per day (Monday first, "09:00-17:00" or "" = not working; null = Monday-Friday 9-5), their time zone
+        // (null = this PC's) and where they came from ("graph:<account id>" = Outlook's mailbox settings, null = kept on this PC) (WorkHours210.cs)
+        [DataMember] public bool DueTaskOn = true; [DataMember] public bool DueExplained;
+        [DataMember] public List<string> WorkDays; [DataMember] public string WorkZone; [DataMember] public string WorkFrom;
 
-        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "hallow"; NotifyPeople = true; UndoSeconds = 10; SpamFilter = true; ReadingPane = "right"; Density = "comfortable"; Conversations = true; SpellCheck = true; ReadReceipts = "ask"; ReplyNotes = true; BirthdaysOn = true; MergeSeconds = 5; ServerSearch = true; Focused = true; LockOn = true; LockMinutes = 15; LockWithWindows = true; StartPage = "inbox"; TextSize = 100; }
+        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "hallow"; NotifyPeople = true; UndoSeconds = 10; SpamFilter = true; ReadingPane = "right"; Density = "comfortable"; Conversations = true; SpellCheck = true; ReadReceipts = "ask"; ReplyNotes = true; BirthdaysOn = true; MergeSeconds = 5; ServerSearch = true; Focused = true; LockOn = true; LockMinutes = 15; LockWithWindows = true; StartPage = "inbox"; TextSize = 100; DueTaskOn = true; }
 
         public static MailSettings Load()
         {
@@ -70,7 +75,7 @@ namespace HallowEmail
             catch { }
             var d = new MailSettings(); d.Fix(); return d;
         }
-        void Fix()
+        internal void Fix()
         {
             if (ExtraGames == null) ExtraGames = new List<string>();
             if (Look != "light" && Look != "dark") Look = "hallow";
@@ -80,6 +85,7 @@ namespace HallowEmail
             MergeSeconds = Math.Max(1, Math.Min(600, MergeSeconds));   // 1.8
             if (LockMinutes != 0 && LockMinutes != 1 && LockMinutes != 5 && LockMinutes != 30) LockMinutes = 15; ReadRate = Math.Max(-10, Math.Min(10, ReadRate));   // 1.9
             if (StartPage != "today") StartPage = "inbox"; TextSize = TextSize <= 0 ? 100 : Math.Max(90, Math.Min(150, TextSize));   // 2.0
+            WorkDays = WorkHours.Fix(WorkDays); WorkZone = WorkHours.FixZone(WorkZone);   // 2.1
         }
         static readonly object saveLock = new object();
         public void Save()
@@ -167,9 +173,11 @@ namespace HallowEmail
     {
         [DataMember] public string Id; [DataMember] public string Account; [DataMember] public string SendAt; [DataMember] public string Mime;   // base64 of the whole message
         [DataMember] public string To; [DataMember] public string Subject; [DataMember] public bool Undoable; [DataMember] public string Error; [DataMember] public int Tries;
+        [DataMember] public bool OkLate;   // 2.1: more than a day overdue, and you said send it anyway (Due210.cs)
     }
     [DataContract] public class MoveNote { [DataMember] public string Sender; [DataMember] public string Folder; [DataMember] public string When; }
-    [DataContract] public class Masked { [DataMember] public string Address; [DataMember] public string RuleId; [DataMember] public string Note; [DataMember] public string Created; [DataMember] public bool Off; }
+    [DataContract] public class Masked { [DataMember] public string Address; [DataMember] public string RuleId; [DataMember] public string Note; [DataMember] public string Created; [DataMember] public bool Off;
+        [DataMember] public string Site; [DataMember] public string Source; [DataMember] public bool Kept; }   // 2.1: the site it's for, "keys" / "app", and Off with its rule kept (disabled) so it can be turned on again
 
     // ---- everything personal, encrypted (Vault)
     [DataContract]
@@ -228,6 +236,7 @@ namespace HallowEmail
         [DataMember] public List<RepeatMail> Repeats = new List<RepeatMail>();
         [DataMember] public List<SigDef> Signatures = new List<SigDef>(); [DataMember] public bool SignaturesMoved;
         [DataMember] public Dictionary<string, List<SmartCard>> Cards = new Dictionary<string, List<SmartCard>>(); [DataMember] public List<string> CardsDismissed = new List<string>();
+        [DataMember] public List<BlockedSender> Blocked = new List<BlockedSender>();   // 2.1: blocked senders and domains (Block210.cs)
 
         public void Fix()
         {
@@ -256,6 +265,7 @@ namespace HallowEmail
             if (Signatures == null) Signatures = new List<SigDef>(); if (Cards == null) Cards = new Dictionary<string, List<SmartCard>>(); if (CardsDismissed == null) CardsDismissed = new List<string>();
             foreach (var m in Ignored) if (m.Ids == null) m.Ids = new List<string>(); foreach (var r in SweepRuns) { if (r.Moves == null) r.Moves = new List<SweepMove>(); if (r.Lines == null) r.Lines = new List<string>(); } foreach (var r in Repeats) if (r.Every < 1) r.Every = 1; foreach (var g in Signatures) if (g.Images == null) g.Images = new List<string[]>();
             Signatures190.Migrate(this);
+            if (Blocked == null) Blocked = new List<BlockedSender>(); Blocked.RemoveAll(b => b == null || string.IsNullOrWhiteSpace(b.Value)); foreach (var b in Blocked) { if (b.Server == null) b.Server = new List<string>(); b.Value = b.Value.Trim().ToLowerInvariant(); }   // 2.1
             foreach (var q in QuickSteps) if (q.Actions == null) q.Actions = new List<QuickAction>();
             foreach (var g in Groups) if (g.Members == null) g.Members = new List<string>();
             foreach (var m in Pinned.Concat(Muted)) if (m.Ids == null) m.Ids = new List<string>();

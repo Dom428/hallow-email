@@ -163,7 +163,8 @@ namespace HallowEmail
             var plan = new Plan(); var addr = (m.FromAddr ?? "").ToLowerInvariant();
             bool first; lock (P) first = addr.Length > 0 && !P.Known.Contains(addr);
             m.Category = Sorter.Categorize(m, P);
-            if (f.Role == "inbox" && S.SpamFilter && !m.NotSpam)
+            if (f.Role == "inbox" && Blocking.Check(P, m)) { plan.ToJunk = true; Note("blocked sender"); }   // 2.1: Block sender
+            else if (f.Role == "inbox" && S.SpamFilter && !m.NotSpam)
             {
                 var input = new Spam.Input { Mail = m, FirstTime = first };
                 lock (P) input.Trusted = P.Trusted.Contains(addr);
@@ -280,7 +281,7 @@ namespace HallowEmail
         public void Tick()
         {
             List<Queued> due;
-            lock (P) due = P.Outbox.Where(q => !sending.Contains(q.Id) && DateTime.Parse(q.SendAt, null, System.Globalization.DateTimeStyles.RoundtripKind) <= DateTime.Now && q.Tries < 5 && (q.Error == null || q.Tries < 5)).ToList();
+            lock (P) due = P.Outbox.Where(q => !sending.Contains(q.Id) && DateTime.Parse(q.SendAt, null, System.Globalization.DateTimeStyles.RoundtripKind) <= DateTime.Now && q.Tries < 5 && (q.Error == null || q.Tries < 5) && !DueTask.TooLate(q, DateTime.Now)).ToList();   // 2.1: more than a day late - asked first (Due210.cs)
             foreach (var q in due)
             {
                 lock (P) sending.Add(q.Id);

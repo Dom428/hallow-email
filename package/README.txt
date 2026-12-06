@@ -1,7 +1,23 @@
-HALLOW EMAIL 2.0 - a private desktop email client, Hallow style
+HALLOW EMAIL 2.1 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 2.1
+- Block sender (right-click an email or the reader's More menu): mail from that address or domain goes straight to Junk -
+  also on Outlook, Gmail or your mail server where you already allowed rules on the server. Unblock in Settings > Blocked senders.
+- Report phishing: asks first, moves it to Junk and teaches the spam filter.
+- DKIM and DMARC are checked by Hallow Email itself; the reader says in plain words whether the sender's domain vouches for
+  the email, with your provider's verdict as a second opinion. "Couldn't check" never means "fake".
+- Send later, snooze, follow-ups and repeating email now work while Hallow Email is closed (one scheduled task for your
+  Windows user, no admin rights, only while something is waiting). Mail more than a day late is never sent without asking.
+  Settings > Sending turns it off; uninstalling removes the task.
+- Share a Google or Microsoft calendar with View or Edit access (calendar ... menu) - asks first.
+- Working hours (Settings > Working hours): shaded in the calendar and used by Find a time. My Day: drag a task onto the
+  week to book time for it; Book focus time finds the next free stretch.
+- Masked addresses for Hallow Keys: Keys can ask for a new masked address while you sign up - you confirm it here.
+  Mail to a masked address shows "via <site>", and replies go out from it.
+- No new Google or Microsoft permissions.
 
 WHAT'S NEW IN 2.0
 - Hallow Email Sync (Settings > Sync): your VIPs, rules, sweeps, Quick Steps, saved searches, signatures, templates,

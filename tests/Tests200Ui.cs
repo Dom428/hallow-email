@@ -119,10 +119,10 @@ namespace HallowEmail.Tests
                 typeof(Controller).GetMethod("NewMail", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(c, new object[] { new List<MailItem> { Item200("u1", 900, "Sam Lee", "sam@example.org", "One more thing", Now200, false), Item200("u1", 901, "Riley", "riley@example.org", "Hi", Now200, false) } });
                 Ok(A11y.Announced.Contains("Sent: Saturday hike") && A11y.Announced.Any(a => a.StartsWith("Sending Re: lunch in 8 seconds")) && A11y.Announced.Contains("2 new messages") && !A11y.Announced.Any(a => a.Contains("Riley")), "2.0 accessibility: screen readers hear sent, the undo-send countdown and the new mail count (never who it's from): " + string.Join(" | ", A11y.Announced));
                 // What's new card
-                c.S.WhatsNewSeen = "pending:2.0"; w.Show("inbox"); w.Rebuild(); texts = TextsIn((DependencyObject)w.Content);
+                c.S.WhatsNewSeen = "pending:" + Program.Version; w.Show("inbox"); w.Rebuild(); texts = TextsIn((DependencyObject)w.Content);
                 Ok(texts.Contains("What's new in Hallow Email " + Program.Version), "2.0 what's new: the card is at the top after an update"); Snap.Save(w, Path.Combine(dir, "whats-new.png"), 1360, 840);
                 var close = Find200<Button>((DependencyObject)w.Content, b => b.ToolTip as string == "Close What's new"); close.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-                Ok(c.S.WhatsNewSeen == "2.0" && !TextsIn((DependencyObject)w.Content).Contains("What's new in Hallow Email " + Program.Version), "2.0 what's new: closing it - gone, and remembered");
+                Ok(c.S.WhatsNewSeen == Program.Version && !TextsIn((DependencyObject)w.Content).Contains("What's new in Hallow Email " + Program.Version), "2.0 what's new: closing it - gone, and remembered");
                 // the 2.0 windows: rendered, every control named
                 SyncHost.Env = n => n == "OneDrive" ? @"Z:\Users\someone\OneDrive" : null;
                 var folder = Fresh("sync200ui"); c.Sync = new SyncHost(c, null, new SyncState(), new byte[0]); c.Sync.St.Fix(); byte[] seed; c.Sync.Setup(folder, "Desk PC", out seed); c.Sync.RunNow();

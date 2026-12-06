@@ -26,7 +26,7 @@ namespace HallowEmail
             { "Make the rule", "list-check" }, { "Not now", "xmark" }, { "Load images from this sender", "image" }, { "Block images again", "eye-slash" },
             { "Yes, let them in", "check" }, { "No - archive their mail", "ban" }, { "Add an account", "user-plus" }, { "Edit", "pen-to-square" }, { "Remove", "xmark" },
             { "Signature...", "font" }, { "Send as...", "at" }, { "New rule", "plus" }, { "Check for updates", "arrows-rotate" }, { "Open data folder", "folder-open" },
-            { "Show details", "eye" }, { "Open folder", "folder-open" }, { "Save and check", "cloud" }, { "Create masked address", "user-secret" }, { "Copy", "copy" }, { "Turn off", "ban" },
+            { "Show details", "eye" }, { "Open folder", "folder-open" }, { "Save and check", "cloud" }, { "Create masked address", "user-secret" }, { "Copy", "copy" }, { "Turn off", "ban" }, { "Turn on", "check" },
             { "Test and save", "check" }, { "Save anyway", "file" }, { "Sign in in my browser", "key" }, { "Signed in - sign in again", "key" },
             { "Send now", "paper-plane" }, { "Edit (take it out)", "pen-to-square" }, { "Move to...", "folder" }, { "Mark read", "envelope-open" }, { "Clear", "xmark" },
             { "Update", "download" }, { "Scan and open", "shield-halved" }, { "Open in browser", "globe" }, { "Open the page", "globe" }, { "Discard draft", "trash" },

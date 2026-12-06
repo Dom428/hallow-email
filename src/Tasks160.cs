@@ -152,8 +152,11 @@ namespace HallowEmail
                 else { t.Done = done; t.Completed = done ? DateTime.UtcNow.ToString("s") : null; }
                 Touch(t);
             }
-            Done(); return copy;
+            Done();
+            var fin = Completed; if (done && fin != null) fin(t);   // 2.1: Timebox offers to free time booked for it
+            return copy;
         }
+        public static event Action<TaskItem> Completed;
         // delete: from a synced list it waits to be deleted there too (PendingDelete); Restore undoes it
         public TaskItem Delete(TaskItem t)
         {

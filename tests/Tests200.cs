@@ -436,10 +436,10 @@ namespace HallowEmail.Tests
             Ok(!Welcome.Showing(s) && s.LastVersion == Program.Version, "2.0 what's new: a fresh install doesn't get the card");
             s = new MailSettings(); Welcome.Note(s, true); Ok(Welcome.Showing(s), "2.0 what's new: a 1.x data folder (no LastVersion yet) gets the card");
             Ok(!Welcome.Note(s, true) && Welcome.Showing(s), "2.0 what's new: ...and keeps it at the next start until it's closed");
-            Welcome.Dismiss(s); Ok(!Welcome.Showing(s) && s.WhatsNewSeen == "2.0", "2.0 what's new: closed - gone for good");
+            Welcome.Dismiss(s); Ok(!Welcome.Showing(s) && s.WhatsNewSeen == Program.Version, "2.0 what's new: closed - gone for good");   // 2.1: the card follows the version
             s.LastVersion = "1.9"; Welcome.Note(s, true); Ok(!Welcome.Showing(s), "2.0 what's new: seen already - not shown again even after another update to 2.0");
             s = new MailSettings { LastVersion = "1.9" }; Welcome.Note(s, true); Ok(Welcome.Showing(s), "2.0 what's new: updated from 1.9 - shown");
-            Ok(Welcome.History.Length >= 11 && Welcome.History[0][0] == "2.0" && Welcome.History.Any(h => h[0] == "1.0"), "2.0 what's new: the version history goes back to 1.0");
+            Ok(Welcome.History.Length >= 11 && Welcome.History[0][0] == Program.Version && Welcome.History.Any(h => h[0] == "1.0"), "2.0 what's new: the version history goes back to 1.0");
         }
 
         // ---------------- real exe: every older file shape plus 2.0's new files start, quit cleanly and load again

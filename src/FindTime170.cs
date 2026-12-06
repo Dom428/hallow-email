@@ -159,6 +159,7 @@ namespace HallowEmail
 
         // ---- suggested times: weekdays, inside working hours, every half hour; everyone free first, then the fewest busy
         public static int DayStart = 9, DayEnd = 17;
+        public static Func<DateTime, List<int[]>> Work;   // 2.1: your working hours for a day (minute ranges); null = weekdays DayStart to DayEnd
         public static bool IsBusy(Availability av, DateTime wallStart, DateTime wallEnd)
         {
             var s = Cal.ToUtc(wallStart, Cal.Zone).UtcDateTime; var e = Cal.ToUtc(wallEnd, Cal.Zone).UtcDateTime;
@@ -176,8 +177,10 @@ namespace HallowEmail
             var all = new List<SlotPick>(); var known = people.Where(p => p.Error == null).ToList();
             for (int d = 0; d < days; d++)
             {
-                var day = fromDay.Date.AddDays(d); if (day.DayOfWeek == DayOfWeek.Saturday || day.DayOfWeek == DayOfWeek.Sunday) continue;
-                for (var t = day.AddHours(DayStart); t + length <= day.AddHours(DayEnd); t = t.AddMinutes(30))
+                var day = fromDay.Date.AddDays(d);
+                var ranges = Work != null ? Work(day) : day.DayOfWeek == DayOfWeek.Saturday || day.DayOfWeek == DayOfWeek.Sunday ? new List<int[]>() : new List<int[]> { new[] { DayStart * 60, DayEnd * 60 } };
+                foreach (var r in ranges)
+                for (var t = day.AddMinutes(r[0]); t + length <= day.AddMinutes(r[1]); t = t.AddMinutes(30))
                 {
                     if (t < notBefore) continue;
                     var busy = known.Where(p => IsBusy(p, t, t + length)).Select(p => p.Who).ToList();
@@ -313,7 +316,7 @@ namespace HallowEmail
                     var s = v.Day.AddHours(GridFrom).AddMinutes(30 * i); var st = status(s, s.AddMinutes(30));
                     var cell = new Border { Margin = new Thickness(0.5, 2, 0.5, 2), CornerRadius = new CornerRadius(2), ToolTip = name + ", " + s.ToString("HH:mm", ci) + ": " + Word(st) };
                     cell.Background = Ui.R(Swatch(st)); cell.Opacity = Strength(st);
-                    if (s.Hour < FreeBusy.DayStart || s.Hour >= FreeBusy.DayEnd) cell.Opacity *= 0.55;   // outside working hours
+                    if (FreeBusy.Work != null ? !FreeBusy.Work(s.Date).Any(wr => wr[0] <= (s - s.Date).TotalMinutes && (s - s.Date).TotalMinutes < wr[1]) : s.Hour < FreeBusy.DayStart || s.Hour >= FreeBusy.DayEnd) cell.Opacity *= 0.55;   // outside working hours
                     Grid.SetRow(cell, r); Grid.SetColumn(cell, 1 + i); g.Children.Add(cell);
                 }
                 r++;

@@ -126,13 +126,15 @@ namespace HallowEmail
             else if (d.Contains("archive")) acts.Add("fileinto " + Q(archive) + ";");
             return "# rule " + r.Id + ": " + (r.Name ?? "").Replace("\n", " ") + "\nif allof (" + string.Join(", ", conds) + ") {\n" + string.Join("", acts.Select(x => "    " + x + "\n")) + "}\n";
         }
-        public static string ApplySieve(string script, List<Rule> rules, string archive, string trash)
+        public static string ApplySieve(string script, List<Rule> rules, string archive, string trash) { return ApplySieve(script, rules, archive, trash, null, null); }
+        // 2.1: blocked senders first (to Junk, then stop), then the rules
+        public static string ApplySieve(string script, List<Rule> rules, string archive, string trash, List<BlockedSender> blocked, string junk)
         {
             var s = Strip(script ?? "").Replace("\r\n", "\n");
-            var on = rules.Where(r => r.On).ToList(); if (on.Count == 0) return s;
+            var on = rules.Where(r => r.On).ToList(); var bl = blocked ?? new List<BlockedSender>(); if (on.Count == 0 && bl.Count == 0) return s;
             var reqs = new List<string> { "fileinto" }; if (on.Any(r => (r.ServerDoes ?? new List<string>()).Any(x => x == "read" || x == "star" || x == "label"))) reqs.Add("imap4flags");
             var top = Begin + " (requires)\nrequire [" + string.Join(", ", reqs.Select(Q)) + "];\n" + End + " (requires)\n";
-            var body = Begin + " - " + on.Count + " rule" + (on.Count == 1 ? "" : "s") + ", set " + Cal.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "\n" + string.Concat(on.Select(r => SieveRule(r, archive, trash))) + End + "\n";
+            var body = Begin + " - " + on.Count + " rule" + (on.Count == 1 ? "" : "s") + ", set " + Cal.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "\n" + Blocking.SieveBlock(bl, junk ?? "Junk") + string.Concat(on.Select(r => SieveRule(r, archive, trash))) + End + "\n";
             var lead = SieveScript.Lead(s);
             return top + s.Substring(0, lead) + body + s.Substring(lead);
         }
@@ -154,20 +156,21 @@ namespace HallowEmail
                 foreach (var r in rules) { var cv = Convert(r, a, m.Caps); r.ServerDoes = cv.Does.ToList(); r.ServerNote = Note(cv); }
                 var list = m.List(); var act = list.FirstOrDefault(x => x.Value);
                 var name = act.Key ?? SieveScript.ScriptName; var cur = act.Key == null ? "" : m.Get(act.Key);
-                if (act.Key == null && rules.Count == 0) return null;
-                var next = ApplySieve(cur, rules, Folder(a, "archive", "Archive"), Folder(a, "trash", "Trash"));
+                List<BlockedSender> bl; lock (p) bl = p.Blocked.ToList();   // 2.1
+                if (act.Key == null && rules.Count == 0 && bl.Count == 0) return null;
+                var next = ApplySieve(cur, rules, Folder(a, "archive", "Archive"), Folder(a, "trash", "Trash"), bl, Folder(a, "junk", "Junk"));
                 m.Put(name, next); if (act.Key == null) m.Activate(name);
                 return null;
             }
         }
 
         // ---- Outlook / Microsoft 365 inbox rules (messageRules)
-        static CalResp G(Account a, string method, string path, object body)
+        internal static CalResp G(Account a, string method, string path, object body)
         {
             var r = CalHttp.Send(method, path.StartsWith("http") ? path : GraphApi + path, "Bearer " + Token(a), body == null ? null : CalHttp.Json(body), "application/json", "Accept", "application/json");
             if (r.Status == 401) throw new CalAuthException("Microsoft didn't accept the permission for rules (401) - allow it again in Settings > Rules."); return r;
         }
-        static string FolderId(Account a, string name, string wellKnown)
+        internal static string FolderId(Account a, string name, string wellKnown)
         {
             if (wellKnown != null) { var w = G(a, "GET", "/me/mailFolders/" + wellKnown + "?$select=id", null); if (w.Ok) return CalHttp.S(w.Json, "id"); }
             if (name == null) return null;
@@ -210,12 +213,12 @@ namespace HallowEmail
         }
 
         // ---- Gmail filters (they can't be changed in place: an edit is delete + create)
-        static CalResp M(Account a, string method, string path, object body)
+        internal static CalResp M(Account a, string method, string path, object body)
         {
             var r = CalHttp.Send(method, GmailApi + path, "Bearer " + Token(a), body == null ? null : CalHttp.Json(body), "application/json", "Accept", "application/json");
             if (r.Status == 401) throw new CalAuthException("Google didn't accept the permission for filters (401) - allow it again in Settings > Rules."); return r;
         }
-        static string LabelId(Account a, string name, Dictionary<string, string> cache)
+        internal static string LabelId(Account a, string name, Dictionary<string, string> cache)
         {
             string id; if (cache.TryGetValue(name.ToLowerInvariant(), out id)) return id;
             var mk = M(a, "POST", "/users/me/labels", new Dictionary<string, object> { { "name", name }, { "labelListVisibility", "labelShow" }, { "messageListVisibility", "show" } });

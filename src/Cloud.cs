@@ -107,7 +107,7 @@ namespace HallowEmail
     }
 
     // ---------------- Cloudflare Email Routing (masked addresses)
-    public static class Cloudflare
+    public static partial class Cloudflare
     {
         public static string ApiOverride;   // tests: a stand-in API
         static string Api { get { return (ApiOverride ?? "https://api.cloudflare.com/client/v4").TrimEnd('/'); } }

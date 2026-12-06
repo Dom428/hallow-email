@@ -18,14 +18,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Email")]
 [assembly: AssemblyProduct("Hallow Email")]
 [assembly: AssemblyDescription("A private desktop email client, Hallow style")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyFileVersion("2.1.0.0")]
 
 namespace HallowEmail
 {
     public static class Program
     {
-        public const string Version = "2.0";
+        public const string Version = "2.1";
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 
         // MailKit / MimeKit and their helpers sit next to the exe; older references (System.Memory 4.0.1.x etc.) are answered with the copy we ship
@@ -44,11 +44,14 @@ namespace HallowEmail
             Resolver();
             int ci = Array.IndexOf(args, "--cmd");
             if (ci >= 0) { Environment.Exit(Family.RunCmd(ci + 1 < args.Length ? args[ci + 1] : "")); return; }
+            if (MailSettings.TestDir != null) Dkim.Dns = new NoDnsResolver();   // 2.1: test mode never asks DNS
+            if (args.Contains("--due")) { Environment.Exit(DueTask.Run()); return; }   // 2.1: the scheduled task - no window (Due210.cs)
             try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { }
             int si = Array.IndexOf(args, "--snap");
             if (si >= 0 && si + 1 < args.Length) { RunSnap(args[si + 1]); return; }
             var mailto = args.FirstOrDefault(a => a.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase));
             var leaf = MailSettings.TestDir != null ? "Test" + Path.GetFileName(MailSettings.TestDir.TrimEnd('\\')) : "";
+            DueTask.WaitForDueRun(leaf, 20000);   // 2.1: a --due run that is sending right now finishes first
             bool created;
             var mutex = new Mutex(true, @"Local\HallowEmail" + leaf, out created);
             var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\HallowEmailShow" + leaf);
@@ -120,6 +123,7 @@ namespace HallowEmail
             foreach (var a in P.Accounts) Store.Index(a.Id);
             Store.Index(LocalFolders.Id);   // 1.8: folders On this PC (LocalFolders180.cs)
             CalExtras.S = S; ServerRules.StoreForNames = Store;   // 1.8
+            WorkHours.S = S; FreeBusy.Work = WorkHours.WorkOn;   // 2.1: working hours (WorkHours210.cs)
             ComposeState.Book = P;   // 1.6: contact groups in To / Cc / Bcc
             Smime.Book = P;   // 1.7: senders' certificates (S/MIME)
             A11y.Settings = S;   // 2.0: text size for dialogs
@@ -138,6 +142,7 @@ namespace HallowEmail
             E.SnoozeDue += l => ui.BeginInvoke(new Action(() => { foreach (var s in l) Notify("Snoozed mail is back", s.Subject ?? "(no subject)", false); }));
             E.FollowUpsDue += l => ui.BeginInvoke(new Action(() => { foreach (var f in l) { var hn = HeldNotes.For(f); FollowNotes.Add(hn[0], hn[1]); } FlushFollowNotes(); if (Main != null) Main.MailChanged(); }));   // 1.5
             Family.Serve("Email", Command);
+            TaskOwner = this; if (!taskHooked) { taskHooked = true; TaskStore.Completed += t => { var me = TaskOwner; if (me != null && !me.quitting) me.ui.BeginInvoke(new Action(() => { if (me.Main != null) Timebox.Finished(me.Main, t); })); }; }   // 2.1: free time booked for a finished task
             if (SafeStart.On) Log("safe mode: " + SafeStart.Why);   // 2.0
             Diag.Attach(this);   // 2.0: the scrubbed diagnostic log (Diag200.cs)
             E.Start();
@@ -166,11 +171,19 @@ namespace HallowEmail
             }
             WriteStatus();
             statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) }; int n = 0;
-            statusTimer.Tick += (s, e) => { if (statusDirty || ++n >= 6) { statusDirty = false; n = 0; WriteStatus(); } }; statusTimer.Start();
+            statusTimer.Tick += (s, e) => { if (statusDirty || ++n >= 6) { if (statusDirty) DueChanged(); statusDirty = false; n = 0; WriteStatus(); } }; statusTimer.Start();
+            DueChanged();   // 2.1: the scheduled task in step with what's waiting
             Welcome.NoteStart(this);   // 2.0: the What's new card after an update (Welcome200.cs)
             if (!trayOnly && !MailSettings.Headless) ShowMain(null);
         }
         public SyncHost Sync;   // 2.0
+        static Controller TaskOwner; static bool taskHooked;   // 2.1
+        // 2.1: the "--due" scheduled task follows what's waiting (Send later, snoozes, follow-ups, repeating email)
+        public void DueChanged()
+        {
+            if (SnapMode) return;
+            ThreadPool.QueueUserWorkItem(_ => { try { var err = DueTask.Sync(P, S, DateTime.Now); if (err != null) Log("due task: " + err); } catch (Exception ex) { Log("due task: " + ex.Message); } });
+        }
         public bool RestartWanted;   // 2.0: "Try normal start" - Program.Main starts a new copy after this one has quit
         public Action RestartOverride;   // tests
         public void Restart() { if (RestartOverride != null) { RestartOverride(); return; } if (SnapMode) return; RestartWanted = true; Quit(); }
@@ -205,6 +218,7 @@ namespace HallowEmail
             try { if (Sync != null) Sync.Stop(); } catch { }   // 2.0
             SafeStart.Healthy();   // 2.0: a normal quit - the next start is a normal one
             try { P.Save(); foreach (var a in P.Accounts) Store.Save(a.Id); } catch { }
+            try { var de = DueTask.Sync(P, S, DateTime.Now); if (de != null) Log("due task: " + de); } catch { }   // 2.1: armed for the next due item while closed
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
             WriteStatus(false);
             if (Main != null) Main.Exiting = true;
@@ -389,6 +403,7 @@ namespace HallowEmail
             d["locked"] = AppLock.Locked; d["lockOn"] = S.LockOn; d["vips"] = Vips.Count(P); d["focused"] = S.Focused; lock (P) { d["sweeps"] = P.Sweeps.Count(x => x.On); d["repeating"] = P.Repeats.Count; d["scheduled"] = P.Repeats.Count + P.Outbox.Count(q => !q.Undoable); }   // 1.9
             d["lastCrash"] = Crash.LastTime() == null ? null : Family.Time(Crash.LastTime().Value);
             d["safeMode"] = SafeStart.On; d["syncOn"] = Sync != null && Sync.On; d["syncState"] = Sync == null ? "off" : Sync.StateWord; d["startPage"] = S.StartPage; d["textSize"] = S.TextSize;   // 2.0
+            lock (P) { d["maskedAddresses"] = P.MaskedAddresses.Count(x => !x.Off); d["blockedSenders"] = P.Blocked.Count; } d["dueTaskArmed"] = DueTask.IsArmed;   // 2.1
             if (MailSettings.TestDir != null) { lock (E.Log) d["log"] = E.Log.ToArray(); d["notifications"] = Notifications; }
             return d;
         }
@@ -414,6 +429,8 @@ namespace HallowEmail
                 case "sync": E.SyncNow(); return "ok";
                 case "sync-now": return Sync == null || !Sync.On ? "error Hallow Email Sync is off" : OnUi(() => { Sync.Now(); return "ok"; });   // 2.0
                 case "lock": return OnUi(() => { if (!S.LockOn) return "error the lock is off"; AppLock.Lock("pipe"); return "ok"; });   // 1.9: lock now (unlocking is only on the lock screen)
+                case "masked-new": return Masks.Request(this, ui, arg);   // 2.1: Hallow Keys asks for a masked address (asks you first)
+                case "due-now": return OnUi(() => { try { Repeats.Tick(E, DateTime.Now); } catch (Exception ex) { Log("repeating email: " + ex.Message); } E.Tick(); DueChanged(); return "ok"; });   // 2.1: the scheduled task found the app running
                 case "quit": new Thread(() => { Thread.Sleep(300); ui.BeginInvoke(new Action(Quit)); }) { IsBackground = true }.Start(); return "ok";
             }
             if (MailSettings.TestDir != null && cmd.StartsWith("test-")) return OnUi(() => TestCommand(cmd, arg));

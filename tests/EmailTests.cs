@@ -35,8 +35,9 @@ namespace HallowEmail.Tests
             Trackers.ShieldRulesDir = Path.Combine(Out, "no-lists");
             Dialogs.AutoAnswer = t => true;
             DefaultApp.Reg = new MemoryRegistry(); DefaultApp.Launch = u => { };   // 1.7: never the real registry or Windows Settings
+            Dkim.Dns = new NoDnsResolver(); AppClipboard.Current = new FakeClipboard210(); DueTask.Scheduler = new MemoryScheduler(null);   // 2.1: never real DNS, the clipboard or Task Scheduler
             foreach (var t in new Action[] { VaultTests, CacheTests, LookTests, PrivacyTests, ShieldListTests, PhishTests, AttachmentTests, DefenderTests, SortTests, ThreadSearchTests,
-                SpamTests, RuleTests, SuggestionTests, ScreenerTests, UnsubTests, CloudflareTests, OAuthTests, NoteTests, ImapTests, AttentionTests, Tests130, Tests140, Tests150, Tests160, Tests170, Tests180, Tests190, PipeTests, () => WebViewTests.Run(Ok, Out), Tests200 })
+                SpamTests, RuleTests, SuggestionTests, ScreenerTests, UnsubTests, CloudflareTests, OAuthTests, NoteTests, ImapTests, AttentionTests, Tests130, Tests140, Tests150, Tests160, Tests170, Tests180, Tests190, PipeTests, () => WebViewTests.Run(Ok, Out), Tests200, Tests210 })
             {
                 if (args.Length > 0 && !args.Contains(t.Method.Name)) continue;   // 1.7: EmailTests.exe Tests170 runs just that group (a quick check while building)
                 try { t(); } catch (Exception e) { Ok(false, t.Method.Name + " threw " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace); }

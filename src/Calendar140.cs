@@ -74,6 +74,8 @@ namespace HallowEmail
         [DataMember] public bool Invite; [DataMember] public List<string> Categories;
         // 1.9: its online meeting (Online190.cs): the join link and provider, and what to ask the server for when saving (teams | meet)
         [DataMember] public string OnlineUrl, OnlineProvider, OnlineRequest;
+        // 2.1: time booked for a task (Timebox, WorkHours210.cs) - kept on this PC; null for every other event
+        [DataMember] public string TaskId;
 
         public DateTime StartWall { get { return Cal.ParseWall(Start); } set { Start = Cal.Wall(value); } }
         public DateTime EndWall { get { var e = Cal.ParseWall(End); var s = StartWall; return e > s ? e : AllDay ? s.AddDays(1) : s.AddHours(1); } set { End = Cal.Wall(value); } }

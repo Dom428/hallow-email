@@ -9,6 +9,8 @@ Start-Sleep -Milliseconds 600
 Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'HallowEmail' -ErrorAction SilentlyContinue
 foreach ($dir in [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop')) { Remove-Item (Join-Path $dir 'Hallow Email.lnk') -ErrorAction SilentlyContinue }
 Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HallowEmail' -Recurse -ErrorAction SilentlyContinue
+# 2.1: the scheduled task that sends Send later mail while the app is closed
+try { & schtasks.exe /Delete /TN "Hallow Email - due mail" /F 2>$null | Out-Null } catch { }
 # 1.7: the default mail app registration (Settings > Apps), if it was made
 Remove-ItemProperty 'HKCU:\Software\RegisteredApplications' -Name 'Hallow Email' -ErrorAction SilentlyContinue
 Remove-Item 'HKCU:\Software\Clients\Mail\Hallow Email' -Recurse -ErrorAction SilentlyContinue

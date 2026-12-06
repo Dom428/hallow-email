@@ -35,7 +35,9 @@ namespace HallowEmail
             { "Wise", new[] { "wise.com" } }, { "Revolut", new[] { "revolut.com" } }, { "Battle.net", new[] { "battle.net", "blizzard.com" } }, { "Xbox", new[] { "xbox.com", "microsoft.com" } },
             { "PlayStation", new[] { "playstation.com", "sony.com" } } };
 
-        public static List<Hint> Check(MailItem m, bool firstTime)
+        public static List<Hint> Check(MailItem m, bool firstTime) { return Check(m, firstTime, null); }
+        // 2.1: own = DKIM / DMARC checked on this PC (Dkim210.cs); the provider's verdict then stays as a second opinion
+        public static List<Hint> Check(MailItem m, bool firstTime, AuthVerdict own)
         {
             var h = new List<Hint>();
             var dom = Domains.Of(m.FromAddr); var reg = Domains.Registrable(dom);
@@ -52,7 +54,16 @@ namespace HallowEmail
             if (look != null) h.Add(new Hint("red", look));
             // 4. what the receiving server checked (Authentication-Results)
             var auth = Auth(m.AuthResults);
-            if (auth.Count > 0)
+            bool ownSays = own != null && (own.Dmarc == "pass" || own.Dmarc == "fail" || own.Dmarc == "none");
+            if (ownSays)   // 2.1: this PC's own check leads; a disagreement is said out loud
+            {
+                var ownLevel = own.Dmarc == "pass" ? "green" : own.Dmarc == "fail" ? (own.Policy == "reject" || own.Policy == "quarantine" || auth.ContainsKey("dmarc") && auth["dmarc"] == "fail" ? "red" : "amber") : "info";
+                h.Add(new Hint(ownLevel, Auth210.Headline(own)));
+                var dis = Auth210.Disagree(own); if (dis != null) h.Add(new Hint("amber", dis));
+                else if (auth.Count > 0) h.Add(new Hint("info", "Second opinion - your provider's checks: " + string.Join(", ", auth.Select(kv => kv.Key.ToUpperInvariant() + " " + kv.Value)) + "."));
+            }
+            else if (own != null && own.Dmarc == "unknown") h.Add(new Hint("info", Auth210.Headline(own)));
+            if (!ownSays && auth.Count > 0)
             {
                 var bad = auth.Where(kv => kv.Value == "fail" || kv.Value == "softfail" || kv.Value == "permerror").Select(kv => kv.Key.ToUpperInvariant() + " " + kv.Value).ToList();
                 if (bad.Count > 0) h.Add(new Hint(auth.ContainsKey("dmarc") && auth["dmarc"] == "fail" ? "red" : "amber", "Your provider's checks failed: " + string.Join(", ", bad) + " - the sender may be faked."));

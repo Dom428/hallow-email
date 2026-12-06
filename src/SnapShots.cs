@@ -26,6 +26,7 @@ namespace HallowEmail
             Invites.LocalZone = TimeZoneInfo.FindSystemTimeZoneById("GMT Standard Time");   // 1.3: invite times shown in a fixed zone
             Cal.Current = CalSnap.Store();   // 1.4: a made-up calendar (before the mail, so the invite card sees it)
             var c = new Controller(true, true, p, store);
+            c.S.DueExplained = true;   // 2.1: the one-time "while closed" card only in its own pictures (Snap210)
             Fill(c);
             // 1.3: the address book from the mail above, a favourite, a second "Sam Lee" to merge, and the starter templates
             Templates.Seed(p); p.Contacts.Clear(); Contacts.Rebuild(p, store);
@@ -87,6 +88,7 @@ namespace HallowEmail
             Snap180.Shots(c, w, F);   // 1.8
             Snap190.Shots(c, w, F);   // 1.9
             Snap200.Shots(c, w, F, dir);   // 2.0
+            Snap210.Shots(c, w, F, dir);   // 2.1
         }
         static string Key(MainWindow w, string sender) { var cv = w.Conversations().FirstOrDefault(x => x.Items.Any(i => (i.FromName ?? "").StartsWith(sender))); return cv == null ? null : cv.Key; }
         static void Open(MainWindow w, string sender)

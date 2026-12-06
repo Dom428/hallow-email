@@ -289,6 +289,7 @@ namespace HallowEmail
             add(t.Done ? "Mark not done" : "Mark complete", () => { s.Complete(tt, !tt.Done); Refresh(); });
             add("Due today", () => { tt.DueDate = Cal.Now.Date; s.Update(tt); Refresh(); });
             add("Due tomorrow", () => { tt.DueDate = Cal.Now.Date.AddDays(1); s.Update(tt); Refresh(); });
+            if (!t.Done && Cal.Current != null) add("Book time on the calendar...", () => Timebox.BookAsk(w, tt));   // 2.1: timeboxing
             add("Delete task", () => Delete(tt));
             row.ContextMenu = menu;
             return row;

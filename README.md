@@ -8,6 +8,39 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 2.1: Block sender and Report phishing, DKIM and DMARC checked by the app, Send later while it's closed, calendar sharing, working hours and timeboxing, and masked addresses for Hallow Keys.**
+- **Block sender** (right-click an email, or the reader's More menu): mail from that address - or everyone at its domain - goes
+  straight to Junk, saying why. The mail already in your inbox from them moves to Junk too.
+  - Where it can, the block is also made **on the server**, so your phone and webmail get it: an inbox rule on Outlook / Microsoft
+    365, a filter on Gmail, and a Sieve rule on servers that use one. That only happens on accounts where you already allowed
+    rules on the server - no new permission is asked. Elsewhere it's "this PC", and Settings says so for each sender.
+  - **Unblock** is on the same menu and in Settings > Blocked senders. Blocked senders go to your other devices through Sync.
+  - Webmail domains (gmail.com, outlook.com...) can't be blocked as a whole.
+- **Report phishing** (same menus): asks first, moves the email to Junk and teaches the spam filter.
+- **DKIM and DMARC checked on this PC**: Hallow Email checks each signature (DKIM, RFC 6376) with the sender's published key, and
+  the sender's policy (DMARC, RFC 7489), itself. The reader says in plain words whether the domain vouches for the email.
+  - Your provider's own verdict is shown as a second opinion, and the reader says when the two disagree.
+  - It never calls mail "fake" just because the check couldn't run (offline, DNS down). Ed25519 signatures are "can't check here".
+  - Answers from DNS are kept for a while, so the same sender isn't looked up again and again.
+- **Send later, snooze, follow-ups and repeating email work while Hallow Email is closed**: when something is due, Windows starts
+  Hallow Email in the background for a moment, with no window, to send it or bring it back.
+  - It uses one scheduled task for your Windows user (no admin rights), only while something is waiting. A one-time card explains
+    it; Settings > Sending turns it off.
+  - Mail more than a day late (the PC was off) is never sent without asking: a card offers **Send it now** or **Open the Outbox**.
+  - If Hallow Email is already open, the background start just hands over to it. Uninstalling removes the task.
+- **Share your calendar** (the calendar's ... menu, or right-click a calendar): give someone **View** or **Edit** access to a Google
+  or Microsoft calendar, see who has it, and remove it. It asks before sharing and before removing; Google or Microsoft emails them.
+  CalDAV calendars say why they can't be shared from here.
+- **Working hours** (Settings > Working hours): the calendar shades the time outside them, Find a time only suggests times inside
+  them, and they can follow Outlook's working hours on a Microsoft account that already allows mailbox settings.
+- **Timeboxing**: **My Day** in the calendar lists today's tasks - drag one onto the week to book time for it, or use **Book time on
+  the calendar...** on a task. **Book focus time** (calendar ... menu) finds the next free stretch. Finishing a task offers to free the
+  time booked for it.
+- **Masked addresses for Hallow Keys**: Hallow Keys can ask for a new masked address while you sign up somewhere. Hallow Email always
+  asks you first, then makes it. Mail sent to a masked address shows **via <site>**, and replies go out from that address.
+  Your addresses lists each one's site, where it came from and how many emails came to it, with Copy, Turn off / Turn on and Delete.
+- No new Google or Microsoft permissions.
+
 **New in 2.0: Hallow Email Sync between your PCs and the phone app, a Today page, Safe start and diagnostics, fast big mailboxes, accessibility, and moving in from other apps.**
 - **Hallow Email Sync** (Settings > Sync): Hallow Email's own data goes between your PCs and the Hallow Email phone app through a
   folder you pick. The suggested folder is OneDrive\Hallow Email Sync, and there is no Hallow server. That data is:
@@ -468,8 +501,30 @@ Windows 11; without it mail is shown as plain text).
   Worked out from the error type and a few well-known server phrases; the server's own text and any mail content are never passed on.
   The same reason shows on Settings > Accounts.
 - Hallow Hub hosts the tray icon (`tray-host`) and shows the new-mail notes (`notify`).
-- **Hallow Keys (later)**: a planned `masked-new <site>` pipe command so Keys can offer a fresh masked address while you sign up
-  somewhere (only after you confirm in Hallow Email). Not in 1.0; Hallow Email never reads Keys' data.
+- 2.1 adds `"maskedAddresses"` (masked addresses turned on - a number), `"blockedSenders"` (a number) and `"dueTaskArmed"` (true
+  while the scheduled task for Send later / snooze is set). Just numbers and a flag: no addresses. 2.1 also adds the pipe command
+  `due-now` (the scheduled task uses it to hand over to a running copy).
+
+### Masked addresses for Hallow Keys (2.1)
+
+Hallow Keys can ask Hallow Email for a fresh masked address while you sign up to a site. The contract:
+
+- Command, on the pipe above: `masked-new <site>`. `<site>` is the site's name or the sign-up page's URL; Hallow Email keeps only the
+  host name (`https://www.shop.example/join` becomes `shop.example`).
+- Hallow Email always shows its own window first: "Make a masked address for <site>?". Nothing is made without a yes. Keys
+  waits for the answer (up to 90 seconds).
+- Success: `ok {"address":"shop.1a2b3c4d@yourdomain.example","site":"shop.example"}` (exit 0 with `--cmd`).
+- Failure: `error <code>` (exit 1), one of:
+  - `bad-site` - no usable site name was given
+  - `not-set-up` - masked addresses aren't set up (no domain or Cloudflare token in Your addresses)
+  - `locked` - the lock screen is up; nothing was asked
+  - `no-window` - Hallow Email couldn't show the question
+  - `busy` - another request is already waiting for an answer
+  - `timeout` - nobody answered in time; nothing was made, and the question never opens late
+  - `declined` - you said no
+  - `cloudflare <words>` - Cloudflare refused; the words say why
+- Keys never sees the Cloudflare token, and Hallow Email never reads Keys' data. The address appears in Your addresses marked
+  "from Hallow Keys", with the site as its note.
 
 ## Build and test
 

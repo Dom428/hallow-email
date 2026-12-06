@@ -54,6 +54,7 @@ namespace HallowEmail
     {
         public class Slot { public double Start, End; public int Col, Cols = 1; }
         public double HourH = 48; public double NowMinute = -1;
+        public List<double[]> Off;   // 2.1: minutes outside working hours (shaded)
         public DayPanel() { Background = Brushes.Transparent; ClipToBounds = true; }
         protected override Size MeasureOverride(Size a)
         {
@@ -75,6 +76,7 @@ namespace HallowEmail
         protected override void OnRender(DrawingContext dc)
         {
             base.OnRender(dc);
+            if (Off != null) { var shade = Ui.R("PanelHi").Clone(); shade.Opacity = 0.55; shade.Freeze(); foreach (var r in Off) dc.DrawRectangle(shade, null, new Rect(0, r[0] / 60 * HourH, ActualWidth, Math.Max(0, (r[1] - r[0]) / 60 * HourH))); }   // 2.1
             var line = new Pen(Ui.R("LineDim"), 1); line.Freeze(); var half = new Pen(Ui.R("LineDim"), 0.5) { DashStyle = new DashStyle(new double[] { 2, 4 }, 0) }; half.Freeze();
             for (int h = 0; h < 24; h++) { dc.DrawLine(line, new Point(0, h * HourH + 0.5), new Point(ActualWidth, h * HourH + 0.5)); dc.DrawLine(half, new Point(0, h * HourH + HourH / 2 + 0.5), new Point(ActualWidth, h * HourH + HourH / 2 + 0.5)); }
             dc.DrawLine(line, new Point(0.5, 0), new Point(0.5, 24 * HourH));
@@ -193,6 +195,9 @@ namespace HallowEmail
             item("Import .ics file...", ImportIcs);
             item("Export shown calendars as .ics...", ExportIcs);
             item("Print / Save as PDF...", () => CalExtras.PrintWindow(w, s, Mode, Day).ShowDialog());   // 1.8
+            item("Book focus time...", () => Timebox.FocusAsk(w));   // 2.1
+            item("Share a calendar...", () => CalShare.Pick(w));   // 2.1
+            item("Working hours...", () => w.Show("settings"));   // 2.1
             item("Sync now", () => { if (CalSync.Current != null) { CalSync.Current.SyncNow(); w.Say("Syncing calendars..."); } });
             item("Calendar accounts...", () => w.Show("settings"));
             m.IsOpen = true;
@@ -235,6 +240,7 @@ namespace HallowEmail
             sp.Children.Add(add);
             var ft = Ui.Ghost("Find a time", () => FindTimeUi.FromCalendar(w, this, Day), "See when people are free and pick a time that suits everyone"); ft.HorizontalAlignment = HorizontalAlignment.Left; ft.Margin = new Thickness(-8, -10, 0, 10); sp.Children.Add(ft);   // 1.7
             sp.Children.Add(Mini());
+            var myDay = Timebox.Tasks(w); if (myDay != null) sp.Children.Add(myDay);   // 2.1: drag today's tasks onto the week
             sp.Children.Add(new Border { Height = 18 });
             sp.Children.Add(Ui.Caps("Calendars")); sp.Children.Add(new Border { Height = 6 });
             var cals = s.Calendars(); var accs = w.c.P.Accounts;
@@ -277,6 +283,7 @@ namespace HallowEmail
                 mi.Click += (o, e) => { lock (s.Lock) cc.Color = hex; s.Save(); Refresh(); }; menu.Items.Add(mi);
             }
             if (c.Local) { var rn = new MenuItem { Header = "Rename..." }; rn.Click += (o, e) => { var n = Dialogs.Ask(w, "Rename calendar", null, cc.Name); if (!string.IsNullOrWhiteSpace(n)) { lock (s.Lock) cc.Name = n.Trim(); s.Save(); Refresh(); } }; menu.Items.Add(rn); }
+            if (!c.Shared) { menu.Items.Add(new Separator()); var sh = new MenuItem { Header = "Share..." }; sh.Click += (o, e) => CalShare.Open(w, cc); menu.Items.Add(sh); }   // 2.1
             dp.ContextMenu = menu;
             return dp;
         }
@@ -417,6 +424,7 @@ namespace HallowEmail
                     else if (SelectedKey != null) { SelectedKey = null; Refresh(); }
                 };
                 p.ToolTip = null;
+                p.Off = WorkHours.OffRanges(d); Timebox.Drop(p, dd, this, w);   // 2.1: working hours shaded, tasks dropped here get booked
                 Grid.SetColumn(p, i + 1); grid.Children.Add(p); panels.Add(p);
             }
             var sv = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Visible, Content = grid, Focusable = false };
