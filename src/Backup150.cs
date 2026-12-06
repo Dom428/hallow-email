@@ -318,9 +318,10 @@ namespace HallowEmail
             var ok = Ui.Btn("Next...", () => { if (acc.SelectedItem == null || fold.SelectedItem == null) return; r = Tuple.Create((Account)((ComboBoxItem)acc.SelectedItem).Tag, (string)((ComboBoxItem)fold.SelectedItem).Tag); win.Close(); }, true); ok.Margin = new Thickness(0); row.Children.Add(ok);
             sp.Children.Add(row); win.ShowDialog(); return r;
         }
-        static void Run(MainWindow w, BackupJob j, Func<Action, string> work, Func<string> done)
+        internal static void Run(MainWindow w, BackupJob j, Func<Action, string> work, Func<string> done, bool wait = false)   // 2.0: Moving in uses it too (wait: tests)
         {
             Backup.Current = j; var ui = w.Dispatcher;
+            if (wait) { string e; try { e = work(null); } catch (Exception x) { e = x.Message; } j.Error = e; j.Result = e == "stopped" ? j.What + " - stopped after " + j.Done + "." : e != null ? j.What + " - stopped: " + e : done(); j.Finished = true; w.Say(j.Result); return; }
             new Thread(() =>
             {
                 string err; try { err = work(null); } catch (Exception x) { err = x.Message; }

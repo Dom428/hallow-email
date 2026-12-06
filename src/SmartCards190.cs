@@ -475,7 +475,7 @@ namespace HallowEmail
         // the reader's cards (not the ones you hid)
         public static List<FrameworkElement> ForReader(MainWindow w, MailItem m, BodyView v, Action changed)
         {
-            var l = new List<FrameworkElement>(); List<SmartCard> cards;
+            var l = new List<FrameworkElement>(); List<SmartCard> cards; if (SafeStart.On) return l;   // 2.0: no smart cards in Safe mode
             try { cards = For(w.c, m, v); } catch { return l; }
             foreach (var c in cards) { bool hidden; lock (w.c.P) hidden = w.c.P.CardsDismissed.Contains(c.Id); if (!hidden) l.Add(Card(w, c, changed)); }
             return l;
@@ -484,7 +484,7 @@ namespace HallowEmail
         // ---------------- Deliveries & trips: upcoming ones from the mail on this PC (the last 120 days)
         public static List<SmartCard> Upcoming(Controller c, DateTime now, int maxRead = 400)
         {
-            var since = now.AddDays(-120); var l = new List<SmartCard>(); int read = 0;
+            var since = now.AddDays(-120); var l = new List<SmartCard>(); int read = 0; if (SafeStart.On) return l;   // 2.0
             foreach (var m in c.Store.All().Where(i => i.When >= since).OrderByDescending(i => i.When))
             {
                 bool cached; lock (c.P) cached = c.P.Cards.ContainsKey(m.Key);

@@ -1,7 +1,24 @@
-HALLOW EMAIL 1.9 - a private desktop email client, Hallow style
+HALLOW EMAIL 2.0 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 2.0
+- Hallow Email Sync (Settings > Sync): your VIPs, rules, sweeps, Quick Steps, saved searches, signatures, templates,
+  learned contacts, snoozes, follow-ups and more go between your PCs and the phone app through a folder you pick
+  (OneDrive suggested). End-to-end encrypted; a new device joins with a QR code or 12 words. Never passwords or mail.
+- A Today page: meetings with Join, tasks due, follow-ups, deliveries, VIP mail and snoozes - it can be your home view.
+- Safe start: if Hallow Email can't start twice in a row it starts in Safe mode and shows what went wrong.
+  Settings > Diagnostics tests each account's connection step by step, keeps an optional scrubbed log, and can
+  rebuild the cache or reset the look (both with Undo).
+- Big mailboxes stay quick: 50,000 messages open in about a second; search uses an index.
+- Accessibility: screen-reader names everywhere, F6 between panes, ? for keyboard shortcuts, text size 90-150%
+  (Ctrl+Plus / Minus / 0), Windows high contrast.
+- Moving in (Settings > Moving in): contacts from Outlook / Google CSV or vCard, mail from Thunderbird or folders of
+  .eml files (Windows Live Mail), and Outlook signatures - you see what's in them first (contacts and
+  signatures can be undone).
+- A What's new card after updates; Settings > About has the version history and keyboard shortcuts.
+- No new Google or Microsoft permissions.
 
 WHAT'S NEW IN 1.9
 - Smart cards: deliveries, flights, stays, bookings and bills get a card from what the email itself says (nothing is looked

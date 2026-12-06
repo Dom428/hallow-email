@@ -138,7 +138,7 @@ namespace HallowEmail
         static int ticks; static bool running; public static int StartDelay = 60;
         public static void Tick(Controller c)
         {
-            ticks++; if (running || c.SnapMode || c.E.Offline) return;
+            ticks++; if (running || c.SnapMode || c.E.Offline || SafeStart.On) return;   // 2.0: no sweeps in Safe mode
             List<Sweep> due = null; var now = DateTime.Now;
             lock (c.P)
             {

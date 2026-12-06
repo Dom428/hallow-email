@@ -455,7 +455,7 @@ namespace HallowEmail
             this.c = c;
             var s = new TaskStore(path ?? Path.Combine(MailSettings.Dir, "tasks.bin")); TaskStore.Current = s;
             s.Changed += () => ui.BeginInvoke(new Action(() => { if (c.Main != null) c.Main.TasksChanged(); }));
-            var sync = new TaskSync(s, () => { lock (c.P) return c.P.Accounts.ToList(); }, c.Log); TaskSync.Current = sync; sync.Start();
+            var sync = new TaskSync(s, () => { lock (c.P) return c.P.Accounts.ToList(); }, c.Log); TaskSync.Current = sync; if (!SafeStart.On) sync.Start();   // 2.0: not in Safe mode
             t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) }; t.Tick += (o, e) => Tick(); t.Start();
             ui.BeginInvoke(new Action(Tick), DispatcherPriority.ApplicationIdle);
         }

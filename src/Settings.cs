@@ -49,7 +49,12 @@ namespace HallowEmail
         [DataMember] public bool Focused = true; [DataMember] public bool NotifyVipOnly; [DataMember] public string ReadVoice; [DataMember] public int ReadRate;
         [DataMember] public bool LockOn = true; [DataMember] public int LockMinutes = 15; [DataMember] public bool LockWithWindows = true; [DataMember] public bool LockOnMinimise; [DataMember] public bool LockExplained;
 
-        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "hallow"; NotifyPeople = true; UndoSeconds = 10; SpamFilter = true; ReadingPane = "right"; Density = "comfortable"; Conversations = true; SpellCheck = true; ReadReceipts = "ask"; ReplyNotes = true; BirthdaysOn = true; MergeSeconds = 5; ServerSearch = true; Focused = true; LockOn = true; LockMinutes = 15; LockWithWindows = true; }
+        // 2.0: the home view ("inbox" or "today", Today200.cs), text size in % (90-150, A11y200.cs), whether Hallow Email Sync carries the look too
+        // (Sync200.cs), the scrubbed diagnostic log (Diag200.cs), the What's new card that was dismissed and the version that last ran (Welcome200.cs)
+        [DataMember] public string StartPage = "inbox"; [DataMember] public int TextSize = 100; [DataMember] public bool SyncLook; [DataMember] public bool DiagLog;
+        [DataMember] public string WhatsNewSeen; [DataMember] public string LastVersion;
+
+        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "hallow"; NotifyPeople = true; UndoSeconds = 10; SpamFilter = true; ReadingPane = "right"; Density = "comfortable"; Conversations = true; SpellCheck = true; ReadReceipts = "ask"; ReplyNotes = true; BirthdaysOn = true; MergeSeconds = 5; ServerSearch = true; Focused = true; LockOn = true; LockMinutes = 15; LockWithWindows = true; StartPage = "inbox"; TextSize = 100; }
 
         public static MailSettings Load()
         {
@@ -74,6 +79,7 @@ namespace HallowEmail
             if (ReadReceipts != "always" && ReadReceipts != "never") ReadReceipts = "ask";
             MergeSeconds = Math.Max(1, Math.Min(600, MergeSeconds));   // 1.8
             if (LockMinutes != 0 && LockMinutes != 1 && LockMinutes != 5 && LockMinutes != 30) LockMinutes = 15; ReadRate = Math.Max(-10, Math.Min(10, ReadRate));   // 1.9
+            if (StartPage != "today") StartPage = "inbox"; TextSize = TextSize <= 0 ? 100 : Math.Max(90, Math.Min(150, TextSize));   // 2.0
         }
         static readonly object saveLock = new object();
         public void Save()

@@ -1107,7 +1107,7 @@ namespace HallowEmail
             var s = new CalStore(Path.Combine(MailSettings.Dir, "calendar.bin")); Cal.Current = s;
             s.Changed += () => ui.BeginInvoke(new Action(() => { if (c.Main != null) c.Main.CalendarChanged(); }));
             CalInvites.Noted = text => ui.BeginInvoke(new Action(() => c.Say("Calendar: " + text)));
-            var sync = new CalSync(s, () => { lock (c.P) return c.P.Accounts.ToList(); }, c.Log); CalSync.Current = sync; sync.Start();
+            var sync = new CalSync(s, () => { lock (c.P) return c.P.Accounts.ToList(); }, c.Log); CalSync.Current = sync; if (!SafeStart.On) sync.Start();   // 2.0: not in Safe mode
             t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) }; t.Tick += (o, e) => Tick(); t.Start();
             ui.BeginInvoke(new Action(Tick), DispatcherPriority.ApplicationIdle);
         }

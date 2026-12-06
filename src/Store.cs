@@ -50,9 +50,11 @@ namespace HallowEmail
         [DataMember] public string RemoteId;      // 1.7: the Microsoft Graph message id (Graph accounts)
         [DataMember] public ulong GmId; [DataMember] public List<string> GmLabels;   // 1.7: Gmail's X-GM-MSGID and X-GM-LABELS (the same message in several label folders)
         [DataMember] public string Dnt;           // 1.6: the sender asked for a read receipt (Disposition-Notification-To), to this address
-        public DateTime Sort { get { DateTime b; return Back != null && DateTime.TryParse(Back, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out b) && b > When ? b : When; } }
+        public DateTime Sort { get { var s = Back; if (s == null) return When; if (!ReferenceEquals(s, backOf)) { DateTime d; backVal = DateTime.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d) ? d : DateTime.MinValue; backOf = s; } return backVal > When ? backVal : When; } }
+        string backOf; DateTime backVal;   // 2.0: Back read once too (not saved)
         public string Key { get { return Account + "|" + Folder + "|" + UidValidity + "|" + Uid; } }
-        public DateTime When { get { DateTime d; return DateTime.TryParse(Date, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d) ? d : DateTime.MinValue; } }
+        public DateTime When { get { var s = Date; if (!ReferenceEquals(s, whenOf)) { DateTime d; whenVal = DateTime.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d) ? d : DateTime.MinValue; whenOf = s; } return whenVal; } }
+        string whenOf; DateTime whenVal;   // 2.0: Date read once, not on every comparison while 100k messages sort (not saved)
         public string Sender { get { return string.IsNullOrEmpty(FromName) ? FromAddr : FromName; } }
         public string Domain { get { var a = FromAddr ?? ""; var i = a.LastIndexOf('@'); return i < 0 ? "" : a.Substring(i + 1).ToLowerInvariant(); } }
     }
@@ -72,6 +74,8 @@ namespace HallowEmail
         public readonly string Dir; readonly Dictionary<string, MailIndex> idx = new Dictionary<string, MailIndex>();
         public readonly object Lock = new object();
         public bool Memory;   // --snap: nothing touches the disk
+        readonly Dictionary<string, MailItem> byKey = new Dictionary<string, MailItem>();   // 2.0: finding a message by its key without walking the whole cache
+        public SearchIndex Words;   // 2.0: the incremental search index (Speed200.cs), when this store has one
         public MailStore(string dir) { Dir = dir; }
         string AccDir(string acc) { return Path.Combine(Dir, Safe(acc)); }
         static string Safe(string s) { return Regex.Replace(s ?? "x", "[^A-Za-z0-9_-]", "_"); }
@@ -85,7 +89,10 @@ namespace HallowEmail
                 try { if (!Memory) m = Json.Read<MailIndex>(Vault.ReadFile(Path.Combine(AccDir(acc), "index.bin"))); } catch { m = null; }   // damaged = start again (the server has the mail)
                 if (m == null) m = new MailIndex();
                 if (m.Folders == null) m.Folders = new List<FolderInfo>(); if (m.Items == null) m.Items = new List<MailItem>();
-                idx[acc] = m; return m;
+                m.Items.RemoveAll(i => i == null);
+                idx[acc] = m; foreach (var it in m.Items) byKey[it.Key] = it;
+                if (Words != null) Words.AddAll(m.Items);
+                return m;
             }
         }
         public void Save(string acc)
@@ -96,19 +103,49 @@ namespace HallowEmail
         }
         public List<MailItem> All() { lock (Lock) return idx.Values.SelectMany(m => m.Items).ToList(); }
         public List<MailItem> Items(string acc) { lock (Lock) return Index(acc).Items.ToList(); }
-        public MailItem Find(string key) { lock (Lock) return idx.Values.SelectMany(m => m.Items).FirstOrDefault(i => i.Key == key); }
+        public MailItem Find(string key)
+        {
+            if (key == null) return null;
+            lock (Lock)
+            {
+                MailItem hit; MailIndex m;
+                if (byKey.TryGetValue(key, out hit) && hit.Key == key && idx.TryGetValue(hit.Account ?? "", out m) && m.Items.Contains(hit)) return hit;   // 2.0: by key (still in its list)
+                hit = idx.Values.SelectMany(x => x.Items).FirstOrDefault(i => i.Key == key);   // something changed the lists directly: walk them, as 1.x did
+                if (hit != null) byKey[key] = hit;
+                return hit;
+            }
+        }
+        // 2.0: a dictionary of keys instead of comparing every message's key - adding mail to a 100k-message cache stays quick
         public void Put(MailItem it)
         {
             lock (Lock)
             {
-                var m = Index(it.Account); var k = it.Key;
-                var old = m.Items.FindIndex(x => x.Key == k);
-                if (old >= 0) m.Items[old] = it; else m.Items.Add(it);
+                var m = Index(it.Account); var k = it.Key; MailItem old;
+                int at = byKey.TryGetValue(k, out old) && old.Key == k ? m.Items.IndexOf(old) : -1;
+                if (at < 0) at = m.Items.IndexOf(it);   // the same message, changed in place (moved, new uid)
+                if (at >= 0) m.Items[at] = it; else m.Items.Add(it);
+                byKey[k] = it;
+                if (Words != null) Words.Update(it);
             }
         }
-        public void Remove(string acc, Func<MailItem, bool> which) { lock (Lock) Index(acc).Items.RemoveAll(x => which(x)); }
+        public void Remove(string acc, Func<MailItem, bool> which)
+        {
+            lock (Lock)
+            {
+                var l = Index(acc).Items; var gone = l.Where(x => which(x)).ToList(); if (gone.Count == 0) return;
+                var set = new HashSet<MailItem>(gone); l.RemoveAll(set.Contains);
+                foreach (var g in gone) { MailItem h; var k = g.Key; if (byKey.TryGetValue(k, out h) && ReferenceEquals(h, g)) byKey.Remove(k); if (Words != null) Words.Drop(k); }
+            }
+        }
+        // 2.0: let go of an account's index in memory (the cache folder stays) - Rebuild cache moves the folder aside first (Diag200.cs)
+        public void Unload(string acc)
+        {
+            lock (Lock) { MailIndex m; if (!idx.TryGetValue(acc, out m)) return; foreach (var i in m.Items) { byKey.Remove(i.Key); if (Words != null) Words.Drop(i.Key); } idx.Remove(acc); }
+        }
+        public string AccountDir(string acc) { return AccDir(acc); }
         public void Forget(string acc)
         {
+            Unload(acc);
             lock (Lock) idx.Remove(acc);
             if (!Memory) try { if (Directory.Exists(AccDir(acc))) Directory.Delete(AccDir(acc), true); } catch { }
         }
@@ -133,8 +170,10 @@ namespace HallowEmail
         public static List<MailItem> Search(IEnumerable<MailItem> items, string query, Profile p)
         {
             var words = Tokens(query ?? ""); var r = new List<MailItem>();
+            var narrow = SearchIndex.Current == null ? null : SearchIndex.Current.Candidates(words);   // 2.0: the search index answers "which messages could match" first
             foreach (var it in items)
             {
+                if (narrow != null && !narrow.Contains(it.Key)) continue;
                 bool ok = true;
                 foreach (var w in words)
                 {

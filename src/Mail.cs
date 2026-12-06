@@ -119,7 +119,7 @@ namespace HallowEmail
             P = p; S = s; Store = store;
             if (P.Bayes == null) { P.Bayes = Spam.Seeded(); }
         }
-        public void Note(string s) { lock (Log) { Log.Add(DateTime.Now.ToString("HH:mm:ss") + " " + s); if (Log.Count > 200) Log.RemoveAt(0); } }
+        public void Note(string s) { lock (Log) { Log.Add(DateTime.Now.ToString("HH:mm:ss") + " " + s); if (Log.Count > 200) Log.RemoveAt(0); } Diag.Line(s); }   // 2.0: and the scrubbed diagnostic log, when it's on
         public void Fire() { var h = Changed; if (h != null) try { h(); } catch { } }
         internal void FireNew(List<MailItem> l) { var h = NewMail; if (h != null && l.Count > 0) try { h(l); } catch { } }
 
@@ -181,7 +181,7 @@ namespace HallowEmail
             }
             if (!plan.ToJunk && f.Role == "inbox")
             {
-                foreach (var r in Rules.For(m, P))
+                foreach (var r in SafeStart.On ? new List<Rule>() : Rules.For(m, P))   // 2.0: no rules in Safe mode
                 {
                     r.Hits++; var srv = ServerRules.Done(r);   // 1.8: what the server already does for this rule is skipped here
                     if (!string.IsNullOrEmpty(r.MoveTo) && !srv.Contains("move")) plan.MoveTo = r.MoveTo;
@@ -189,7 +189,7 @@ namespace HallowEmail
                     if (!string.IsNullOrEmpty(r.Category)) m.Category = r.Category;
                     if (!srv.Contains("read")) plan.MarkRead |= r.MarkRead; if (!srv.Contains("star")) plan.Star |= r.Star; if (!srv.Contains("archive")) plan.Archive |= r.SkipInbox; plan.Notify |= r.Notify; if (!srv.Contains("delete")) plan.Trash |= r.Delete;
                 }
-                Hooks190(m, plan);   // 1.9: ignored conversations, sweeps
+                if (!SafeStart.On) Hooks190(m, plan);   // 1.9: ignored conversations, sweeps (2.0: not in Safe mode)
                 lock (P)
                 {
                     if (P.ScreenerNo.Contains(addr)) { plan.Archive = true; m.Screened = false; }

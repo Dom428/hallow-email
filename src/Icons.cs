@@ -59,7 +59,10 @@ namespace HallowEmail
             { "Search options", "sliders" }, { "Search the server", "magnifying-glass" }, { "Categorize", "tag" }, { "Print / Save as PDF...", "print" },
             // 1.9
             { "Hide this card", "xmark" }, { "Close read aloud", "xmark" }, { "Add to calendar", "calendar" }, { "Make a task", "list-check" }, { "Make VIP", "crown" }, { "VIP", "crown" }, { "Remove from VIPs", "crown" },
-            { "Move to Other", "inbox" }, { "Move to Focused", "inbox" }, { "Sweep...", "broom" }, { "Run sweeps now", "broom" }, { "Undo last run", "rotate-left" }, { "Ignore conversation...", "eye-slash" }, { "Stop ignoring", "eye" },
+            { "Set up sync...", "cloud" }, { "Sync...", "cloud" }, { "Add another device...", "phone" }, { "Rotate key...", "key" }, { "Join this sync...", "cloud" },
+            { "Keyboard shortcuts", "keyboard" }, { "Diagnostics...", "gauge" }, { "Test connection", "gauge" }, { "Rebuild cache...", "rotate-left" }, { "Reset look...", "rotate-left" }, { "Show what went wrong", "eye" }, { "Copy report", "copy" }, { "Try normal start", "arrows-rotate" },
+            { "Import contacts...", "users" }, { "Import a Thunderbird profile...", "download" }, { "Import .eml folders...", "download" }, { "Import Outlook signatures...", "font" }, { "Version history", "list-check" }, { "What's new", "lightbulb" },
+            { "Open inbox", "inbox" }, { "Move to Other", "inbox" }, { "Move to Focused", "inbox" }, { "Sweep...", "broom" }, { "Run sweeps now", "broom" }, { "Undo last run", "rotate-left" }, { "Ignore conversation...", "eye-slash" }, { "Stop ignoring", "eye" },
             { "Repeat...", "arrows-rotate" }, { "Skip next", "chevron-right" }, { "Stop repeating", "stop" }, { "Read aloud", "volume" }, { "Play", "play" }, 
             { "Focus reading", "book-open" }, { "Exit focus", "xmark" }, { "Lock now", "lock" }, { "Unlock with Windows Hello", "lock" }, { "Use my Windows password", "key" }, { "Unlock with my Windows password", "key" },
             { "Signatures...", "font" }, { "New signature", "plus" }, { "Import from HTML...", "download" }, { "Add picture...", "image" }, { "Scheduled", "hourglass-half" },
@@ -87,6 +90,14 @@ namespace HallowEmail
             { "broom", "M0 0L0 0M512 512L512 512M392 24l56 32-112 184-56-32zM248 216l104 64-24 56H136zM120 352h224l-24 128H40z" },
             { "book-open", "M0 0L0 0M512 512L512 512M16 96c80-32 160-32 224 16v336c-64-48-144-48-224-16zM496 96c-80-32-160-32-224 16v336c64-48 144-48 224-16z" },
         };
+        // 2.0 (drawn here too)
+        static readonly Dictionary<string, string> Own200 = new Dictionary<string, string> {
+            { "sun", "M0 0L0 0M512 512L512 512M256 160a96 96 0 1 1 0 192a96 96 0 1 1 0-192zM240 16h32v88h-32zM240 408h32v88h-32zM16 240h88v32H16zM408 240h88v32h-88zM83 106l23-23 62 62-23 23zM344 367l23-23 62 62-23 23zM83 406l62-62 23 23-62 62zM344 145l62-62 23 23-62 62z" },
+            { "keyboard", "F0 M0 0L0 0M512 512L512 512M32 112h448c17.7 0 32 14.3 32 32v224c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32V144c0-17.7 14.3-32 32-32zM64 160v48h48v-48zM144 160v48h48v-48zM224 160v48h48v-48zM304 160v48h48v-48zM384 160v48h64v-48zM64 240v48h48v-48zM144 240v48h48v-48zM224 240v48h48v-48zM304 240v48h48v-48zM384 240v48h64v-48zM128 320v40h256v-40z" },
+            { "phone", "F0 M0 0L0 0M512 512L512 512M160 16h192c26.5 0 48 21.5 48 48v384c0 26.5-21.5 48-48 48H160c-26.5 0-48-21.5-48-48V64c0-26.5 21.5-48 48-48zM160 80v320h192V80zM232 424h48v32h-48z" },
+            { "laptop", "F0 M0 0L0 0M512 512L512 512M96 80h320c17.7 0 32 14.3 32 32v224H64V112c0-17.7 14.3-32 32-32zM112 128v176h288V128zM0 368h512v32c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32z" },
+            { "gauge", "F0 M0 0L0 0M512 512L512 512M256 64C123.5 64 16 171.5 16 304c0 49 14.7 94.6 40 132.6h400C481.3 398.6 496 353 496 304 496 171.5 388.5 64 256 64zM256 128c97.2 0 176 78.8 176 176 0 27-6.1 52.6-17 75.5H98.9C88 356.6 80 331 80 304c0-97.2 78.8-176 176-176zM243 312l-60-124 28-14 69 120a32 32 0 1 1-37 18z" }
+        };
         static readonly string[][] Prefixes = { new[] { "Update to", "download" }, new[] { "Open ", "globe" }, new[] { "Join", "video" } };
         public static string ForLabel(string label)
         {
@@ -102,7 +113,7 @@ namespace HallowEmail
             Geometry g;
             if (!cache.TryGetValue(name, out g))
             {
-                string d; if (!Data.TryGetValue(name, out d) && !Own.TryGetValue(name, out d)) return null;
+                string d; if (!Data.TryGetValue(name, out d) && !Own.TryGetValue(name, out d) && !Own200.TryGetValue(name, out d)) return null;
                 g = Geometry.Parse(d); g.Freeze(); cache[name] = g;
             }
             return g;

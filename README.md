@@ -8,6 +8,65 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 2.0: Hallow Email Sync between your PCs and the phone app, a Today page, Safe start and diagnostics, fast big mailboxes, accessibility, and moving in from other apps.**
+- **Hallow Email Sync** (Settings > Sync): Hallow Email's own data goes between your PCs and the Hallow Email phone app through a
+  folder you pick. The suggested folder is OneDrive\Hallow Email Sync, and there is no Hallow server. That data is:
+  - VIPs and Focused / Other teaching
+  - colour categories, rules, sweeps, Quick Steps and saved searches
+  - signatures, templates, learned contacts and groups
+  - snoozes, follow-ups and ignored conversations
+  - card dismissals, image permissions and trusted senders
+  - the look, if you want it too
+
+  **Never passwords or mail.**
+  - **Encryption:** everything in the folder is end-to-end encrypted (AES-256-GCM) with a key only your devices know. A new device
+    joins by **scanning a QR code** (phone) or **typing 12 words** (PC).
+  - **Conflicts:** each change is kept per field, so two devices editing different things never clash. For the same field, the
+    newest change wins. OneDrive's conflict copies and half-downloaded files are handled.
+  - **Sync...** lists your devices. From there you can **Remove** a lost one, **Add another device**, **Rotate key** (the other
+    devices then ask for the new words) and **Turn off**.
+  - **Safe for existing data:** joining never overwrites what the folder already has with this PC's older copies.
+  - The format is a written contract for the phone app (EMAIL-SYNC-CONTRACT.md), with test vectors.
+- **Today page** (it can be your home view: Settings > Home and readability > Start on Today):
+  - A greeting, then today's meetings with **Join**, tasks due or overdue (tick them off there), follow-ups that came back,
+    deliveries arriving, unread VIP mail and snoozed mail coming back today.
+  - Every row opens what it's about. Nothing shows while the lock screen is up.
+- **Safe start**: if Hallow Email doesn't finish starting twice in a row, it starts in **Safe mode**.
+  - Paused in Safe mode: sync, calendar / tasks / contacts sync, rules, sweeps and smart cards. Your mail is still there and new
+    mail still arrives.
+  - A calm banner offers **Show what went wrong**, **Try normal start** and **Copy report** (scrubbed of names and addresses).
+  - `HallowEmail.exe --safe` asks for Safe mode.
+- **Diagnostics** (Settings > Diagnostics):
+  - **Test connection** checks each account step by step in plain words: finding the server, the secure connection, signing in,
+    instant new mail, sending. Nothing is sent.
+  - An optional **diagnostic log** is scrubbed of addresses, names and passwords and capped at 2 MB.
+  - **Rebuild cache...** fetches the cache again; the old one is kept aside until it finishes, and the rebuild can be undone.
+  - **Reset look...** goes back to the default look and can be undone.
+- **Big mailboxes stay quick**:
+  - The message list and folder list only draw what's on screen.
+  - Search uses a word index built in the background. Until it's ready, search reads everything, so it never misses mail.
+  - Measured with 50,000 messages: the cache loads in about 0.75 s and the inbox is drawn and usable in about 1.1 s (test budget
+    3 s). The real app starts with them in about 1.5 s (budget 15 s).
+- **Accessibility**:
+  - Every button, box and row has a name for screen readers, and message rows read as one sentence.
+  - **F6** moves between the folder list, the message list and the reader, and **?** shows all keyboard shortcuts.
+  - Every control shows a focus ring when you Tab to it.
+  - **Text size** 90-150% (Ctrl+Plus / Minus / 0), multiplied by Windows' own text size.
+  - **Windows high contrast** uses the system's colours.
+  - Screen readers hear "Sent", the Undo send countdown and the number of new messages (never who they're from).
+- **Moving in** (Settings > Moving in). You pick the files and see what's in them first. Added contacts and signatures can be undone straight away.
+  - **Contacts** from Outlook or Google CSV files and vCards. Contacts you already have keep their names; only missing details are added.
+  - **Mail** from a Thunderbird profile, or from folders of .eml files (Windows Live Mail and others), into folders On this PC or
+    a server folder. Duplicates are skipped and you can stop part way.
+  - **Outlook signatures**, with their pictures.
+- **What's new** card after an update. **Settings > About** has What's new (every version back to 1.0) and Keyboard shortcuts.
+- Light and dark mode throughout. No new Google or Microsoft permissions.
+
+| | |
+|---|---|
+| ![The Today page (made-up data)](docs/today.png) | ![Adding the phone: the QR code and the 12 words (a made-up key), light mode](docs/sync-words-light.png) |
+| ![Safe mode after two unfinished starts](docs/safe-mode.png) | ![Moving in: mail from a Thunderbird profile](docs/import-mail.png) |
+
 **New in 1.9: smart cards for deliveries and trips, online meetings, VIPs and Focused, Sweep, ignore, repeating emails, read aloud, signatures and a lock screen.** 1.9 includes the 1.8.1 fix (the start-up crash after updating from an older version).
 - **Smart cards**: shipping, flight, hotel, event, restaurant, car hire and bill emails get a card above the message - read offline
   from the schema.org data the sender put in the email (JSON-LD or microdata), or a tracking number whose carrier is named in the
@@ -450,6 +509,14 @@ opaque signed-data, a changed message, no certificate, remembered senders); the 
 (every key, Undo, the Windows page it opens, Uninstall.ps1); the full offline copy (3 months / everything, Pause / Resume, search,
 the encrypted cache); and Gmail labels on a stand-in X-GM-EXT-1 server (All Mail, one entry per message, add / remove labels,
 archive keeping them). `EmailTests.exe Tests170` runs just one group.
+2.0 adds 245 checks (`EmailTests.exe Tests200`):
+- AES-GCM against the NIST vectors, HKDF, the 12 words and their checksum, and the QR encoder read back by an independent decoder (versions 1-10, all 8 masks).
+- The sync contract's test vectors byte for byte.
+- Two and three devices sharing a folder: per-field merges, deletions, joining, conflict copies, half-written files, parking, compaction, Rotate key, Remove device and the look.
+- The Today page, Safe start (crashed starts counted by the **real exe headless**, and `--safe`), Diagnostics on the stand-in servers, Moving in (CSV, vCard, Thunderbird mbox, .eml folders, Outlook signatures, Undo), accessibility (names, focus rings, text size, high contrast, announcements) and the What's new card.
+- Start-up with **1.8, 1.9 and 2.0 profile / settings / sync files** in the real exe.
+- Speed with 50,000 made-up messages, with budgets in `testsTests200Ui.cs`: `SpeedBudgetMs` = 3000 for the inbox drawn and usable after loading the cache (measured about 1.1 s), and `ExeStartBudgetMs` = 15000 for the real exe starting with them headless (measured about 1.5 s).
+
 `HallowEmail.exe --snap <folder>` renders every window in dark and light with made-up mailboxes.
 
 Font Awesome Free icons (CC BY 4.0). MailKit and MimeKit by Jeffrey Stedfast / .NET Foundation (MIT).

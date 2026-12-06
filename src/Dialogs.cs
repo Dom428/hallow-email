@@ -16,6 +16,7 @@ namespace HallowEmail
             var w = new Window(); Ui.Dress(w, title, width);
             w.ResizeMode = ResizeMode.NoResize; w.ShowInTaskbar = false;
             if (owner != null && owner.IsVisible) { w.Owner = owner; w.WindowStartupLocation = WindowStartupLocation.CenterOwner; } else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            w.Loaded += (s, e) => { A11y.Name(w.Content); A11y.ApplyScale(w.Content as FrameworkElement, A11y.Settings); };   // 2.0: names for screen readers, the focus ring, text size
             return w;
         }
         static StackPanel Body(Window w) { var sp = new StackPanel { Margin = new Thickness(22, 18, 22, 18) }; w.Content = sp; return sp; }

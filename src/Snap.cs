@@ -16,6 +16,7 @@ namespace HallowEmail
         public static void Save(Window win, string path, double width, double height)
         {
             var c = win.Content as UIElement; win.Content = null;
+            A11y.Name(c);   // 2.0: what a screen reader would hear (the tests check every control has a name)
             var host = new System.Windows.Controls.Border { Background = win.Background, Child = c, Width = width };
             if (height > 0) host.Height = height;
             TextElement.SetForeground(host, win.Foreground); TextElement.SetFontFamily(host, win.FontFamily); TextElement.SetFontSize(host, win.FontSize);

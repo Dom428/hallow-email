@@ -63,7 +63,7 @@ namespace HallowEmail.Tests
             var sd = c.StatusData(true);
             Ok(sd.ContainsKey("locked") && sd.ContainsKey("lockOn") && sd.ContainsKey("vips") && sd.ContainsKey("focused") && sd.ContainsKey("sweeps") && sd.ContainsKey("repeating") && sd.ContainsKey("scheduled"), "1.9 status: locked, lockOn, vips, focused, sweeps, repeating, scheduled");
             Ok(sd.ContainsKey("mailMergePending") && sd.ContainsKey("outbox") && sd.ContainsKey("accounts"), "1.9 status: the older fields are still there");
-            Eq("1.9", Program.Version, "1.9 version");
+            Ok(new Version(Program.Version) >= new Version("1.9"), "1.9 version (1.9 or later)");
             var fv = FileVersionInfo.GetVersionInfo(typeof(Program).Assembly.Location).FileVersion;
             Ok(new Version(Program.Version) >= new Version("1.9") && (fv == null || fv.StartsWith(Program.Version + ".") || fv == "0.0.0.0"), "1.9 version: the file version matches (" + fv + ")");
         }

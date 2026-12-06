@@ -31,6 +31,7 @@ namespace HallowEmail
             switch (page)
             {
                 case "settings": return Settings(w);
+                case "today": return TodayPage.Build(w);   // 2.0 (Today200.cs)
                 case "rules": return RulesPage(w);
                 case "unsubscribe": return Unsub(w);
                 case "masked": return Masked(w);
@@ -47,6 +48,13 @@ namespace HallowEmail
         }
 
         // ---------------- settings
+        static FrameworkElement AboutRow(MainWindow w)
+        {
+            var r = new WrapPanel { Margin = new Thickness(-10, 0, 0, 6) };
+            r.Children.Add(Ui.Ghost("What's new", () => Welcome.HistoryWindow(w).ShowDialog(), "What's new in " + Program.Version + " and the version history"));
+            r.Children.Add(Ui.Ghost("Keyboard shortcuts", () => A11y.ShortcutWindow(w).ShowDialog(), "Every shortcut (press ? anywhere)"));
+            return r;
+        }
         // 1.6: Settings > Reading: what to do when someone asks for a read receipt
         static FrameworkElement ReceiptChoice(MainWindow w)
         {
@@ -103,6 +111,12 @@ namespace HallowEmail
                 Ui.Switch("Use the Hallow accent colour", S.UseHallowAccent, on => { S.UseHallowAccent = on; S.Save(); c.ApplyLook(); }),
                 Ui.Switch("Use the Hallow icon (Hallow Hub's tray menu) instead of my own", S.UseHallowIcon, on => { S.UseHallowIcon = on; S.Save(); c.CheckHost(); }),
                 WindowsUi.LookItems(w)));   // 1.6: reading pane, density, conversations
+            // 2.0: the home view, text size, high contrast (A11y200.cs)
+            var home = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+            foreach (var o in new[] { new[] { "inbox", "Inbox" }, new[] { "today", "Today" } })
+            { var v = o[0]; var t = new ToggleButton { Style = Ui.S("Chip"), Content = o[1], IsChecked = S.StartPage == v, Margin = new Thickness(0, 0, 6, 0) }; System.Windows.Automation.AutomationProperties.SetName(t, "Start on " + o[1]); t.Click += (s, e) => { S.StartPage = v; S.Save(); w.Show("settings"); }; home.Children.Add(t); }
+            var homeRow = new DockPanel { Margin = new Thickness(0, 0, 0, 4) }; var homeT = Ui.Muted("Start on", 12.5); homeT.Width = 130; homeT.VerticalAlignment = VerticalAlignment.Center; homeRow.Children.Add(homeT); homeRow.Children.Add(home);
+            sp.Children.Add(Section("Home and readability", new UIElement[] { homeRow }.Concat(A11y.SettingsItems(w)).ToArray()));
             // reading & privacy
             sp.Children.Add(Section("Reading and privacy",
                 Ui.Muted("Remote images and tracking pixels are always blocked until you click \"Load images from this sender\" - trackers stay blocked even then. Tracker list: " + Trackers.Source + " (" + Trackers.Count + " hosts).", 12, 6),
@@ -156,6 +170,8 @@ namespace HallowEmail
                 Ui.Muted("Newsletters, receipts, notifications and the Screener never notify. Games: Delta Force, Discovery, and whatever Hallow Hub says you're playing.", 11.5, 0)));
             // 1.5: back up (Backup150.cs)
             sp.Children.Add(Section("Backup", BackupUi.Items(w)));
+            sp.Children.Add(Section("Moving in", MovingIn.Items(w)));   // 2.0 (MovingIn200.cs)
+            sp.Children.Add(Section("Sync", SyncUi.Items(w)));   // 2.0: Hallow Email Sync (SyncUi200.cs)
             // 1.7: the full offline copy (Offline170.cs) and the default mail app (DefaultApp170.cs)
             sp.Children.Add(Section("Storage", OfflineCopy.Items(w)));
             sp.Children.Add(Section("Apps", DefaultApp.Items(w)));
@@ -164,9 +180,11 @@ namespace HallowEmail
             app.Children.Add(Ui.Ghost("Check for updates", () => c.CheckForUpdate(true)));
             app.Children.Add(Ui.Ghost("Open data folder", () => { if (!Snap.On) try { System.Diagnostics.Process.Start("explorer.exe", "\"" + MailSettings.Dir + "\""); } catch { } }));
             sp.Children.Add(Section("App", Ui.Switch("Start with Windows (in the tray)", c.StartsWithWindows(), on => c.SetStartWithWindows(on)), app));
+            sp.Children.Add(Section("Diagnostics", Diag.Items(w)));   // 2.0 (Diag200.cs)
             // about: the one place that names what powers Hallow Email (everyday screens use Hallow's own words)
             sp.Children.Add(Section("About",
                 Ui.T("Hallow Email " + Program.Version, 13, true, null, 4),
+                AboutRow(w),   // 2.0: what's new and the version history, the keyboard shortcuts
                 Ui.Muted("What powers it:", 12, 4),
                 Ui.Muted("- MailKit and MimeKit (MIT, .NET Foundation and Contributors): talking to your mail servers and reading messages", 11.5, 2),
                 Ui.Muted("- Microsoft Edge WebView2 (Microsoft's licence): the locked-down formatted mail view", 11.5, 2),
