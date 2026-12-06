@@ -1,7 +1,10 @@
-HALLOW EMAIL 1.8 - a private desktop email client, Hallow style
+HALLOW EMAIL 1.8.1 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 1.8.1
+- Fixes Hallow Email 1.8 closing straight away at start for anyone who already had accounts set up.
 
 WHAT'S NEW IN 1.8
 - Meetings you organise: add people to an event and Hallow Email sends the invitations - it always shows who they go

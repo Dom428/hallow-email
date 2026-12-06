@@ -8,6 +8,8 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**1.8.1:** fixes 1.8 closing straight away at start when accounts were already set up.
+
 **New in 1.8: meetings you organise, shared mailboxes, server rules, colour categories, folders on this PC, better search, calendar print and mail merge.**
 - **Meetings you organise**: add people to an event (Required or Optional) and Hallow Email sends them a proper invitation - through
   Google Calendar or Microsoft 365 where the calendar lives there, or as an iCalendar email from your own address on CalDAV / On this

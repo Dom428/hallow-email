@@ -243,7 +243,7 @@ namespace HallowEmail
             try { var b = Vault.ReadFile(FilePath); var p = b == null ? null : Json.Read<Profile>(b); if (p != null) { p.Fix(); return p; } } catch { }
             var d = new Profile(); d.Fix(); return d;
         }
-        readonly object saveLock = new object();
+        static readonly object saveLock = new object();   // 1.8.1: static - DataContract loading skips field initialisers, so an instance lock was null for a loaded profile
         public void Save()
         {
             if (MailSettings.Frozen) return;

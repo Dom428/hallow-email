@@ -81,6 +81,8 @@ namespace HallowEmail.Tests
             var p = new Profile(); p.Fix(); p.Accounts.Add(new Account { Id = "x", Email = "someone@example.test" }); p.Trusted.Add("friend@example.test"); p.Save();
             Ok(!Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(MailSettings.Dir, "profile.bin"))).Contains("example.test"), "profile: profile.bin is encrypted");
             Eq("someone@example.test", Profile.Load().Accounts[0].Email, "profile: round trip");
+            { var loaded = Profile.Load(); bool saved; try { loaded.Trusted.Add("again@example.test"); loaded.Save(); saved = true; } catch { saved = false; }
+              Ok(saved && Profile.Load().Trusted.Contains("again@example.test"), "profile: a loaded profile can be saved again (1.8.1 start-up crash)"); }
             File.Delete(Path.Combine(MailSettings.Dir, "profile.bin"));
         }
         static void CacheTests()

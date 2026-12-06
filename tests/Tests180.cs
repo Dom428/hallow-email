@@ -63,7 +63,7 @@ namespace HallowEmail.Tests
             var c = Snap160(p, new MailStore(Path.Combine(Out, "status180")));
             var sd = c.StatusData(true);
             Ok(sd.ContainsKey("mailMergePending") && sd.ContainsKey("localFolderMessages") && sd.ContainsKey("sharedMailboxes") && sd.ContainsKey("categories") && sd.ContainsKey("outbox") && sd.ContainsKey("autoReplyOn"), "1.8 status: new fields, and the old ones are still there");
-            Eq("1.8", Program.Version, "1.8 version");
+            Ok(new Version(Program.Version) >= new Version("1.8"), "1.8 version (1.8 or later)");
         }
 
         // ---------------- meetings you organise
