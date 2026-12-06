@@ -200,7 +200,7 @@ namespace HallowEmail
             XmlElement cup; if (me != null && me.Props.TryGetValue("current-user-principal", out cup) && HrefIn(cup) != null) principal = Abs(start, HrefIn(cup));
             var r2 = Dav("PROPFIND", principal, Prop("<c:calendar-home-set/>"), "0"); string home = principal;
             var hs = Multi(r2.Body, principal).FirstOrDefault(); XmlElement he; if (hs != null && hs.Props.TryGetValue("calendar-home-set", out he) && HrefIn(he) != null) home = Abs(principal, HrefIn(he));
-            var r3 = Dav("PROPFIND", home, Prop("<d:resourcetype/><d:displayname/><ic:calendar-color/><cs:getctag/><c:supported-calendar-component-set/><d:current-user-privilege-set/>"), "1");
+            var r3 = Dav("PROPFIND", home, Prop("<d:resourcetype/><d:displayname/><ic:calendar-color/><cs:getctag/><c:supported-calendar-component-set/><d:current-user-privilege-set/><d:owner/>"), "1");
             if (r3.Status != 207) throw new Exception(CalHttp.Err(r3, Who));
             var l = new List<CalCalendar>();
             foreach (var d in Multi(r3.Body, home))
@@ -213,10 +213,14 @@ namespace HallowEmail
                 }
                 bool ro = false; XmlElement priv; if (d.Props.TryGetValue("current-user-privilege-set", out priv)) { var all = priv.GetElementsByTagName("*").OfType<XmlElement>().Select(x => x.LocalName).ToList(); ro = !all.Contains("write") && !all.Contains("write-content") && !all.Contains("all"); }
                 var color = Text(d, "calendar-color"); if (color != null && Regex.IsMatch(color, "^#[0-9A-Fa-f]{6}")) color = color.Substring(0, 7); else color = null;
-                l.Add(new CalCalendar { Kind = Kind, RemoteId = d.Href, Name = Text(d, "displayname") ?? "Calendar", Color = color, ReadOnly = ro });
+                // 1.7: owned by another principal = shared with you
+                string owner = null; XmlElement ow; if (d.Props.TryGetValue("owner", out ow) && HrefIn(ow) != null) owner = Abs(home, HrefIn(ow));
+                bool shared = owner != null && owner.TrimEnd('/') != principal.TrimEnd('/');
+                l.Add(new CalCalendar { Kind = Kind, RemoteId = d.Href, Name = Text(d, "displayname") ?? "Calendar", Color = color, ReadOnly = ro, Shared = shared, Owner = shared ? OwnerName(owner) : null });
             }
             return l;
         }
+        static string OwnerName(string principalUrl) { var p = principalUrl.TrimEnd('/'); var n = Uri.UnescapeDataString(p.Substring(p.LastIndexOf('/') + 1)); return n.Length == 0 ? null : n; }
         public override PullResult Pull(CalCalendar c, CalStore s)
         {
             var r0 = Dav("PROPFIND", c.RemoteId, Prop("<cs:getctag/>"), "0");
@@ -286,7 +290,10 @@ namespace HallowEmail
         {
             var r = G("GET", "/users/me/calendarList?maxResults=250", null); if (!r.Ok) throw new Exception(CalHttp.Err(r, Who));
             return CalHttp.A(r.Json, "items").Select(x => new CalCalendar { Kind = Kind, RemoteId = CalHttp.S(x, "id"), Name = CalHttp.S(x, "summaryOverride") ?? CalHttp.S(x, "summary") ?? "Calendar",
-                Color = Hex(CalHttp.S(x, "backgroundColor")), ReadOnly = CalHttp.S(x, "accessRole") != "owner" && CalHttp.S(x, "accessRole") != "writer" }).ToList();
+                Color = Hex(CalHttp.S(x, "backgroundColor")), ReadOnly = CalHttp.S(x, "accessRole") != "owner" && CalHttp.S(x, "accessRole") != "writer",
+                // 1.7: someone's calendar shared with you (a person's address, not yours and not a group / holiday calendar)
+                Shared = CalHttp.S(x, "accessRole") != "owner" && !CalHttp.B(x, "primary") && (CalHttp.S(x, "id") ?? "").Contains("@") && !(CalHttp.S(x, "id") ?? "").Contains("calendar.google.com") && !(CalHttp.S(x, "id") ?? "").Contains("@group."),
+                Owner = CalHttp.S(x, "accessRole") != "owner" ? CalHttp.S(x, "id") : null }).ToList();
         }
         static string Hex(string c) { return c != null && Regex.IsMatch(c, "^#[0-9A-Fa-f]{6}$") ? c.ToUpperInvariant() : null; }
         public override PullResult Pull(CalCalendar c, CalStore s)
@@ -457,7 +464,10 @@ namespace HallowEmail
         {
             var r = G("GET", "/me/calendars?$top=100", null); if (!r.Ok) throw new Exception(CalHttp.Err(r, Who));
             return CalHttp.A(r.Json, "value").Select(x => new CalCalendar { Kind = Kind, RemoteId = CalHttp.S(x, "id"), Name = CalHttp.S(x, "name") ?? "Calendar",
-                Color = Regex.IsMatch(CalHttp.S(x, "hexColor") ?? "", "^#[0-9A-Fa-f]{6}$") ? CalHttp.S(x, "hexColor").ToUpperInvariant() : null, ReadOnly = !CalHttp.B(x, "canEdit") }).ToList();
+                Color = Regex.IsMatch(CalHttp.S(x, "hexColor") ?? "", "^#[0-9A-Fa-f]{6}$") ? CalHttp.S(x, "hexColor").ToUpperInvariant() : null, ReadOnly = !CalHttp.B(x, "canEdit"),
+                // 1.7: another person owns it = shared with you
+                Shared = CalHttp.S(CalHttp.O(x, "owner"), "address") != null && !string.Equals(CalHttp.S(CalHttp.O(x, "owner"), "address"), A.Email, StringComparison.OrdinalIgnoreCase),
+                Owner = CalHttp.S(CalHttp.O(x, "owner"), "name") ?? CalHttp.S(CalHttp.O(x, "owner"), "address") }).ToList();
         }
         public override PullResult Pull(CalCalendar c, CalStore s)
         {
@@ -710,7 +720,7 @@ namespace HallowEmail
                 {
                     var c = existing.FirstOrDefault(x => x.RemoteId == r.RemoteId);
                     if (c == null) { r.Id = Cal.NewId(); r.Account = a.Id; r.Kind = p.Kind; if (r.Color == null) r.Color = Cal.Colors[(s.Data.Calendars.Count) % Cal.Colors.Length]; s.Data.Calendars.Add(r); }
-                    else { c.Name = r.Name; c.ReadOnly = r.ReadOnly; }
+                    else { c.Name = r.Name; c.ReadOnly = r.ReadOnly; c.Shared = r.Shared; c.Owner = r.Shared ? r.Owner : null; }   // 1.7: shared with you
                 }
                 if (remote.Count > 0) foreach (var c in existing.Where(x => !remote.Any(r => r.RemoteId == x.RemoteId))) DropCalendar(s, c);
                 mine = s.Data.Calendars.Where(c => c.Account == a.Id).ToList();

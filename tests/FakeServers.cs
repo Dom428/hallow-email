@@ -35,7 +35,7 @@ namespace HallowEmail.Tests
             return "(" + Q(type) + " " + Q(sub) + " " + Params(ct, true) + " " + Q(e.ContentId == null ? null : "<" + e.ContentId + ">") + " NIL " + Q(enc) + " " + body.Length + (text ? " " + body.Count(x => x == (byte)'\n') : "") + " NIL " + disp + " NIL NIL)";
         }
     }
-    public class FakeMsg { public uint Uid; public HashSet<string> Flags = new HashSet<string>(StringComparer.OrdinalIgnoreCase); public byte[] Raw; public DateTime Date = DateTime.Now; }
+    public class FakeMsg { public uint Uid; public HashSet<string> Flags = new HashSet<string>(StringComparer.OrdinalIgnoreCase); public byte[] Raw; public DateTime Date = DateTime.Now; public ulong GmId; public List<string> Labels = new List<string>(); }   // 1.7: Gmail's message id and labels
     public class FakeFolder { public string Name; public string Attr; public uint Validity = 7; public uint Next = 1; public List<FakeMsg> Msgs = new List<FakeMsg>(); }
 
     public class FakeImap
@@ -45,6 +45,44 @@ namespace HallowEmail.Tests
         public string User = "alex@example.test", Pass = "app-pass-1234", Token;   // Token: the OAuth access token XOAUTH2 accepts
         public readonly List<string> Log = new List<string>(); public int Logins, Idles;
         public volatile string LoginReply;   // e.g. "NO [ALERT] Application-specific password required": every LOGIN gets this answer
+        // 1.7: Gmail mode - X-GM-EXT-1, "[Gmail]/All Mail" (\All), one message in every label's folder, X-GM-LABELS / X-GM-MSGID, STORE X-GM-LABELS
+        public bool Gmail; ulong nextGm = 0x17a0000001;
+        public const string AllMail = "[Gmail]/All Mail";
+        string Caps { get { return "IMAP4rev1 IDLE UIDPLUS MOVE SPECIAL-USE AUTH=PLAIN AUTH=XOAUTH2" + (Gmail ? " X-GM-EXT-1" : ""); } }
+        public void UseGmail() { Gmail = true; lock (Lock) { Folders.Remove("Archive"); Folders[AllMail] = new FakeFolder { Name = AllMail, Attr = "\\All" }; } }
+        // a Gmail message: in INBOX (if it has that label), in each user label's folder and in All Mail - one X-GM-MSGID
+        public ulong AddGmail(byte[] raw, params string[] labels)
+        {
+            ulong id; lock (Lock) id = nextGm++;
+            var all = labels.ToList();
+            foreach (var f in new[] { AllMail }.Concat(all.Where(l => l == "\\Inbox").Select(l => "INBOX")).Concat(all.Where(l => !l.StartsWith("\\"))))
+            {
+                lock (Lock) { if (!Folders.ContainsKey(f)) Folders[f] = new FakeFolder { Name = f, Attr = "" }; }
+                var m = Add(f, raw); lock (Lock) { m.GmId = id; m.Labels = all.ToList(); }
+            }
+            return id;
+        }
+        public List<FakeMsg> Copies(ulong gm) { lock (Lock) return Folders.Values.SelectMany(f => f.Msgs).Where(m => m.GmId == gm).ToList(); }
+        public List<string> FoldersOf(ulong gm) { lock (Lock) return Folders.Values.Where(f => f.Msgs.Any(m => m.GmId == gm)).Select(f => f.Name).ToList(); }
+        // labels changed on one copy: every copy gets them, label folders gain / lose their copy (like Gmail)
+        void Relabel(FakeMsg m, List<string> now)
+        {
+            List<string> touched = new List<string>();
+            lock (Lock)
+            {
+                var copies = Folders.Values.SelectMany(f => f.Msgs).Where(x => x.GmId == m.GmId).ToList();
+                foreach (var c in copies) c.Labels = now.ToList();
+                var want = new HashSet<string>(now.Where(l => !l.StartsWith("\\")).Concat(now.Contains("\\Inbox") ? new[] { "INBOX" } : new string[0]).Concat(new[] { AllMail }), StringComparer.OrdinalIgnoreCase);
+                foreach (var f in Folders.Values.ToList())
+                {
+                    var has = f.Msgs.FirstOrDefault(x => x.GmId == m.GmId);
+                    if (has != null && !want.Contains(f.Name) && f.Name != AllMail) { f.Msgs.Remove(has); touched.Add(f.Name); }
+                    if (has == null && want.Contains(f.Name)) { var n = new FakeMsg { Uid = f.Next++, Raw = m.Raw, Date = m.Date, GmId = m.GmId, Labels = now.ToList() }; foreach (var x in m.Flags) n.Flags.Add(x); f.Msgs.Add(n); touched.Add(f.Name); }
+                }
+                foreach (var l in want.Where(l => !Folders.ContainsKey(l))) { var f = new FakeFolder { Name = l, Attr = "" }; var n = new FakeMsg { Uid = f.Next++, Raw = m.Raw, Date = m.Date, GmId = m.GmId, Labels = now.ToList() }; f.Msgs.Add(n); Folders[l] = f; touched.Add(l); }
+            }
+            foreach (var t in touched) Notify(t);
+        }
         readonly List<Session> sessions = new List<Session>();
         public FakeImap()
         {
@@ -96,7 +134,7 @@ namespace HallowEmail.Tests
             {
                 try
                 {
-                    Send("* OK [CAPABILITY IMAP4rev1 IDLE UIDPLUS MOVE SPECIAL-USE AUTH=PLAIN AUTH=XOAUTH2] Hallow test IMAP ready");
+                    Send("* OK [CAPABILITY " + S.Caps + "] Hallow test IMAP ready");
                     while (true)
                     {
                         var line = ReadLine(); if (line == null) return;
@@ -162,12 +200,19 @@ namespace HallowEmail.Tests
                     known = sel.Msgs.Count;
                 }
             }
+            // 1.7: relabel, and tell this session if its selected folder lost the copy
+            void RelabelHere(FakeMsg m, List<string> now)
+            {
+                int i0; lock (S.Lock) i0 = sel.Msgs.IndexOf(m) + 1;
+                S.Relabel(m, now);
+                lock (S.Lock) if (i0 > 0 && !sel.Msgs.Contains(m)) { Send("* " + i0 + " EXPUNGE"); known = sel.Msgs.Count; }
+            }
             bool Handle(string tag, string cmd, string args, byte[] data)
             {
                 var a = Atoms(args);
                 switch (cmd)
                 {
-                    case "CAPABILITY": Send("* CAPABILITY IMAP4rev1 IDLE UIDPLUS MOVE SPECIAL-USE AUTH=PLAIN AUTH=XOAUTH2"); Send(tag + " OK CAPABILITY completed"); return true;
+                    case "CAPABILITY": Send("* CAPABILITY " + S.Caps); Send(tag + " OK CAPABILITY completed"); return true;
                     case "NOOP": case "CHECK": Flush(); Send(tag + " OK done"); return true;
                     case "LOGOUT": Send("* BYE bye"); Send(tag + " OK LOGOUT completed"); return false;
                     case "ID": Send("* ID NIL"); Send(tag + " OK ID completed"); return true;
@@ -249,6 +294,8 @@ namespace HallowEmail.Tests
                                 if (items.Contains("INTERNALDATE")) parts.Add("INTERNALDATE \"" + m.Date.ToString("dd-MMM-yyyy HH:mm:ss +0000", CultureInfo.InvariantCulture) + "\"");
                                 if (items.Contains("RFC822.SIZE")) parts.Add("RFC822.SIZE " + m.Raw.Length);
                                 if (items.Contains("BODYSTRUCTURE")) parts.Add("BODYSTRUCTURE " + FakeBodyStructure.Of(m.Raw));   // 1.5
+                                if (S.Gmail && items.Contains("X-GM-MSGID")) parts.Add("X-GM-MSGID " + m.GmId);   // 1.7
+                                if (S.Gmail && items.Contains("X-GM-LABELS")) lock (S.Lock) parts.Add("X-GM-LABELS (" + string.Join(" ", m.Labels.Select(l => l.StartsWith("\\") ? l : Q(l))) + ")");
                                 byte[] lit = null; string litName = null;
                                 if (items.Contains("BODY.PEEK[HEADER]") || items.Contains("BODY[HEADER]")) { var t = Encoding.UTF8.GetString(m.Raw); var e = t.IndexOf("\r\n\r\n"); lit = Encoding.UTF8.GetBytes(e < 0 ? t : t.Substring(0, e + 4)); litName = "BODY[HEADER]"; }
                                 else if (items.Contains("BODY.PEEK[]") || items.Contains("BODY[]") || items.Contains("RFC822")) { lit = m.Raw; litName = "BODY[]"; if (items.Contains("BODY[]") && !items.Contains("PEEK") && !readOnly) m.Flags.Add("\\Seen"); }
@@ -265,6 +312,18 @@ namespace HallowEmail.Tests
                         {
                             if (sel == null || readOnly) { Send(tag + " NO read-only"); return true; }
                             var op = a[1].ToUpperInvariant(); var fl = a[2].Trim('(', ')').Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                            if (S.Gmail && op.Contains("X-GM-LABELS"))   // 1.7: labels on the message (all its copies)
+                            {
+                                var ls = Atoms(a[2].Substring(1, a[2].Length - 2));
+                                foreach (var m in Set(a[0], cmd == "UID STORE"))
+                                {
+                                    List<string> now; lock (S.Lock) now = m.Labels.ToList();
+                                    if (op.StartsWith("+")) foreach (var l in ls) { if (!now.Contains(l)) now.Add(l); } else if (op.StartsWith("-")) now.RemoveAll(ls.Contains); else now = ls.ToList();
+                                    RelabelHere(m, now);
+                                    if (!op.EndsWith(".SILENT")) Send("* " + (sel.Msgs.IndexOf(m) + 1) + " FETCH (UID " + m.Uid + " X-GM-LABELS (" + string.Join(" ", now.Select(Q)) + "))");
+                                }
+                                S.Log.Add("labels " + op + " " + string.Join(",", ls)); Send(tag + " OK STORE completed"); return true;
+                            }
                             foreach (var m in Set(a[0], cmd == "UID STORE"))
                             {
                                 lock (S.Lock)
@@ -281,6 +340,21 @@ namespace HallowEmail.Tests
                         {
                             var dest = Folder(a[1]); if (dest == null) { Send(tag + " NO [TRYCREATE] no such mailbox"); return true; }
                             var ms = Set(a[0], true); var src = new List<uint>(); var dst = new List<uint>();
+                            if (S.Gmail && cmd == "UID MOVE" && ms.All(m => m.GmId != 0))   // 1.7: Gmail - a move takes this folder's label away and adds the other's
+                            {
+                                foreach (var m in ms)
+                                {
+                                    List<string> now; lock (S.Lock) now = m.Labels.ToList();
+                                    now.Remove(sel.Name == "INBOX" ? "\\Inbox" : sel.Name);
+                                    if (dest.Name == "INBOX") { if (!now.Contains("\\Inbox")) now.Add("\\Inbox"); } else if (dest.Name != AllMail && !now.Contains(dest.Name)) now.Add(dest.Name);
+                                    RelabelHere(m, now);
+                                    FakeMsg there; lock (S.Lock) there = dest.Msgs.FirstOrDefault(x => x.GmId == m.GmId);
+                                    if (there != null) { src.Add(m.Uid); dst.Add(there.Uid); }
+                                }
+                                if (src.Count > 0) Send("* OK [COPYUID " + dest.Validity + " " + string.Join(",", src) + " " + string.Join(",", dst) + "] moved");
+                                lock (S.Lock) { known = sel.Msgs.Count; }
+                                Send(tag + " OK MOVE completed"); return true;
+                            }
                             lock (S.Lock) foreach (var m in ms) { var n = new FakeMsg { Uid = dest.Next++, Raw = m.Raw, Date = m.Date }; foreach (var f in m.Flags) n.Flags.Add(f); n.Flags.Remove("\\Deleted"); dest.Msgs.Add(n); src.Add(m.Uid); dst.Add(n.Uid); }
                             if (ms.Count > 0) Send("* OK [COPYUID " + dest.Validity + " " + string.Join(",", src) + " " + string.Join(",", dst) + "] moved");
                             if (cmd == "UID MOVE") Expunged(ms);

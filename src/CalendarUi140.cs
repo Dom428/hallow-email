@@ -231,6 +231,7 @@ namespace HallowEmail
             var sp = new StackPanel { Margin = new Thickness(16, 18, 8, 16) };
             var add = Ui.Btn("New event", () => NewEvent(DefaultStart(), false), true, "New event (N)"); add.HorizontalAlignment = HorizontalAlignment.Stretch; add.Margin = new Thickness(0, 0, 8, 16); add.Padding = new Thickness(12, 8, 12, 8);
             sp.Children.Add(add);
+            var ft = Ui.Ghost("Find a time", () => FindTimeUi.FromCalendar(w, this, Day), "See when people are free and pick a time that suits everyone"); ft.HorizontalAlignment = HorizontalAlignment.Left; ft.Margin = new Thickness(-8, -10, 0, 10); sp.Children.Add(ft);   // 1.7
             sp.Children.Add(Mini());
             sp.Children.Add(new Border { Height = 18 });
             sp.Children.Add(Ui.Caps("Calendars")); sp.Children.Add(new Border { Height = 6 });
@@ -238,13 +239,16 @@ namespace HallowEmail
             foreach (var g in cals.GroupBy(c => c.Account ?? "").OrderBy(g => g.Key == "" ? 0 : 1))
             {
                 if (g.Key != "") { var a = w.c.P.Find(g.Key); var cap = Ui.Muted(a == null ? "Account" : a.Display, 11.5); cap.Margin = new Thickness(2, 8, 0, 2); sp.Children.Add(cap); }
-                foreach (var c in g) sp.Children.Add(CalRow(c));
+                foreach (var c in g.Where(x => !x.Shared)) sp.Children.Add(CalRow(c));
                 if (g.Key != "")
                 {
                     string kind = null; var st = Snap.On ? "Synced 14:25" : CalSync.State(s, g.Key, out kind);
                     if (st != null) { var t = Ui.Muted(st, 11); t.Margin = new Thickness(22, 0, 0, 2); if (kind == "error" || kind == "signin") t.Foreground = Ui.R("Red"); else if (kind == "offline") t.Foreground = Ui.R("Amber"); t.ToolTip = st; t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; sp.Children.Add(t); }
                 }
             }
+            // 1.7: other people's calendars shared with you, from every account
+            var shared = cals.Where(c => c.Shared).ToList();
+            if (shared.Count > 0) { var cap = Ui.Muted("Shared with me", 11.5); cap.Margin = new Thickness(2, 10, 0, 2); sp.Children.Add(cap); foreach (var c in shared) sp.Children.Add(CalRow(c)); }
             var off = accs.Where(a => !a.CalendarOn).ToList();
             if (off.Count > 0)
             {
@@ -260,7 +264,7 @@ namespace HallowEmail
             var box = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(2), BorderBrush = CalUi.Solid(c.Color), Background = c.Hidden ? Brushes.Transparent : CalUi.Solid(c.Color), Margin = new Thickness(2, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
             if (!c.Hidden) box.Child = new System.Windows.Shapes.Path { Data = Icons.Get("check"), Fill = Brushes.White, Stretch = Stretch.Uniform, Width = 8, Height = 8 };
             dp.Children.Add(box);
-            var name = Ui.T(c.Name + (c.ReadOnly ? "  (read-only)" : ""), 12.5, false, Ui.R(c.Hidden ? "Muted" : "Text")); name.TextWrapping = TextWrapping.NoWrap; name.TextTrimming = TextTrimming.CharacterEllipsis; name.VerticalAlignment = VerticalAlignment.Center;
+            var name = Ui.T(c.Name + (c.Shared && !string.IsNullOrEmpty(c.Owner) && c.Owner != c.Name ? "  -  " + c.Owner : "") + (c.ReadOnly ? "  (read-only)" : ""), 12.5, false, Ui.R(c.Hidden ? "Muted" : "Text")); name.TextWrapping = TextWrapping.NoWrap; name.TextTrimming = TextTrimming.CharacterEllipsis; name.VerticalAlignment = VerticalAlignment.Center;
             dp.Children.Add(name);
             dp.ToolTip = (c.Hidden ? "Show " : "Hide ") + c.Name + " (right-click for its colour)";
             dp.MouseLeftButtonUp += (o, e) => { lock (s.Lock) cc.Hidden = !cc.Hidden; s.Save(); Refresh(); w.RefreshNextUp(); };
@@ -577,6 +581,14 @@ namespace HallowEmail
 
         // ---------------- open / new
         public void OpenEditor(CalOcc o) { if (EventEditor.Open(w, s, o, null)) Refresh(); }
+        // 1.7: from Find a time - the chosen time, and who it's with in the notes
+        public void NewEventAt(DateTime start, DateTime end, string notes)
+        {
+            var cal = s.Calendar(EventEditor.LastCalendar ?? "local"); if (cal == null || cal.ReadOnly) cal = s.Calendar("local");
+            var e = new CalEvent { Summary = "", CalendarId = cal.Id, Reminders = new List<int> { 15 }, Description = notes };
+            e.StartWall = start; e.EndWall = end;
+            if (EventEditor.Open(w, s, null, e)) Refresh();
+        }
         public void NewEvent(DateTime start, bool allDay)
         {
             var cal = s.Calendar(EventEditor.LastCalendar ?? "local"); if (cal == null || cal.ReadOnly) cal = s.Calendar("local");
@@ -695,6 +707,7 @@ namespace HallowEmail
             var sRow = Ui.Row(form.StartDate, form.StartTime); var eRow = Ui.Row(form.EndDate, form.EndTime);
             var sl = labeled("Starts", sRow); var endsEl = labeled("Ends", eRow); Grid.SetColumn(endsEl, 1); times.Children.Add(sl); times.Children.Add(endsEl);
             sp.Children.Add(times);
+            if (!ro) { var ftb = Ui.Ghost("Find a time...", () => FindTimeUi.FromEditor(win, form), "See when the people in \"With:\" (notes) are free and pick a time"); ftb.HorizontalAlignment = HorizontalAlignment.Left; ftb.Margin = new Thickness(-8, -6, 0, 8); sp.Children.Add(ftb); }   // 1.7
             // time zone
             form.Zone = new ComboBox { Style = Ui.S("Combo"), MinWidth = 300 };
             var initialZone = ev.TzId == null ? null : ev.TzId == "UTC" ? "UTC" : (Invites.Zone(ev.TzId) == null ? null : Invites.Zone(ev.TzId).Id);

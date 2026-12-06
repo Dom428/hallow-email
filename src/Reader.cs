@@ -124,10 +124,11 @@ namespace HallowEmail
             wsp.Children.Add(to);
             who.Children.Add(wsp);
             top.Children.Add(who);
-            var labels = c.E.LabelsOf(m);
+            var labels = c.E.LabelsOf(m).Union(GmailLabels.UserLabels(m)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();   // 1.7: Gmail's labels too
             var tpill = TaskUi.Pill(m);   // 1.6: flagged as a task
             if (labels.Count > 0 || tpill != null) { var lp = new WrapPanel { Margin = new Thickness(48, 0, 0, 4) }; foreach (var l in labels) lp.Children.Add(Ui.Pill(l, "Lilac", "LilacBg")); if (tpill != null) lp.Children.Add(Ui.Pill(tpill.Item1, tpill.Item2, tpill.Item3)); top.Children.Add(lp); }
             var rcp = Receipts.Bar(w, m, () => Build(m, conv, firstTime)); if (rcp != null) top.Children.Add(rcp);   // 1.6: they asked for a read receipt
+            var sec = SmimeUi.Card(w, m, body); if (sec != null) top.Children.Add(sec);   // 1.7: signed / encrypted (S/MIME)
             // 1.5: waiting for a reply / came back with no reply / a reminder; pinned or muted
             var fb = FollowUpUi.Banner(w, m, () => Build(m, conv, firstTime)); if (fb != null) top.Children.Add(fb);
             var convList = conv ?? new List<MailItem> { m };
@@ -326,6 +327,7 @@ namespace HallowEmail
             add(inJunk ? "Not spam" : "Spam", () => Act(() => c.E.MarkSpam(m, !inJunk)));
             add("Mark as unread", () => { c.E.SetSeen(m, false); w.Current = null; w.MailChanged(); });
             add("Move to folder...", () => { var f = Dialogs.PickFolder(w, c, m.Account); if (f != null) Act(() => c.E.Move(m, null, f)); });
+            if (m.GmId != 0) add("Gmail labels...", () => { GmailLabels.Open(w, m); Show(m, null); });   // 1.7
             add("Add a label...", () => { var l = Dialogs.Ask(w, "Add a label", "A label is kept on this PC (and on the server too when your mail server supports labels).", ""); if (string.IsNullOrWhiteSpace(l)) return; c.E.AddLabel(m, l.Trim()); c.P.Save(); c.E.Do(m.Account, cl => c.E.W(m.Account).Keywords(cl, m, new List<string> { l.Trim() })); Show(m, null); });
             add("Create rule from this email...", () => PageBuilder.EditRule(w, Rules.FromMail(m), true));
             foreach (var cat in Sorter.Categories) { var cc = cat; if (cc != (m.Category ?? "people")) add("Always show this sender in " + Sorter.Title(cc), () => w.MoveSender(m, cc)); }

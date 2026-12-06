@@ -26,6 +26,7 @@ namespace HallowEmail
         public Dictionary<string, string> Cid = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public MimeMessage Message;
         public string Calendar;   // 1.3: the iCalendar text of an invite (text/calendar part or an .ics attachment), see Invites130.cs
+        public SmimeInfo Security;   // 1.7: signed and / or encrypted (S/MIME, Smime170.cs), null = neither
     }
     public class AttachPart { public string Name; public string Type; public byte[] Data; public AttachInfo Info; }
 
@@ -35,6 +36,7 @@ namespace HallowEmail
         {
             var v = new BodyView();
             using (var ms = new MemoryStream(raw)) v.Message = MimeMessage.Load(ms);
+            v.Security = Smime.Open(v.Message);   // 1.7: decrypts / checks the signature, leaving the readable content as the body
             var m = v.Message;
             try { v.Html = m.HtmlBody; } catch { }
             try { v.Text = m.TextBody; } catch { }
@@ -128,7 +130,7 @@ namespace HallowEmail
         }
         public void StartAccount(Account a)
         {
-            lock (workers) { if (workers.ContainsKey(a.Id)) return; var w = new Worker(this, a); workers[a.Id] = w; w.Start(); }
+            lock (workers) { if (workers.ContainsKey(a.Id)) return; var w = GraphMail.Is(a) ? new GraphWorker(this, a) : new Worker(this, a); workers[a.Id] = w; w.Start(); }   // 1.7: Microsoft 365 over Graph
         }
         public void StopAccount(string id) { Worker w; lock (workers) { if (!workers.TryGetValue(id, out w)) return; workers.Remove(id); } w.Stop(); }
         public void StopAll() { List<Worker> l; lock (workers) { l = workers.Values.ToList(); workers.Clear(); } foreach (var w in l) w.Stop(); }
@@ -326,6 +328,7 @@ namespace HallowEmail
         }
         public string SendNow(Account a, MimeMessage msg)
         {
+            if (GraphMail.Is(a)) return new GraphMailClient(a).Send(msg);   // 1.7: sendMail (big attachments through upload sessions)
             using (var smtp = new SmtpClient())
             {
                 smtp.Timeout = 60000;
@@ -426,13 +429,13 @@ namespace HallowEmail
     // ---------------- one account's IMAP connection
     public class Worker
     {
-        readonly Engine E; public readonly Account A;
-        readonly BlockingCollection<Action<ImapClient>> q = new BlockingCollection<Action<ImapClient>>();
-        CancellationTokenSource stop = new CancellationTokenSource(), idleDone, wait;
-        Thread t; public volatile string State = "starting"; public volatile string AttentionCode; /* null while fine (Attention.Codes) */ bool full = true; DateTime lastFull = DateTime.MinValue;
+        protected readonly Engine E; public readonly Account A;
+        protected readonly BlockingCollection<Action<ImapClient>> q = new BlockingCollection<Action<ImapClient>>();
+        protected CancellationTokenSource stop = new CancellationTokenSource(), idleDone, wait;
+        Thread t; public volatile string State = "starting"; public volatile string AttentionCode; /* null while fine (Attention.Codes) */ protected bool full = true; protected DateTime lastFull = DateTime.MinValue;
         public bool IdleSupported; public int Idles; int inboxCount = -1;
         public Worker(Engine e, Account a) { E = e; A = a; }
-        public void Start() { t = new Thread(Loop) { IsBackground = true, Name = "imap " + A.Id, Priority = ThreadPriority.BelowNormal }; t.Start(); }
+        public virtual void Start() { t = new Thread(Loop) { IsBackground = true, Name = "imap " + A.Id, Priority = ThreadPriority.BelowNormal }; t.Start(); }
         public void Stop() { stop.Cancel(); Kick(false); }
         public void Kick(bool fullSync) { if (fullSync) full = true; var d = idleDone; if (d != null) try { d.Cancel(); } catch { } var w = wait; if (w != null) try { w.Cancel(); } catch { } }
         public void Enqueue(Action<ImapClient> a) { q.Add(a); Kick(false); }
@@ -444,7 +447,7 @@ namespace HallowEmail
             if (!done.Wait(ms)) { error = "The server didn't answer in time."; return null; }
             error = err; return r;
         }
-        string Clean(string m) { var pw = Secrets.Get("pw:" + A.Id); return pw != null && pw.Length >= 4 ? (m ?? "").Replace(pw, "<secret>") : m; }
+        protected string Clean(string m) { var pw = Secrets.Get("pw:" + A.Id); return pw != null && pw.Length >= 4 ? (m ?? "").Replace(pw, "<secret>") : m; }
 
         void Loop()
         {
@@ -468,6 +471,7 @@ namespace HallowEmail
                             while (q.TryTake(out a)) { try { a(c); } catch (Exception e) { E.Note(A.Id + ": action failed: " + Clean(e.Message)); if (!c.IsConnected) throw; } }
                             if (full || (DateTime.Now - lastFull).TotalMinutes >= 5) { full = false; State = "syncing"; SyncAll(c); lastFull = DateTime.Now; State = "synced"; E.Fire(); continue; }
                             if (q.Count > 0) continue;
+                            if (OfflineCopy.Step(E, this, c)) continue;   // 1.7: the full offline copy downloads while nothing else is going on
                             if (IdleSupported) IdleInbox(c); else Pause(60000);
                         }
                     }
@@ -484,7 +488,7 @@ namespace HallowEmail
             }
             State = "off";
         }
-        void Pause(int ms) { wait = CancellationTokenSource.CreateLinkedTokenSource(stop.Token); try { wait.Token.WaitHandle.WaitOne(ms); } finally { wait = null; } }
+        protected void Pause(int ms) { wait = CancellationTokenSource.CreateLinkedTokenSource(stop.Token); try { wait.Token.WaitHandle.WaitOne(ms); } finally { wait = null; } }
 
         // IMAP IDLE on the inbox: the server pushes new mail; we stop idling for actions, a resync every 5 min, or every 9 min anyway
         void IdleInbox(ImapClient c)
@@ -545,7 +549,7 @@ namespace HallowEmail
             {
                 if (stop.IsCancellationRequested) return;
                 var info = Info(f); if (info.Role == "trash") continue;
-                if (f.Attributes.HasFlag(FolderAttributes.All) || f.Attributes.HasFlag(FolderAttributes.Flagged) || f.Attributes.HasFlag(FolderAttributes.Important)) continue;   // Gmail's All Mail / Starred / Important are views of the same mail
+                if ((f.Attributes.HasFlag(FolderAttributes.All) && !c.Capabilities.Contains(ImapCapability.GMailExt1)) || f.Attributes.HasFlag(FolderAttributes.Flagged) || f.Attributes.HasFlag(FolderAttributes.Important)) continue;   // Gmail's Starred / Important are views of the same mail (1.7: All Mail is synced on Gmail - its X-GM-MSGID keeps it from showing twice)
                 try { SyncFolder(c, info, false); } catch (Exception e) { if (!c.IsConnected) throw; E.Note(A.Id + ": " + info.Name + ": " + Clean(e.Message)); }
             }
             lock (E.Store.Lock) { var idx = E.Store.Index(A.Id); idx.Synced = DateTime.Now.ToString("s"); Threads.Assign(idx.Items); }
@@ -568,26 +572,37 @@ namespace HallowEmail
             // gone on the server
             var gone = have.Keys.Where(u => !serverSet.Contains(u)).ToList();
             if (gone.Count > 0) { var g = new HashSet<uint>(gone); E.Store.Remove(A.Id, i => i.Folder == info.Name && g.Contains(i.Uid)); }
-            // new ones (the newest MaxPerFolder)
-            var fresh = uids.Where(u => !have.ContainsKey(u.Id)).OrderByDescending(u => u.Id).Take(Math.Max(0, E.MaxPerFolder - (have.Count - gone.Count))).OrderBy(u => u.Id).ToList();
+            // new ones (the newest MaxPerFolder; 1.7: with the full offline copy, also everything since its start date, or everything)
+            int floor = Math.Max(0, E.MaxPerFolder - (have.Count - gone.Count)); var since = OfflineCopy.Since(A); bool more = OfflineCopy.On(A);
+            var fresh = uids.Where(u => !have.ContainsKey(u.Id)).OrderByDescending(u => u.Id).ToList(); if (!more) fresh = fresh.Take(floor).ToList();
             var added = new List<MailItem>();
+            var gm = c.Capabilities.Contains(ImapCapability.GMailExt1);   // 1.7: Gmail's labels and message ids (one message, several label folders)
+            var what = MessageSummaryItems.UniqueId | MessageSummaryItems.Flags | MessageSummaryItems.InternalDate | MessageSummaryItems.Size | MessageSummaryItems.Headers | MessageSummaryItems.BodyStructure | (gm ? MessageSummaryItems.GMailLabels | MessageSummaryItems.GMailMessageId : 0);
             if (fresh.Count > 0)
             {
                 foreach (var batch in Batches(fresh, 100))
-                    foreach (var s in f.Fetch(batch, MessageSummaryItems.UniqueId | MessageSummaryItems.Flags | MessageSummaryItems.InternalDate | MessageSummaryItems.Size | MessageSummaryItems.Headers | MessageSummaryItems.BodyStructure, stop.Token))
+                {
+                    bool older = false;
+                    foreach (var s in f.Fetch(batch, what, stop.Token))
                     {
                         var it = Parse.Item(A.Id, info, s.UniqueId, s.Flags, s.Headers, s.Size ?? 0, s.InternalDate);
                         try { var parts = Parse.PartsOf(s); if (parts != null) { it.Parts = parts; if (parts.Count > 0) it.HasAttachments = true; } } catch { }   // 1.5: the Attachments view, before the body is here
+                        if (gm) GmailLabels.Read(it, s);
+                        if (since != null && it.When < since.Value) older = true;
                         added.Add(it);
                     }
+                    if (more && since != null && older && added.Count >= floor) break;   // past the start date (UIDs go up with time)
+                }
+                if (more && since != null) { var kept = added.OrderByDescending(i => i.Uid).Where((i, n) => n < floor || i.When >= since.Value).ToList(); added = kept; }
             }
             // flags of the ones we have (newest 500)
             var keep = uids.Where(u => have.ContainsKey(u.Id)).OrderByDescending(u => u.Id).Take(500).ToList();
             if (keep.Count > 0)
-                foreach (var s in f.Fetch(keep, MessageSummaryItems.UniqueId | MessageSummaryItems.Flags, stop.Token))
+                foreach (var s in f.Fetch(keep, MessageSummaryItems.UniqueId | MessageSummaryItems.Flags | (gm ? MessageSummaryItems.GMailLabels | MessageSummaryItems.GMailMessageId : 0), stop.Token))
                 {
                     MailItem it; if (!have.TryGetValue(s.UniqueId.Id, out it) || !s.Flags.HasValue) continue;
                     var fl = s.Flags.Value; it.Seen = fl.HasFlag(MessageFlags.Seen); it.Flagged = fl.HasFlag(MessageFlags.Flagged); it.Answered = fl.HasFlag(MessageFlags.Answered);
+                    if (gm) GmailLabels.Read(it, s);
                 }
             // bodies for the newest new mail (search, preview, spam filter); classify inbox mail
             var notify = new List<MailItem>(); var plans = new List<KeyValuePair<MailItem, Engine.Plan>>();
@@ -639,7 +654,7 @@ namespace HallowEmail
             it.HasInvite = v.Calendar != null && v.Calendar.IndexOf("BEGIN:VEVENT", StringComparison.OrdinalIgnoreCase) >= 0;
             if (it.HasInvite) CalInvites.Seen(v.Calendar);   // 1.4: an organiser's update or cancellation changes the event on your calendar
         }
-        public void ApplyPlan(ImapClient c, MailItem it, Engine.Plan p) { Need(c); Apply(c, it, p); }   // 1.3: Rules > Run now
+        public virtual void ApplyPlan(ImapClient c, MailItem it, Engine.Plan p) { Need(c); Apply(c, it, p); }   // 1.3: Rules > Run now
         void Apply(ImapClient c, MailItem it, Engine.Plan p)
         {
             try
@@ -670,7 +685,7 @@ namespace HallowEmail
             if (!f.IsOpen || f.Access != FolderAccess.ReadWrite) f.Open(FolderAccess.ReadWrite, stop.Token);
             return f;
         }
-        public byte[] FetchBody(ImapClient c, MailItem it)
+        public virtual byte[] FetchBody(ImapClient c, MailItem it)
         {
             Need(c);
             var f = Remote(c, it.Folder); if (!f.IsOpen) f.Open(FolderAccess.ReadOnly, stop.Token);
@@ -684,19 +699,19 @@ namespace HallowEmail
             byte[] raw; using (var ms = new MemoryStream()) { m.WriteTo(ms); raw = ms.ToArray(); }
             E.Store.PutBody(it, raw); return raw;
         }
-        public void Flag(ImapClient c, MailItem it, MessageFlags fl, bool on)
+        public virtual void Flag(ImapClient c, MailItem it, MessageFlags fl, bool on)
         {
             Need(c); var f = OpenRw(c, it.Folder); var u = new UniqueId(it.UidValidity, it.Uid);
             if (on) f.AddFlags(u, fl, true, stop.Token); else f.RemoveFlags(u, fl, true, stop.Token);
         }
-        public void Keywords(ImapClient c, MailItem it, List<string> labels)
+        public virtual void Keywords(ImapClient c, MailItem it, List<string> labels)
         {
             Need(c); var f = OpenRw(c, it.Folder);
             if (!f.PermanentFlags.HasFlag(MessageFlags.UserDefined)) return;   // the server doesn't keep keywords: local labels only
             var kw = new HashSet<string>(labels.Select(l => Regex.Replace(l, @"[^A-Za-z0-9_-]", "_")));
             f.AddFlags(new UniqueId(it.UidValidity, it.Uid), MessageFlags.None, kw, true, stop.Token);
         }
-        public void MoveMsg(ImapClient c, MailItem it, FolderInfo dest)
+        public virtual void MoveMsg(ImapClient c, MailItem it, FolderInfo dest)
         {
             Need(c);
             var target = Target(c, dest);
@@ -705,7 +720,7 @@ namespace HallowEmail
             E.Store.DropBody(it); full = true;
         }
         // 1.5: many messages of one folder at once (Clean up by sender and its Undo): old UID -> new UID where the server says (UIDPLUS)
-        public Dictionary<uint, uint> MoveBatch(ImapClient c, string folder, uint validity, List<uint> uids, FolderInfo dest)
+        public virtual Dictionary<uint, uint> MoveBatch(ImapClient c, string folder, uint validity, List<uint> uids, FolderInfo dest)
         {
             Need(c);
             var target = Target(c, dest);
@@ -727,7 +742,7 @@ namespace HallowEmail
             }
             return target;
         }
-        public void DeleteFrom(ImapClient c, string role, uint uid)
+        public virtual void DeleteFrom(ImapClient c, string role, uint uid)
         {
             Need(c);
             FolderInfo fi; lock (E.Store.Lock) fi = E.Store.Index(A.Id).Folders.FirstOrDefault(x => x.Role == role);
@@ -737,7 +752,7 @@ namespace HallowEmail
             if (c.Capabilities.Contains(ImapCapability.UidPlus)) rw.Expunge(new[] { u }, stop.Token); else rw.Expunge(stop.Token);
             E.Store.Remove(A.Id, x => x.Folder == fi.Name && x.Uid == uid); full = true;
         }
-        public uint AppendTo(ImapClient c, string role, MimeMessage msg, MessageFlags flags, uint replaceUid)
+        public virtual uint AppendTo(ImapClient c, string role, MimeMessage msg, MessageFlags flags, uint replaceUid)
         {
             Need(c);
             FolderInfo fi; lock (E.Store.Lock) fi = E.Store.Index(A.Id).Folders.FirstOrDefault(x => x.Role == role);

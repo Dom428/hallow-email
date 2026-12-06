@@ -17,7 +17,7 @@ namespace HallowEmail.Tests
 {
     public class FakeWeb
     {
-        public class Req { public string Method, Path, Query, Auth, Body; public NameValueCollection Headers; public string H(string k) { return Headers[k]; } public string Q(string k) { var m = Regex.Match("&" + (Query ?? "").TrimStart('?'), "&" + Regex.Escape(k) + "=([^&]*)"); return m.Success ? Uri.UnescapeDataString(m.Groups[1].Value) : null; } }
+        public class Req { public byte[] Raw; public string Method, Path, Query, Auth, Body; public NameValueCollection Headers; public string H(string k) { return Headers[k]; } public string Q(string k) { var m = Regex.Match("&" + (Query ?? "").TrimStart('?'), "&" + Regex.Escape(k) + "=([^&]*)"); return m.Success ? Uri.UnescapeDataString(m.Groups[1].Value) : null; } }
         public class Resp { public int Status = 200; public string Body = "", Type = "application/json"; public Dictionary<string, string> Headers = new Dictionary<string, string>(); }
         public readonly string Url; readonly HttpListener h = new HttpListener();
         public readonly List<Req> Log = new List<Req>(); public Func<Req, Resp> Handle; public volatile bool Down;
@@ -33,8 +33,9 @@ namespace HallowEmail.Tests
                     try
                     {
                         if (Down) { ctx.Response.Abort(); continue; }   // "offline": the connection just drops
-                        string body; using (var r = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) body = r.ReadToEnd();
-                        var req = new Req { Method = ctx.Request.HttpMethod, Path = Uri.UnescapeDataString(ctx.Request.Url.AbsolutePath), Query = ctx.Request.Url.Query, Auth = ctx.Request.Headers["Authorization"], Body = body, Headers = ctx.Request.Headers };
+                        byte[] raw; using (var ms = new MemoryStream()) { ctx.Request.InputStream.CopyTo(ms); raw = ms.ToArray(); }   // 1.7: the bytes too (upload pieces)
+                        var body = Encoding.UTF8.GetString(raw);
+                        var req = new Req { Raw = raw, Method = ctx.Request.HttpMethod, Path = Uri.UnescapeDataString(ctx.Request.Url.AbsolutePath), Query = ctx.Request.Url.Query, Auth = ctx.Request.Headers["Authorization"], Body = body, Headers = ctx.Request.Headers };
                         lock (Log) Log.Add(req);
                         Resp a; lock (this) a = Handle == null ? new Resp() : Handle(req);
                         var b = Encoding.UTF8.GetBytes(a.Body ?? ""); ctx.Response.StatusCode = a.Status; ctx.Response.ContentType = a.Type; if (a.Status == 401) ctx.Response.KeepAlive = false;
@@ -60,6 +61,7 @@ namespace HallowEmail.Tests
         public int CTag = 1, Next = 1; public bool ConflictOnNextPut;
         public string Url { get { return W.Url; } }
         public FakeCalDav() { W.Handle = Handle; }
+        public readonly Dictionary<string, List<string[]>> Busy = new Dictionary<string, List<string[]>>(StringComparer.OrdinalIgnoreCase);   // 1.7: free/busy answers (email -> start, end, FBTYPE)
         public void Put(string col, string name, string ics) { lock (W) { Cols[col][col + name] = new Obj { Ics = ics, Tag = Next++ }; CTag++; } }
         public Obj Find(string href) { lock (W) foreach (var c in Cols.Values) { Obj o; if (c.TryGetValue(href, out o)) return o; } return null; }
         static string ET(Obj o) { return "\"e" + o.Tag + "\""; }
@@ -73,14 +75,28 @@ namespace HallowEmail.Tests
             if (q.Method == "PROPFIND")
             {
                 if (p == "/" || p == "/.well-known/caldav") return Multi(R(p, "<d:current-user-principal><d:href>/principals/alex/</d:href></d:current-user-principal>"));
-                if (p == "/principals/alex/") return Multi(R(p, "<c:calendar-home-set><d:href>/cal/alex/</d:href></c:calendar-home-set>"));
+                if (p == "/principals/alex/") return Multi(R(p, "<c:calendar-home-set><d:href>/cal/alex/</d:href></c:calendar-home-set>" + (q.Body.Contains("schedule-outbox-URL") ? "<c:schedule-outbox-URL><d:href>/cal/alex/outbox/</d:href></c:schedule-outbox-URL>" : "")));   // 1.7: the scheduling outbox
                 if (p == "/cal/alex/")
                     return Multi(R("/cal/alex/", "<d:resourcetype><d:collection/></d:resourcetype>") +
                         R("/cal/alex/home/", "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>Home</d:displayname><ic:calendar-color>#3DBE8BFF</ic:calendar-color><cs:getctag>" + CTag + "</cs:getctag><c:supported-calendar-component-set><c:comp name=\"VEVENT\"/></c:supported-calendar-component-set><d:current-user-privilege-set><d:privilege><d:read/></d:privilege><d:privilege><d:write/></d:privilege></d:current-user-privilege-set>") +
                         R("/cal/alex/tasks/", "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>Tasks</d:displayname><c:supported-calendar-component-set><c:comp name=\"VTODO\"/></c:supported-calendar-component-set>") +
-                        R("/cal/alex/shared/", "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>Club (shared)</d:displayname><d:current-user-privilege-set><d:privilege><d:read/></d:privilege></d:current-user-privilege-set>"));
+                        R("/cal/alex/shared/", "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>Club (shared)</d:displayname><d:current-user-privilege-set><d:privilege><d:read/></d:privilege></d:current-user-privilege-set><d:owner><d:href>/principals/club/</d:href></d:owner>"));   // 1.7: someone else owns it
                 if (Cols.ContainsKey(p)) return Multi(R(p, "<cs:getctag>" + (p == "/cal/alex/shared/" ? 1 : CTag) + "</cs:getctag>"));   // 1.6: the tasks list changes its tag too
                 return new FakeWeb.Resp { Status = 404 };
+            }
+            if (q.Method == "POST" && p == "/cal/alex/outbox/")   // 1.7: RFC 6638 free/busy
+            {
+                if (!q.Body.Contains("BEGIN:VFREEBUSY") || q.H("Originator") == null) return new FakeWeb.Resp { Status = 400 };
+                var sb = new StringBuilder("<?xml version=\"1.0\"?><c:schedule-response xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\">");
+                foreach (Match am in Regex.Matches(q.Body, "ATTENDEE[^:]*:mailto:([^\r\n]+)"))
+                {
+                    var who = am.Groups[1].Value.Trim(); List<string[]> l;
+                    sb.Append("<c:response><c:recipient><d:href>mailto:" + Esc(who) + "</d:href></c:recipient>");
+                    if (!Busy.TryGetValue(who, out l)) { sb.Append("<c:request-status>3.7;Invalid calendar user</c:request-status></c:response>"); continue; }
+                    var ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REPLY\r\nBEGIN:VFREEBUSY\r\n" + string.Concat(l.Select(b => "FREEBUSY;FBTYPE=" + b[2] + ":" + b[0] + "/" + b[1] + "\r\n")) + "END:VFREEBUSY\r\nEND:VCALENDAR\r\n";
+                    sb.Append("<c:request-status>2.0;Success</c:request-status><c:calendar-data>" + Esc(ics) + "</c:calendar-data></c:response>");
+                }
+                return new FakeWeb.Resp { Body = sb.Append("</c:schedule-response>").ToString(), Type = "application/xml; charset=utf-8" };
             }
             Dictionary<string, Obj> col;
             if (q.Method == "REPORT" && Cols.TryGetValue(p, out col))
@@ -124,6 +140,7 @@ namespace HallowEmail.Tests
         public readonly List<Ev> Events = new List<Ev>(); public int Seq = 1, PageSize = 2; public bool ExpireToken;
         public string Url { get { return W.Url; } }
         public FakeGoogleCal() { W.Handle = Handle; }
+        public bool WithShared; public readonly Dictionary<string, List<string[]>> Busy = new Dictionary<string, List<string[]>>(StringComparer.OrdinalIgnoreCase);   // 1.7
         static Dictionary<string, object> Copy(Dictionary<string, object> d) { var js = new JavaScriptSerializer(); return js.Deserialize<Dictionary<string, object>>(js.Serialize(d)); }
         public Ev Add(string cal, Dictionary<string, object> j) { lock (W) { var e = new Ev { J = j, Seq = Seq++, Cal = cal }; if (!j.ContainsKey("etag")) j["etag"] = "\"g" + e.Seq + "\""; if (!j.ContainsKey("status")) j["status"] = "confirmed"; Events.Add(e); return e; } }
         public Ev Get(string id) { lock (W) return Events.FirstOrDefault(e => (string)e.J["id"] == id); }
@@ -132,6 +149,21 @@ namespace HallowEmail.Tests
         {
             if (q.Auth != "Bearer " + Token) return FakeWeb.J(new Dictionary<string, object> { { "error", new Dictionary<string, object> { { "message", "Invalid Credentials" } } } }, 401);
             var p = q.Path;
+            if (p == "/freeBusy" && q.Method == "POST")   // 1.7
+            {
+                var req = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(q.Body); var cals = new Dictionary<string, object>();
+                if (!req.ContainsKey("timeMin") || !req.ContainsKey("timeMax")) return new FakeWeb.Resp { Status = 400 };
+                foreach (var it in ((System.Collections.IEnumerable)req["items"]).Cast<Dictionary<string, object>>())
+                {
+                    var cid = (string)it["id"]; List<string[]> l;
+                    cals[cid] = Busy.TryGetValue(cid, out l) ? (object)new Dictionary<string, object> { { "busy", l.Select(b => new Dictionary<string, object> { { "start", b[0] }, { "end", b[1] } }).ToArray() } }
+                        : new Dictionary<string, object> { { "errors", new object[] { new Dictionary<string, object> { { "domain", "global" }, { "reason", "notFound" } } } }, { "busy", new object[0] } };
+                }
+                return FakeWeb.J(new Dictionary<string, object> { { "kind", "calendar#freeBusy" }, { "calendars", cals } });
+            }
+            if (p == "/users/me/calendarList" && WithShared) return FakeWeb.J(new Dictionary<string, object> { { "items", new object[] {
+                new Dictionary<string, object> { { "id", "alex@example.test" }, { "summary", "alex@example.test" }, { "backgroundColor", "#4f8ef7" }, { "accessRole", "owner" }, { "primary", true } },
+                new Dictionary<string, object> { { "id", "sam@example.org" }, { "summary", "Sam Lee" }, { "backgroundColor", "#2a9d8f" }, { "accessRole", "reader" } } } } });
             if (p == "/users/me/calendarList") return FakeWeb.J(new Dictionary<string, object> { { "items", new object[] {
                 new Dictionary<string, object> { { "id", "alex@example.test" }, { "summary", "alex@example.test" }, { "summaryOverride", "Alex" }, { "backgroundColor", "#4f8ef7" }, { "accessRole", "owner" }, { "primary", true } },
                 new Dictionary<string, object> { { "id", "holidays@group.example" }, { "summary", "Holidays" }, { "backgroundColor", "#d9a21b" }, { "accessRole", "reader" } } } } });
@@ -191,6 +223,7 @@ namespace HallowEmail.Tests
         public int N = 1, PageSize = 2;
         public string Url { get { return W.Url; } }
         public FakeGraphCal() { W.Handle = Handle; }
+        public bool WithShared; public readonly Dictionary<string, List<string[]>> Busy = new Dictionary<string, List<string[]>>(StringComparer.OrdinalIgnoreCase);   // 1.7
         public Dictionary<string, object> Add(string cal, Dictionary<string, object> j) { lock (W) { var id = "AAMk" + N++; j["id"] = id; j["@odata.etag"] = "W/\"m" + N++ + "\""; if (!j.ContainsKey("iCalUId")) j["iCalUId"] = id + "@graph.example"; if (!j.ContainsKey("type")) j["type"] = j.ContainsKey("recurrence") && j["recurrence"] != null ? "seriesMaster" : "singleInstance"; Events[id] = j; CalOf[id] = cal; return j; } }
         public void Touch(Dictionary<string, object> j) { j["@odata.etag"] = "W/\"m" + N++ + "\""; }
         static List<object> L(Dictionary<string, object> j, string k) { object v; if (!j.TryGetValue(k, out v) || v == null) { var l = new List<object>(); j[k] = l; return l; } if (v is List<object>) return (List<object>)v; var r = ((System.Collections.IEnumerable)v).Cast<object>().ToList(); j[k] = r; return r; }
@@ -198,6 +231,21 @@ namespace HallowEmail.Tests
         {
             if (q.Auth != "Bearer " + Token) return FakeWeb.J(new Dictionary<string, object> { { "error", new Dictionary<string, object> { { "code", "InvalidAuthenticationToken" }, { "message", "Access token is empty." } } } }, 401);
             var p = q.Path; var js = new JavaScriptSerializer(); Match m;
+            if (p == "/me/calendar/getSchedule" && q.Method == "POST")   // 1.7
+            {
+                var req = js.Deserialize<Dictionary<string, object>>(q.Body); var val = new List<object>();
+                if (!req.ContainsKey("startTime") || !req.ContainsKey("endTime")) return new FakeWeb.Resp { Status = 400 };
+                foreach (var who in ((System.Collections.IEnumerable)req["schedules"]).Cast<string>())
+                {
+                    List<string[]> l;
+                    if (!Busy.TryGetValue(who, out l)) { val.Add(new Dictionary<string, object> { { "scheduleId", who }, { "error", new Dictionary<string, object> { { "message", "The user isn't in your organisation." }, { "responseCode", "ErrorMailRecipientNotFound" } } } }); continue; }
+                    val.Add(new Dictionary<string, object> { { "scheduleId", who }, { "availabilityView", "" }, { "scheduleItems", l.Select(b => new Dictionary<string, object> { { "status", b[2] }, { "start", new Dictionary<string, object> { { "dateTime", b[0] }, { "timeZone", "UTC" } } }, { "end", new Dictionary<string, object> { { "dateTime", b[1] }, { "timeZone", "UTC" } } } }).ToArray() } });
+                }
+                return FakeWeb.J(new Dictionary<string, object> { { "value", val.ToArray() } });
+            }
+            if (p == "/me/calendars" && WithShared) return FakeWeb.J(new Dictionary<string, object> { { "value", new object[] {
+                new Dictionary<string, object> { { "id", "cal-main" }, { "name", "Calendar" }, { "hexColor", "#e5484d" }, { "canEdit", true }, { "isDefaultCalendar", true }, { "owner", new Dictionary<string, object> { { "name", "Alex" }, { "address", "alex@example.test" } } } },
+                new Dictionary<string, object> { { "id", "cal-sam" }, { "name", "Sam's calendar" }, { "hexColor", "#2a9d8f" }, { "canEdit", false }, { "owner", new Dictionary<string, object> { { "name", "Sam Lee" }, { "address", "sam@example.org" } } } } } } });
             if (p == "/me/calendars") return FakeWeb.J(new Dictionary<string, object> { { "value", new object[] {
                 new Dictionary<string, object> { { "id", "cal-main" }, { "name", "Calendar" }, { "hexColor", "#e5484d" }, { "canEdit", true }, { "isDefaultCalendar", true } },
                 new Dictionary<string, object> { { "id", "cal-bdays" }, { "name", "Birthdays" }, { "hexColor", "" }, { "canEdit", false } } } } });

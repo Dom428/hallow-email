@@ -79,11 +79,12 @@ namespace HallowEmail
                 b.Children.Add(Ui.Ghost("Tasks...", () => { FeatureWindow.Open(w, aa, TaskUi.Spec(c)); w.Show("settings"); }, aa.TasksOn ? "Tasks are on for this account" : "Sync this account's task lists (asks for permission first)"));
                 b.Children.Add(Ui.Ghost("Contacts...", () => { FeatureWindow.Open(w, aa, ContactSync.Spec(c)); w.Show("settings"); }, aa.ContactsOn ? "Contacts sync is on for this account" : "Sync this account's address book (asks for permission first)"));
                 b.Children.Add(Ui.Ghost("Automatic replies...", () => { AutoReplies.Open(w, aa); w.Show("settings"); }, "Out of office: an automatic answer while you're away"));
+                b.Children.Add(Ui.Ghost("Certificate...", () => { SmimeUi.Open(w, aa); w.Show("settings"); }, string.IsNullOrEmpty(aa.SmimeCert) ? "Sign and encrypt mail with your own certificate (S/MIME)" : "Your S/MIME certificate for this account"));   // 1.7
                 b.Children.Add(Ui.Danger("Remove", () => { if (!Dialogs.Confirm(w, "Remove " + aa.Email + "?", "Hallow Email forgets this account: its password, its cached mail on this PC and any mail waiting to be sent from it. Your mail on the server isn't touched.", "Remove", true)) return; c.RemoveAccount(aa); w.Show("settings"); }));
                 sens.VerticalAlignment = VerticalAlignment.Center; sens.Margin = new Thickness(6, 0, 8, 0);
                 var info = new StackPanel();
                 info.Children.Add(Icons.WithText(Preset.Get(a.Preset).Icon, a.Display + "  -  " + a.Email, 13, Ui.R("Text")));
-                info.Children.Add(Ui.Muted((a.Auth == "password" ? "App password" : "OAuth (" + (a.Auth == "oauth-google" ? "Google" : "Microsoft") + ")") + "  |  " + MainWindow.StateText(Snap.On ? "idle" : c.E.State(a.Id)), 11.5));
+                info.Children.Add(Ui.Muted((GraphMail.Is(a) ? "Microsoft 365 work or school account" : a.Auth == "password" ? "App password" : "OAuth (" + (a.Auth == "oauth-google" ? "Google" : "Microsoft") + ")") + "  |  " + MainWindow.StateText(Snap.On ? "idle" : c.E.State(a.Id)), 11.5));
                 var wk = c.E.W(a.Id); var att = Snap.On || wk == null ? null : wk.AttentionCode;
                 if (att != null) { var at = Ui.Muted("Needs attention: " + Attention.Text(att), 11.5); at.Foreground = Ui.R("Amber"); info.Children.Add(at); }
                 row.Children.Add(info); row.Children.Add(b); acc.Children.Add(row);
@@ -137,6 +138,9 @@ namespace HallowEmail
                 Ui.Muted("Newsletters, receipts, notifications and the Screener never notify. Games: Delta Force, Discovery, and whatever Hallow Hub says you're playing.", 11.5, 0)));
             // 1.5: back up (Backup150.cs)
             sp.Children.Add(Section("Backup", BackupUi.Items(w)));
+            // 1.7: the full offline copy (Offline170.cs) and the default mail app (DefaultApp170.cs)
+            sp.Children.Add(Section("Storage", OfflineCopy.Items(w)));
+            sp.Children.Add(Section("Apps", DefaultApp.Items(w)));
             // app
             var app = new WrapPanel();
             app.Children.Add(Ui.Ghost("Check for updates", () => c.CheckForUpdate(true)));
@@ -151,6 +155,7 @@ namespace HallowEmail
                 Ui.Muted("- Microsoft Defender (part of Windows): the virus scan before an attachment opens", 11.5, 2),
                 Ui.Muted("- Windows data protection (DPAPI): the encryption key for your mail cache and passwords", 11.5, 2),
                 Ui.Muted("- Cloudflare Email Routing: your own domain and masked addresses, only if you set them up", 11.5, 2),
+                Ui.Muted("- Microsoft Graph: Microsoft 365 work and school accounts, only if you add one; Windows' certificate store (read only): S/MIME, only if you pick a certificate", 11.5, 2),   // 1.7
                 Ui.Muted("- GitHub Releases: where the update check and updates come from", 11.5, 2),
                 Ui.Muted("- Hallow Shield's tracker lists (EasyPrivacy, Peter Lowe's) when Hallow Browser is on this PC", 11.5, 2),
                 Ui.Muted("- .NET support libraries (MIT) and Font Awesome Free icons (CC BY 4.0)", 11.5, 6),

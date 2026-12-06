@@ -1,7 +1,20 @@
-HALLOW EMAIL 1.6 - a private desktop email client, Hallow style
+HALLOW EMAIL 1.7 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 1.7
+- Microsoft 365 work or school accounts (Add an account > Microsoft 365): mail through Microsoft Graph, so it works
+  even where IMAP is turned off. Needs your own Entra app with Mail.ReadWrite, Mail.Send and offline_access (README,
+  "What you need to do").
+- Find a time (Calendar > Find a time): everyone's busy / free times in a grid with the first times that suit everyone.
+  Calendars others share with you show under "Shared with me".
+- S/MIME: sign and encrypt mail with your own certificate (Settings > Accounts > Certificate...); signed and encrypted
+  mail shows a Security card.
+- Make Hallow Email your default mail app for mailto: links (Settings > Apps) - Undo takes it back.
+- Full offline copy (Settings > Storage): keep the last 3 months, the last year or everything on this PC, encrypted,
+  downloaded in the background with Pause. Search covers all of it.
+- Gmail labels as folders, All Mail, and "Gmail labels..." to add or take away labels. No duplicates.
 
 WHAT'S NEW IN 1.6
 - Tasks, like Outlook's To Do: My Day, Planned, Important, Flagged email, your own lists, due dates, reminders,

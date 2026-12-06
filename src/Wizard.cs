@@ -16,12 +16,14 @@ namespace HallowEmail
 {
     public class Preset
     {
-        public string Id, Name, Imap, Smtp, Help, HelpUrl, Icon; public int ImapPort = 993, SmtpPort = 465; public string ImapSec = "ssl", SmtpSec = "ssl"; public bool SentByServer; public string OAuth;
+        public string Id, Name, Imap, Smtp, Help, HelpUrl, Icon; public int ImapPort = 993, SmtpPort = 465; public string ImapSec = "ssl", SmtpSec = "ssl"; public bool SentByServer; public string OAuth; public bool Graph;   // 1.7: Graph = a Microsoft 365 account over Microsoft Graph (Graph170.cs)
         public static readonly List<Preset> All = new List<Preset> {
             new Preset { Id = "gmail", Name = "Gmail", Icon = "google", Imap = "imap.gmail.com", Smtp = "smtp.gmail.com", SentByServer = true, OAuth = "oauth-google", HelpUrl = "https://myaccount.google.com/apppasswords",
                 Help = "Gmail needs an app password (your normal password won't work):\n1. Turn on 2-Step Verification: myaccount.google.com > Security.\n2. Open myaccount.google.com/apppasswords, type a name like \"Hallow Email\" and click Create.\n3. Copy the 16-letter password Google shows and paste it below (spaces don't matter).\nIMAP is on for every Gmail account now. Prefer not to use an app password? Pick \"Sign in with Google (OAuth)\" at the top instead." },
             new Preset { Id = "outlook", Name = "Outlook / Hotmail", Icon = "microsoft", Imap = "outlook.office365.com", Smtp = "smtp-mail.outlook.com", SmtpPort = 587, SmtpSec = "starttls", SentByServer = true, OAuth = "oauth-microsoft", HelpUrl = "https://account.microsoft.com/security",
                 Help = "Outlook.com / Hotmail / Live:\n1. Turn on two-step verification: account.microsoft.com > Security > Advanced security options.\n2. On the same page, under App passwords, click \"Create a new app password\" and copy it.\n3. Paste it below.\nMicrosoft is phasing out app passwords for IMAP on personal accounts - if it's refused, pick \"Sign in with Microsoft (OAuth)\" at the top instead. Work / school accounts: your admin decides." },
+            new Preset { Id = "m365", Name = "Microsoft 365 (work or school)", Icon = "microsoft", Imap = "graph.microsoft.com", Smtp = "graph.microsoft.com", SentByServer = true, OAuth = "oauth-microsoft", Graph = true,
+                Help = "Work and school accounts on Microsoft 365 connect through Microsoft Graph (no IMAP needed - many organisations turn IMAP off)." },
             new Preset { Id = "yahoo", Name = "Yahoo Mail", Icon = "yahoo", Imap = "imap.mail.yahoo.com", Smtp = "smtp.mail.yahoo.com", HelpUrl = "https://login.yahoo.com/account/security",
                 Help = "Yahoo Mail needs an app password:\n1. Open login.yahoo.com/account/security (Account security).\n2. Click \"Generate app password\" (or \"Manage app passwords\"), name it \"Hallow Email\" and click Generate.\n3. Copy the password and paste it below." },
             new Preset { Id = "icloud", Name = "iCloud Mail", Icon = "apple", Imap = "imap.mail.me.com", Smtp = "smtp.mail.me.com", SmtpPort = 587, SmtpSec = "starttls", HelpUrl = "https://account.apple.com",
@@ -36,6 +38,7 @@ namespace HallowEmail
         // signs in to IMAP (opens the inbox) and SMTP; null = fine. The password is never part of an error message.
         public static string Run(Account a, string password, string refreshToken, Engine e)
         {
+            if (GraphMail.Is(a)) { if (refreshToken == null) return "Sign in with Microsoft first."; return GraphMail.Test(a); }   // 1.7
             string stage = "IMAP";
             try
             {
@@ -99,7 +102,8 @@ namespace HallowEmail
             sp.Children.Add(Icons.WithText(preset.Icon, preset.Name, 17, Ui.R("Text")));
             var e = editing;
             // the auth choice
-            if (preset.OAuth != null)
+            if (preset.Graph) auth = preset.OAuth;   // 1.7: Microsoft 365 always signs in with Microsoft
+            if (preset.OAuth != null && !preset.Graph)
             {
                 var row = new WrapPanel { Margin = new Thickness(0, 12, 0, 4) };
                 var a1 = new System.Windows.Controls.Primitives.ToggleButton { Style = Ui.S("Chip"), Content = "App password", IsChecked = auth == "password", Margin = new Thickness(0, 0, 6, 0) };
@@ -107,7 +111,7 @@ namespace HallowEmail
                 a1.Click += (s, x) => { Keep(); auth = "password"; Details(); }; a2.Click += (s, x) => { Keep(); auth = preset.OAuth; Details(); };
                 row.Children.Add(a1); row.Children.Add(a2); sp.Children.Add(row);
             }
-            var help = auth == "password" ? preset.Help : OAuth.For(auth).ConsoleHelp + "\n\nWhy your own client ID? Hallow Email has no company server or shared app registration - you register a tiny app for yourself, and only your PC ever sees the tokens. The refresh token is stored DPAPI-encrypted.";
+            var help = auth == "password" ? preset.Help : (preset.Graph ? preset.Help + "\n\n" + GraphMail.Provider.ConsoleHelp : OAuth.For(auth).ConsoleHelp) + "\n\nWhy your own client ID? Hallow Email has no company server or shared app registration - you register a tiny app for yourself, and only your PC ever sees the tokens. The refresh token is stored DPAPI-encrypted.";
             var hb = new StackPanel(); hb.Children.Add(Ui.T(help, 12, false, Ui.R("Text")));
             if (auth == "password" && preset.HelpUrl != null) { var open = Ui.Btn("Open " + preset.HelpUrl.Replace("https://", ""), () => Browse(preset.HelpUrl)); open.HorizontalAlignment = HorizontalAlignment.Left; open.Margin = new Thickness(0, 8, 0, 0); hb.Children.Add(open); }
             sp.Children.Add(new Border { Child = hb, Background = Ui.R("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 8, 0, 10) });
@@ -124,7 +128,7 @@ namespace HallowEmail
                 if (auth == "oauth-google") { clientSecret = Ui.Field(V(clientSecret)); line("Client secret", clientSecret); }
                 var si = Ui.Btn(refresh != null || (e != null && Secrets.Has("rt:" + e.Id)) ? "Signed in - sign in again" : "Sign in in my browser", SignIn, true); si.HorizontalAlignment = HorizontalAlignment.Left; line("", si);
             }
-            bool custom = preset.Id == "custom" || e != null;
+            bool custom = (preset.Id == "custom" || e != null) && !preset.Graph;
             if (custom)
             {
                 imapHost = Ui.Field(e != null ? e.ImapHost : V(imapHost) ?? preset.Imap); line("IMAP server", imapHost);
@@ -167,6 +171,7 @@ namespace HallowEmail
             }
             else { a.ImapHost = preset.Imap; a.ImapPort = preset.ImapPort; a.ImapSecurity = preset.ImapSec; a.SmtpHost = preset.Smtp; a.SmtpPort = preset.SmtpPort; a.SmtpSecurity = preset.SmtpSec; }
             a.SentSavedByServer = preset.SentByServer;
+            if (preset.Graph) a.Kind = "graph";
             if (clientId != null) a.OAuthClientId = clientId.Text.Trim();
             if (a.SendAs == null) a.SendAs = new List<string>();
             return a;
@@ -174,7 +179,7 @@ namespace HallowEmail
         void Say(string s, string key) { msg.Text = s; msg.Foreground = Ui.R(key); }
         void SignIn()
         {
-            var a = Build(); var p = OAuth.For(auth);
+            var a = Build(); var p = preset.Graph ? GraphMail.Provider : OAuth.For(auth);
             if (string.IsNullOrWhiteSpace(a.OAuthClientId)) { Say("Paste your client ID first (see the steps above).", "Red"); return; }
             var secret = clientSecret == null ? null : clientSecret.Text.Trim();
             Say("Finish signing in in your browser... (Hallow Email never sees your password)", "Muted");
@@ -197,7 +202,7 @@ namespace HallowEmail
             var secret = clientSecret == null ? null : clientSecret.Text.Trim();
             if (auth != "password") { if (refresh == null && editing != null) refresh = Secrets.Get("rt:" + a.Id); if (refresh == null) { Say("Sign in with " + OAuth.For(auth).Name + " first.", "Red"); return; } Secrets.Set("rt:" + a.Id, refresh); if (!string.IsNullOrEmpty(secret)) Secrets.Set("cs:" + a.Id, secret); }
             if (anyway) { c.AddAccount(a, pw, refresh, secret); Close(); return; }
-            busy = true; Say("Signing in to " + a.ImapHost + " and " + a.SmtpHost + "...", "Muted");
+            busy = true; Say(preset.Graph ? "Signing in to Microsoft 365..." : "Signing in to " + a.ImapHost + " and " + a.SmtpHost + "...", "Muted");
             var rt = refresh;
             Task.Factory.StartNew(() => AccountTest.Run(a, pw, rt, c.E)).ContinueWith(t =>
             {

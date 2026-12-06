@@ -27,6 +27,7 @@ namespace HallowEmail
         [DataMember] public string CTag;        // CalDAV getctag (nothing changed = nothing to fetch)
         [DataMember] public string SyncToken;   // Google nextSyncToken
         [DataMember] public bool ReadOnly;
+        [DataMember] public bool Shared; [DataMember] public string Owner;   // 1.7: someone else's calendar shared with you (the "Shared with me" group), and whose
         public bool Local { get { return Kind == "local"; } }
     }
 

@@ -3,10 +3,33 @@
 **A private desktop email client, Hallow style.**
 
 Part of the Hallow family of Windows apps. Hallow Email reads your IMAP accounts (Gmail, Outlook / Hotmail, Yahoo, iCloud or any
-provider) in **one inbox sorted into People, Newsletters, Receipts and Notifications**, keeps an **encrypted** copy on your PC for
+provider) and Microsoft 365 work or school accounts in **one inbox sorted into People, Newsletters, Receipts and Notifications**, keeps an **encrypted** copy on your PC for
 fast search, blocks **remote images and trackers**, warns about **phishing** and risky **attachments**, filters **spam** privately
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
+
+**New in 1.7: Microsoft 365 work accounts, Find a time and shared calendars, S/MIME, default mail app, full offline copy, Gmail labels.**
+- **Microsoft 365 work or school accounts** (Add an account > Microsoft 365): mail through **Microsoft Graph**, so it works where
+  your organisation has turned IMAP off - folders and sub-folders, quick sync with delta links, read / star / categories, moves,
+  drafts, sending (big attachments go up in pieces through an upload session), with your own Entra client ID.
+- **Find a time** (Calendar > Find a time, or **Find a time...** in an event): everyone's busy / free times in one grid - from
+  Microsoft 365 (getSchedule), Google Calendar (freeBusy) or your CalDAV server's scheduling outbox - with the first times that suit
+  everyone. Picking one fills in the event and adds "With: ..." to its notes. Calendars other people share with you are listed under
+  **Shared with me** (read-only where you can only read them).
+- **S/MIME**: pick your certificate in Settings > Accounts > **Certificate...**, then **Sign** and **Encrypt** when you write
+  (defaults per account). Signed and encrypted mail shows a **Security card** in the reader (signed, encrypted, changed after
+  signing, not trusted, signed by someone else); senders' certificates are remembered so you can encrypt to them.
+- **Default mail app** (Settings > Apps): Hallow Email registers itself for mailto: links for your Windows user and opens Windows'
+  Default apps page so you can pick it; **Undo** takes the registration away again.
+- **Full offline copy** (Settings > Storage, per account): the newest 400 per folder (as before), the last 3 months, the last year or
+  everything - downloaded in the background with progress, size and Pause, kept in the same encrypted cache; search covers all of it.
+- **Gmail labels as folders**: one message, every label - it shows once in your inbox and views, each label is a folder, **All Mail**
+  is there too, and **Gmail labels...** (More menu, right-click) adds or takes labels away. Archiving keeps the labels.
+
+| | |
+|---|---|
+| ![Find a time with suggested times (made-up people)](docs/find-a-time.png) | ![A signed email's Security card, light mode](docs/smime-light.png) |
+| ![Shared with me calendars and Find a time in the Calendar](docs/calendar-shared.png) | ![Gmail labels on a message](docs/gmail-labels.png) |
 
 **New in 1.6: tasks, contacts sync, automatic replies, better writing, saved searches and Quick Steps, read receipts, pop-out windows.**
 - **Tasks**, like Outlook's To Do: a **Tasks** view with **My Day**, Planned, Important, **Flagged email** and All, your own lists,
@@ -204,6 +227,14 @@ Windows 11; without it mail is shown as plain text).
   - Outlook / Hotmail: turn on two-step verification, then account.microsoft.com > Security > Advanced security options > App
     passwords. Microsoft is phasing out app passwords for IMAP on personal accounts - if it's refused, use OAuth.
   - Yahoo: Account security > Generate app password. iCloud: account.apple.com > Sign-In and Security > App-Specific Passwords.
+- **Microsoft 365 work or school account (1.7)**: Add an account > **Microsoft 365 (work or school)**. In the Microsoft Entra admin
+  center (entra.microsoft.com) > App registrations > **New registration** (any name; "Accounts in any organizational directory and
+  personal Microsoft accounts"; redirect URI type **Public client/native** = `http://localhost`), then **API permissions** > Add a
+  permission > Microsoft Graph > Delegated: **Mail.ReadWrite**, **Mail.Send** and **offline_access** - scopes
+  `https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send offline_access`. Your organisation's admin may
+  have to approve them ("Grant admin consent"). Paste the Application (client) ID into the wizard and **Sign in in my browser**.
+  The calendar, tasks, contacts and automatic replies on that account ask for their own permissions when you turn them on, as
+  below. Backup (.mbox export / import) works with IMAP accounts only for now.
 - **OAuth instead (optional)**: register your own app - Google Cloud console (OAuth client ID, type Desktop app, scope
   `https://mail.google.com/`) or Microsoft Entra (public client, redirect `http://localhost`, delegated IMAP.AccessAsUser.All,
   SMTP.Send, offline_access) - and paste the client ID into the wizard.
@@ -232,6 +263,21 @@ Windows 11; without it mail is shown as plain text).
     server has it; Gmail / Outlook.com without OAuth, iCloud and Yahoo say where to set them instead.
   - Turning one off (or removing the account) forgets that permission and takes that account's task lists / address books off this
     PC (they stay on the server).
+- **Find a time and shared calendars (1.7, optional)**: nothing new to allow - busy / free times come through the calendar access
+  you already gave (Calendars.ReadWrite on Microsoft, `https://www.googleapis.com/auth/calendar` on Google, the app password on
+  CalDAV). Turn the calendar on for the account first. People outside your organisation often don't share free / busy times;
+  they show as "Not shared". Calendars shared with you appear by themselves once the owner has shared them (in Outlook / Google
+  Calendar / your server).
+- **S/MIME (1.7, optional)**: get an email (S/MIME) certificate from your organisation or a certificate provider and install it for
+  your Windows user (Current user > Personal, with its private key). Then Settings > Accounts > **Certificate...**. Hallow Email only
+  reads that certificate store - it never adds, changes or exports certificates. To encrypt to someone you need one signed email
+  from them first (their certificate is remembered, encrypted). PGP isn't supported.
+- **Default mail app (1.7, optional)**: Settings > Apps > **Make Hallow Email the default**, then choose Hallow Email for "Email" /
+  MAILTO on the Windows page that opens. It writes only to your own user's part of the registry
+  (`HKCU\Software\Clients\Mail\Hallow Email`, `HKCU\Software\Classes\HallowEmail.mailto`, `HKCU\Software\RegisteredApplications`);
+  **Undo** (or uninstalling) removes them.
+- **Full offline copy (1.7, optional)**: Settings > Storage - pick how much each account keeps on this PC. "Everything" asks first;
+  it can take a while and use a lot of disk space. Pause any time.
 - **Your own domain (optional)**: Cloudflare dashboard > your domain > Email > Email Routing > Enable, add and verify your inbox as
   a destination, add a rule (or catch-all). To reply from it, add it as a "Send as" address in your provider (e.g. Gmail >
   Settings > Accounts > Send mail as) and in Hallow Email (Settings > Accounts > Send as...). For **masked addresses**, create an
@@ -246,7 +292,7 @@ Windows 11; without it mail is shown as plain text).
   DPAPI), `cache.key` (the cache key, DPAPI), `cache\<account>\` (the encrypted mail cache), `status.json`, `crashes\`. WebView2's
   own scratch folder: `%LOCALAPPDATA%\HallowEmail\WebView2` (no mail is kept there - mail is loaded from memory).
 - Passwords and tokens are never logged, never in status or over the pipe, and scrubbed from crash reports.
-- Network: only your IMAP / SMTP servers; your calendar servers when the calendar is on for an account (CalDAV, Google Calendar
+- Network: only your IMAP / SMTP servers (or Microsoft Graph for a Microsoft 365 work account); your calendar servers when the calendar is on for an account (CalDAV, Google Calendar
   or Microsoft Graph); Cloudflare's API when you create or turn off a masked address; one-click unsubscribe
   requests when you confirm one; GitHub for update checks; images you chose to load.
 - "Forget this account" (Settings > Accounts > Remove) deletes its password and its cache on this PC; the mail on the server stays.
@@ -255,7 +301,7 @@ Windows 11; without it mail is shown as plain text).
 
 - Pipe `HallowFamily.Email.<user>` (this user only): `ping`, `status` (unread count per account - no subjects, senders or
   addresses), `open [inbox|people|newsletters|receipts|notifications|screener|spam|sent|drafts|unsubscribe|masked|rules|contacts|templates|settings]`
-  (1.5 adds `open waiting` - the Waiting for reply view - and `open attachments`; 1.6 adds `open tasks`),
+  (1.5 adds `open waiting` - the Waiting for reply view - and `open attachments`; 1.6 adds `open tasks`; 1.7 adds no pipe commands),
   `accounts` (1.1: just the per-account list below), `compose <address>` (opens a new email - never sends), `menu`, `invoke <id>`, `sync`, `quit`. `HallowEmail.exe --cmd "<line>"`
   prints the reply (exit 0 ok, 1 error, 2 not running). `HallowEmail.exe mailto:someone@example.com` opens a new email.
 - `%APPDATA%\HallowEmail\status.json`: `{"app":"Email","version":"1.0","running":true,"accounts":[{"account":"Personal","unread":3,"state":"idle","id":"3f9a1c07","label":"Personal","labelUserChosen":true,"labelHasAddress":false,"needsAttention":false,"attention":null,"attentionText":null}],"unread":3,"needsAttention":0,"outbox":0,"snoozed":1,"screener":false,"spamFilter":true,"look":"dark","startsWithWindows":false,"lastCrash":null}`.
@@ -263,6 +309,8 @@ Windows 11; without it mail is shown as plain text).
   follow-ups and reminders that came back to the inbox and aren't done yet. Just numbers: no subjects or addresses.
 - 1.6 adds `"tasksDue"` (open tasks due today or overdue - a number) and `"autoReplyOn"` (true while automatic replies are on for
   any account).
+- 1.7 adds `"offlineCopyDownloading"` (how many accounts are downloading their full offline copy right now - a number) and
+  `"defaultMailApp"` (true when Hallow Email is registered as a mail app for mailto: links).
 - Per account (1.1): `id` is opaque (random when the account was added, never derived from the address); `label` is the label you
   typed, or a made-up one ("Gmail", "Account 2") when you left it empty or kept the wizard's default - `labelUserChosen` says which,
   and `labelHasAddress` says whether your own label looks like an email address, so Hallow Remote can decide whether to show it.
@@ -279,7 +327,7 @@ Windows 11; without it mail is shown as plain text).
 
 `build.ps1` builds `HallowEmail.exe` with the C# compiler that ships with Windows (.NET Framework 4.8) against MailKit 5.0.0 /
 MimeKit.Core 5.0.0 and the WebView2 SDK in `lib\` (versions, hashes and licences: [licenses/THIRD-PARTY.md](licenses/THIRD-PARTY.md)).
-`build.ps1 -Tests` also builds `tests\EmailTests.exe`: 839 checks (with a 5-minute kill timeout) against **local stand-ins only** - a small IMAP4rev1 + SMTP server
+`build.ps1 -Tests` also builds `tests\EmailTests.exe`: 948 checks (with a 5-minute kill timeout) against **local stand-ins only** - a small IMAP4rev1 + SMTP server
 on 127.0.0.1 (sync, IDLE push, folders, search, conversations, flags, moves, rules, the Screener, spam to Junk, drafts, Undo send,
 Send later, retries, XOAUTH2, the attention reasons from its sign-in answers or a closed port, and 1.3's invite answers, rules that
 delete or run on a folder, snoozed mail coming back after a restart and overdue Send later), the 1.3 contacts / autocomplete /
@@ -304,6 +352,15 @@ contacts, etag conflicts, deletes, groups expanded on send); automatic replies o
 stand-in ManageSieve server (STARTTLS, PUTSCRIPT / SETACTIVE, your own rules kept); read receipts (RFC 8098 reports, who gets
 one automatically); writing (inline pictures as cid: parts, tables, mentions, spell-check settings); saved searches, Quick Steps,
 the new settings' defaults and each feature's own scope.
+1.7 adds 109 checks: Microsoft 365 mail against a **stand-in Microsoft Graph server on 127.0.0.1** (well-known folders and
+sub-folders, delta paging, @removed, an expired delta link, the MIME `$value`, isRead / flag / categories, moves with new ids, a
+folder made on the fly, drafts, sendMail, attachments and a 4 MB upload session in 320 KiB-multiple pieces); Find a time against
+stand-in getSchedule, Google freeBusy and a CalDAV schedule outbox (VFREEBUSY, durations, tentative, people who don't share) and the
+suggested times; shared calendars from all three; S/MIME round trips with **self-made certificates in memory only** (sign, encrypt,
+opaque signed-data, a changed message, no certificate, remembered senders); the default mail app through a **stand-in registry**
+(every key, Undo, the Windows page it opens, Uninstall.ps1); the full offline copy (3 months / everything, Pause / Resume, search,
+the encrypted cache); and Gmail labels on a stand-in X-GM-EXT-1 server (All Mail, one entry per message, add / remove labels,
+archive keeping them). `EmailTests.exe Tests170` runs just one group.
 `HallowEmail.exe --snap <folder>` renders every window in dark and light with made-up mailboxes.
 
 Font Awesome Free icons (CC BY 4.0). MailKit and MimeKit by Jeffrey Stedfast / .NET Foundation (MIT).

@@ -217,6 +217,7 @@ namespace HallowEmail
             var rr = new ToggleButton { Style = Ui.S("Pill"), Content = "Read receipt", IsChecked = st.ReadReceipt, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Ask for a read receipt (they can say no)", VerticalAlignment = VerticalAlignment.Center };
             rr.Click += (o, e) => { st.ReadReceipt = rr.IsChecked == true; dirty = true; };
             tl.Children.Add(rr);
+            SmimePills(tl);   // 1.7
         }
 
         // ---------------- contact groups as chips under the address fields

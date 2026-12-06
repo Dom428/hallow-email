@@ -115,6 +115,11 @@ namespace HallowEmail
         // 1.6: tasks and contacts sync (off until you turn them on), the address book new contacts go to, CardDAV / ManageSieve addresses
         [DataMember] public bool TasksOn; [DataMember] public bool ContactsOn; [DataMember] public string AddressBook; [DataMember] public string CardDavUrl;
         [DataMember] public string SieveHost; [DataMember] public int SievePort;
+        // 1.7: "graph" = a Microsoft 365 account read and sent through Microsoft Graph (Graph170.cs), null = IMAP / SMTP;
+        // S/MIME (Smime170.cs): the certificate (thumbprint, from CurrentUser\My) and whether new mail is signed / encrypted by default;
+        // the offline copy (Offline170.cs): newest400 (default), 3months, 1year, all - and whether its download is paused
+        [DataMember] public string Kind; [DataMember] public string SmimeCert; [DataMember] public bool SmimeSign, SmimeEncrypt;
+        [DataMember] public string OfflineScope; [DataMember] public bool OfflinePaused;
         public string Display { get { return string.IsNullOrEmpty(Label) ? Email : Label; } }
     }
 
@@ -188,6 +193,7 @@ namespace HallowEmail
         [DataMember] public List<QuickStep> QuickSteps = new List<QuickStep>(); [DataMember] public bool QuickStepsSeeded;
         [DataMember] public List<ContactGroup> Groups = new List<ContactGroup>(); [DataMember] public List<ContactBook> Books = new List<ContactBook>();
         [DataMember] public List<ContactLink> ContactDeletes = new List<ContactLink>(); [DataMember] public Dictionary<string, string> ContactSyncState = new Dictionary<string, string>();
+        [DataMember] public Dictionary<string, string> SmimeCerts = new Dictionary<string, string>();   // 1.7: senders' certificates (address -> DER, base64) from signed mail you got
         [DataMember] public string NewContactsAccount;   // the account whose address book (Account.AddressBook) gets contacts you make; null = this PC only
         [DataMember] public List<AutoReply> AutoReplies = new List<AutoReply>();
         [DataMember] public Dictionary<string, string> Receipts = new Dictionary<string, string>();   // account|Message-ID -> sent / declined
@@ -209,6 +215,7 @@ namespace HallowEmail
             if (Searches == null) Searches = new List<SavedSearch>(); if (QuickSteps == null) QuickSteps = new List<QuickStep>(); if (Groups == null) Groups = new List<ContactGroup>();   // 1.6
             if (Books == null) Books = new List<ContactBook>(); if (ContactDeletes == null) ContactDeletes = new List<ContactLink>(); if (ContactSyncState == null) ContactSyncState = new Dictionary<string, string>();
             if (AutoReplies == null) AutoReplies = new List<AutoReply>(); if (Receipts == null) Receipts = new Dictionary<string, string>();
+            if (SmimeCerts == null) SmimeCerts = new Dictionary<string, string>();   // 1.7
             foreach (var q in QuickSteps) if (q.Actions == null) q.Actions = new List<QuickAction>();
             foreach (var g in Groups) if (g.Members == null) g.Members = new List<string>();
             foreach (var m in Pinned.Concat(Muted)) if (m.Ids == null) m.Ids = new List<string>();

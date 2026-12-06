@@ -223,7 +223,7 @@ namespace HallowEmail
                     else r = new MailItem[0];
                     break;
             }
-            return r.ToList();
+            return page != null && page.StartsWith("folder:") ? r.ToList() : GmailLabels.Dedupe(r.ToList(), role);   // 1.7: a Gmail message in several labels shows once
         }
         bool IsMailPage { get { return Pages.Any(p => p[0] == Page && p[0] != "outbox" && p[0] != "calendar" && p[0] != "tasks" && p[0] != "attachments") || Page.StartsWith("folder:") || Page.StartsWith("search:") || Page == "search"; } }
 
@@ -428,6 +428,7 @@ namespace HallowEmail
             Action<string, Action> add = (t, a) => { var mi = new MenuItem { Header = t }; mi.Click += (s, e) => a(); menu.Items.Add(mi); };
             add(m.Seen ? "Mark as unread" : "Mark as read", () => { foreach (var i in cv.Items) c.E.SetSeen(i, !m.Seen); });
             add(m.Flagged ? "Remove star" : "Star", () => c.E.SetStar(m, !m.Flagged));
+            if (m.GmId != 0) add("Gmail labels...", () => GmailLabels.Open(this, m));   // 1.7
             add("Archive", () => Act(() => All(cv, c.E.Archive)));
             add("Delete (to Trash)", () => Act(() => All(cv, c.E.Trash)));
             add(Page == "spam" ? "Not spam" : "Spam", () => Act(() => All(cv, i => c.E.MarkSpam(i, Page != "spam"))));

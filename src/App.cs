@@ -18,14 +18,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Email")]
 [assembly: AssemblyProduct("Hallow Email")]
 [assembly: AssemblyDescription("A private desktop email client, Hallow style")]
-[assembly: AssemblyVersion("1.6.0.0")]
-[assembly: AssemblyFileVersion("1.6.0.0")]
+[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyFileVersion("1.7.0.0")]
 
 namespace HallowEmail
 {
     public static class Program
     {
-        public const string Version = "1.6";
+        public const string Version = "1.7";
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 
         // MailKit / MimeKit and their helpers sit next to the exe; older references (System.Memory 4.0.1.x etc.) are answered with the copy we ship
@@ -111,6 +111,7 @@ namespace HallowEmail
             E = new Engine(P, S, Store) { Offline = snapMode };
             foreach (var a in P.Accounts) Store.Index(a.Id);
             ComposeState.Book = P;   // 1.6: contact groups in To / Cc / Bcc
+            Smime.Book = P;   // 1.7: senders' certificates (S/MIME)
             if (snapMode) return;
             Templates.Seed(P);   // 1.3: a few quick replies to start with, and the address book from the mail already here
             QuickSteps.Seed(P);   // 1.6: "Reply and archive", "Move to Receipts and mark read", "To my manager..."
@@ -350,6 +351,7 @@ namespace HallowEmail
             lock (P) { d["outbox"] = P.Outbox.Count; d["snoozed"] = P.Snoozed.Count; }
             d["waiting"] = E.WaitingCount(); d["followUpsDue"] = E.FollowUpsDueCount();   // 1.5
             d["tasksDue"] = TaskStore.Current == null ? 0 : TaskStore.Current.DueBy(TaskStore.Today).Count; d["autoReplyOn"] = AutoReplies.Active(P, Cal.Now).Count > 0;   // 1.6
+            d["offlineCopyDownloading"] = P.Accounts.Count(a => OfflineCopy.On(a) && OfflineCopy.IsRunning(a)); bool dm = false; try { dm = !SnapMode && DefaultApp.Registered(); } catch { } d["defaultMailApp"] = dm;   // 1.7
             d["screener"] = S.Screener; d["spamFilter"] = S.SpamFilter; d["look"] = Program.Light ? "light" : "dark"; d["startsWithWindows"] = StartsWithWindows();
             d["lastCrash"] = Crash.LastTime() == null ? null : Family.Time(Crash.LastTime().Value);
             if (MailSettings.TestDir != null) { lock (E.Log) d["log"] = E.Log.ToArray(); d["notifications"] = Notifications; }

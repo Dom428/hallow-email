@@ -23,6 +23,7 @@ namespace HallowEmail
         public int RemindDays; public DateTime? RemindAt; public bool RemindShown;   // 1.5: "Remind me if no reply" (FollowUps150.cs)
         // 1.6: ask for a read receipt; pictures in the text (cid, name, base64); one Message-ID for every draft save (Writing160.cs)
         public bool ReadReceipt; public List<string[]> Images = new List<string[]>(); public string MessageId;
+        public bool Sign, Encrypt, SmimeSet;   // 1.7: S/MIME for this message (starts from the account's defaults; Smime170.cs)
         public static Profile Book;   // contact groups in To / Cc / Bcc become their members (ContactSync160.cs); set by the app
         public static ComposeState New(Controller c, string to)
         {
@@ -293,6 +294,7 @@ namespace HallowEmail
             Collect(); var a = Acc(); var err = Check(a); if (err != null) { Say(err); return; }
             if (string.IsNullOrWhiteSpace(st.Subject) && !Dialogs.Confirm(this, "Send without a subject?", "", "Send", false)) return;
             var msgObj = st.Build(a);
+            var se = Smime.Apply(c.P, a, msgObj, st.Sign, st.Encrypt); if (se != null) { Say(se); return; }   // 1.7
             bool undo = at == null && c.S.UndoSeconds > 0;
             var q = c.E.Queue(a, msgObj, at ?? DateTime.Now.AddSeconds(c.S.UndoSeconds), undo);
             FollowUpUi.AfterSend(c, a, msgObj, q, at ?? DateTime.Now, st);   // 1.5

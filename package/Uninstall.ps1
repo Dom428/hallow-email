@@ -9,6 +9,10 @@ Start-Sleep -Milliseconds 600
 Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'HallowEmail' -ErrorAction SilentlyContinue
 foreach ($dir in [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop')) { Remove-Item (Join-Path $dir 'Hallow Email.lnk') -ErrorAction SilentlyContinue }
 Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HallowEmail' -Recurse -ErrorAction SilentlyContinue
+# 1.7: the default mail app registration (Settings > Apps), if it was made
+Remove-ItemProperty 'HKCU:\Software\RegisteredApplications' -Name 'Hallow Email' -ErrorAction SilentlyContinue
+Remove-Item 'HKCU:\Software\Clients\Mail\Hallow Email' -Recurse -ErrorAction SilentlyContinue
+Remove-Item 'HKCU:\Software\Classes\HallowEmail.mailto' -Recurse -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $env:APPDATA 'HallowEmail') -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $env:LOCALAPPDATA 'HallowEmail') -Recurse -Force -ErrorAction SilentlyContinue
 Start-Process cmd.exe -ArgumentList "/c timeout /t 2 /nobreak >nul & rmdir /s /q `"$dest`"" -WindowStyle Hidden
