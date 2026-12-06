@@ -20,7 +20,7 @@ namespace HallowEmail
             sp.Children.Add(Ui.T(title, 22, true, null, 4)); if (sub != null) sp.Children.Add(Ui.Muted(sub, 12, 20));
             return sp;
         }
-        static Border Section(string caps, params UIElement[] items)
+        public static Border Section(string caps, params UIElement[] items)
         {
             var sp = new StackPanel(); sp.Children.Add(Ui.Caps(caps)); var gap = new Border { Height = 10 }; sp.Children.Add(gap);
             foreach (var i in items) if (i != null) sp.Children.Add(i);
@@ -40,6 +40,8 @@ namespace HallowEmail
                 case "calendar": return CalendarPage.Build(w);   // 1.4
                 case "attachments": return AttachmentsPage.Build(w);   // 1.5
                 case "tasks": return TasksPage.Build(w);   // 1.6
+                case "trips": return SmartCards.Page(w);   // 1.9: Deliveries & trips
+                case "scheduled": return ScheduledPage.Build(w);   // 1.9: Send later and repeating mail
             }
             return Ui.Muted("Nothing here.", 12);
         }
@@ -144,6 +146,9 @@ namespace HallowEmail
             sp.Children.Add(Section("Sending", Ui.Muted("Undo send: how long mail waits before it really goes.", 12, 6), undo,
                 Ui.Muted("Send later and snoozes wait on this PC: Hallow Email must be running at that time (it sends anything overdue as soon as it starts).", 11.5, 0)));
             // notifications
+            sp.Children.Add(Section("Inbox", FocusSort.Items(w)));   // 1.9: Focused / Other, VIPs
+            var ign = IgnoreUi.Items(w); if (ign != null) sp.Children.Add(Section("Ignored conversations", ign));   // 1.9
+            sp.Children.Add(Section("Privacy", LockSettings.Items(w)));   // 1.9: the lock screen
             sp.Children.Add(Section("Notifications",
                 Ui.Switch("A quiet note for new mail from People (through Hallow Hub's icon when it hosts it)", S.NotifyPeople, on => { S.NotifyPeople = on; S.Save(); }),
                 Ui.Switch("Also while a game is running", S.NotifyDuringGames, on => { S.NotifyDuringGames = on; S.Save(); }),
@@ -231,6 +236,7 @@ namespace HallowEmail
             if (c.P.Rules.Count == 0) sp.Children.Add(Ui.Muted("No rules yet. Tip: right-click a message > Create rule from this email.", 12.5));
             var sugg = Suggestions.Make(c.P, c.Store.All());
             if (sugg.Count > 0) { sp.Children.Add(Ui.Caps("Suggestions", 10.5)); foreach (var s in sugg) sp.Children.Add(Ui.Muted(s.Text, 12.5, 4)); }
+            var swc = SweepsUi.Card(w); ((FrameworkElement)swc).Margin = new Thickness(0, 14, 0, 12); sp.Children.Add(swc);   // 1.9: Sweeps
             return Page(sp);
         }
         public static Window RuleWindow(Controller c, Rule r, bool isNew, Action saved)

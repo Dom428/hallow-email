@@ -8,6 +8,41 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 1.9: smart cards for deliveries and trips, online meetings, VIPs and Focused, Sweep, ignore, repeating emails, read aloud, signatures and a lock screen.** 1.9 includes the 1.8.1 fix (the start-up crash after updating from an older version).
+- **Smart cards**: shipping, flight, hotel, event, restaurant, car hire and bill emails get a card above the message - read offline
+  from the schema.org data the sender put in the email (JSON-LD or microdata), or a tracking number whose carrier is named in the
+  email and whose check digit adds up (UPS, FedEx, DHL, USPS, Royal Mail, DPD, Evri, Amazon). Nothing is looked up online and
+  nothing is guessed. **Add to calendar**, **Make a task** (bills), **Open tracking page** (shows the address first). The new
+  **Deliveries & trips** page lists what's still to come.
+- **Online meetings**: Teams, Zoom, Google Meet, Webex and Jitsi links are found in events and invitations, with a **Join** button
+  in Next up, the 10-minute heads-up, reminders, the event and the invitation card (it shows the address first). New events can
+  **Add a Teams meeting** (Microsoft 365), **Add a Google Meet** (Google Calendar) or take a pasted link (other calendars).
+- **VIPs**: the crown next to a name (reader, contact card) - VIP mail stands out, has its own **VIPs** view and can be the only
+  mail that notifies you. **Focused / Other** inside People, worked out on this PC from who you reply to, open, star, your VIPs and
+  favourites; every message says why, and **Move to Focused / Other** teaches it (Settings > Inbox).
+- **Sweep** (a message's More menu): keep only the latest email from a sender, move theirs older than N days, or move all of it now
+  and in future - to the archive, Trash or a folder. It asks first with the count, runs daily, and the last run can be undone for
+  24 hours (Settings > Rules > Sweeps).
+- **Ignore conversation**: it goes to Trash and so does every new reply, read and without a note (asks first). Settings > Inbox
+  lists them with **Stop ignoring**, which brings the conversation back to the inbox.
+- **Repeating email** (**Repeat...** in a new email): every day, week, month or few days, until a date or for a number of copies.
+  It shows the recipients and asks first. The new **Scheduled** page lists repeating and Send later mail (Edit, Skip next, Stop).
+- **Read aloud** (More menu) with Windows' own voices - just the new part, sentence by sentence, with play / pause, speed and
+  voice. **Focus reading** (F11): only the email, large, with line focus.
+- **Signatures**: several per account, one for new mail and one for replies, a picker in compose, pictures (up to 3, 100 KB each,
+  sent inside the email) and **Import from HTML** (cleaned like incoming mail; web pictures dropped).
+- **Lock screen** (Settings > Privacy): Hallow Email opens locked and unlocks with **Windows Hello** or your **Windows password**
+  (the signed-in user's). It locks after 1 / 5 / 15 / 30 minutes away, when Windows locks, when minimised (optional) and with
+  **Ctrl+L**. While locked nothing about your mail shows - not in the window, its taskbar preview or notes. Sync and scheduled mail
+  keep going. Turning it off asks you to unlock first.
+- Mail merge says how long it takes in seconds when it's under a minute, and its message box starts at the top.
+- No new Google or Microsoft permissions: Teams and Meet links use the calendar permissions you already gave.
+
+| | |
+|---|---|
+| ![A flight card above a booking email (made-up mail)](docs/cards-flight.png) | ![Deliveries & trips, light mode](docs/deliveries-trips-light.png) |
+| ![Focused / Other with VIPs and the reason shown](docs/focused-inbox.png) | ![The lock screen with Windows Hello](docs/lock-hello.png) |
+
 **New in 1.8: meetings you organise, shared mailboxes, server rules, colour categories, folders on this PC, better search, calendar print and mail merge.**
 - **Meetings you organise**: add people to an event (Required or Optional) and Hallow Email sends them a proper invitation - through
   Google Calendar or Microsoft 365 where the calendar lives there, or as an iCalendar email from your own address on CalDAV / On this
@@ -350,7 +385,7 @@ Windows 11; without it mail is shown as plain text).
 - Pipe `HallowFamily.Email.<user>` (this user only): `ping`, `status` (unread count per account - no subjects, senders or
   addresses), `open [inbox|people|newsletters|receipts|notifications|screener|spam|sent|drafts|unsubscribe|masked|rules|contacts|templates|settings]`
   (1.5 adds `open waiting` - the Waiting for reply view - and `open attachments`; 1.6 adds `open tasks`; 1.7 adds no pipe commands),
-  `accounts` (1.1: just the per-account list below), `compose <address>` (opens a new email - never sends), `menu`, `invoke <id>`, `sync`, `quit`. `HallowEmail.exe --cmd "<line>"`
+  `accounts` (1.1: just the per-account list below), `compose <address>` (opens a new email - never sends), `menu`, `invoke <id>`, `sync`, `lock` (1.9: locks Hallow Email if the lock is on; unlocking is only on the lock screen), `quit`. `HallowEmail.exe --cmd "<line>"`
   prints the reply (exit 0 ok, 1 error, 2 not running). `HallowEmail.exe mailto:someone@example.com` opens a new email.
 - `%APPDATA%\HallowEmail\status.json`: `{"app":"Email","version":"1.0","running":true,"accounts":[{"account":"Personal","unread":3,"state":"idle","id":"3f9a1c07","label":"Personal","labelUserChosen":true,"labelHasAddress":false,"needsAttention":false,"attention":null,"attentionText":null}],"unread":3,"needsAttention":0,"outbox":0,"snoozed":1,"screener":false,"spamFilter":true,"look":"dark","startsWithWindows":false,"lastCrash":null}`.
 - 1.5 adds two counts to status.json (and `status`): `"waiting"` - follow-ups still waiting for a reply - and `"followUpsDue"` -
@@ -362,6 +397,9 @@ Windows 11; without it mail is shown as plain text).
 - 1.8 adds `"mailMergePending"` (mail merge emails still waiting to go - a number), `"localFolderMessages"` (messages kept
   only On this PC - a number), `"sharedMailboxes"` (how many shared mailboxes are shown - a number) and `"categories"` (how many
   colour categories you have - a number). Just numbers: no names, subjects or addresses.
+- 1.9 adds `"locked"` (true while the lock screen is up), `"lockOn"` (the lock is turned on), `"vips"`, `"sweeps"` (sweeps
+  turned on), `"repeating"` and `"scheduled"` (repeating plus Send later emails) - numbers - and `"focused"` (Focused / Other on).
+  Nothing else is shown while locked.
 - Per account (1.1): `id` is opaque (random when the account was added, never derived from the address); `label` is the label you
   typed, or a made-up one ("Gmail", "Account 2") when you left it empty or kept the wizard's default - `labelUserChosen` says which,
   and `labelHasAddress` says whether your own label looks like an email address, so Hallow Remote can decide whether to show it.

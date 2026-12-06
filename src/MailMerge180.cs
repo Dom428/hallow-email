@@ -127,10 +127,17 @@ namespace HallowEmail
         public static string ConfirmText(List<MergePerson> people, int seconds)
         {
             var first = people.Take(5).Select(x => x.Email).ToList();
-            var mins = Math.Ceiling(people.Count * (double)seconds / 60);
             return "This sends " + people.Count + (people.Count == 1 ? " separate email" : " separate emails") + " - one to each person, nobody sees the others:\n\n" + string.Join("\n", first)
                 + (people.Count > first.Count ? "\n... and " + (people.Count - first.Count) + " more" : "") + "\n\nOne goes every " + seconds + (seconds == 1 ? " second" : " seconds")
-                + (people.Count > 1 ? " (about " + mins + (mins == 1 ? " minute" : " minutes") + " in all)" : "") + ". You can pause or cancel the rest while it runs.";
+                + (people.Count > 1 ? " (" + Duration(people.Count * seconds) + " in all)" : "") + ". You can pause or cancel the rest while it runs.";
+        }
+
+        // 1.9: how long it takes, in words - "about 15 seconds", "about 1 minute", "about 2 hours 5 minutes" (1.8 rounded 15 seconds up to "about 1 minute")
+        public static string Duration(int seconds)
+        {
+            if (seconds < 60) return "about " + seconds + (seconds == 1 ? " second" : " seconds");
+            var mins = (int)Math.Round(seconds / 60.0); if (mins < 60) return "about " + mins + (mins == 1 ? " minute" : " minutes");
+            int h = mins / 60, m = mins % 60; return "about " + h + (h == 1 ? " hour" : " hours") + (m == 0 ? "" : " " + m + (m == 1 ? " minute" : " minutes"));
         }
 
         // ---------------- running it: one Outbox entry each, spaced out
@@ -212,7 +219,7 @@ namespace HallowEmail
             System.Windows.Automation.AutomationProperties.SetName(groups, "Contact group");
             who.Children.Add(groups);
             var whoText = Ui.Muted("Nobody yet.", 12); whoText.TextWrapping = TextWrapping.Wrap; whoText.Margin = new Thickness(0, 4, 0, 0);
-            var subject = Ui.Field(""); var body = Ui.Field("Hi {first name},\n\n"); body.AcceptsReturn = true; body.VerticalContentAlignment = VerticalAlignment.Top; body.TextWrapping = TextWrapping.Wrap; body.MinHeight = 140; body.MaxHeight = 260; body.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            var subject = Ui.Field(""); var body = Ui.Field("Hi {first name},\n\n"); body.AcceptsReturn = true; body.VerticalContentAlignment = VerticalAlignment.Top; body.TextWrapping = TextWrapping.Wrap; body.MinHeight = 140; body.MaxHeight = 260; body.VerticalScrollBarVisibility = ScrollBarVisibility.Auto; TemplatesPage.Multi(body);   /* 1.9: the text starts at the top, not centred in the box */
             System.Windows.Automation.AutomationProperties.SetName(subject, "Subject"); System.Windows.Automation.AutomationProperties.SetName(body, "Message");
             var preview = new Border { BorderBrush = Ui.R("LineDim"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Margin = new Thickness(0, 6, 0, 0) };
             var prevText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Ui.R("Text"), FontSize = 12.5, MaxHeight = 180 }; preview.Child = prevText;

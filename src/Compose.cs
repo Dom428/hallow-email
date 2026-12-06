@@ -110,6 +110,7 @@ namespace HallowEmail
             var right = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(right, Dock.Right);
             right.Children.Add(Ui.Ghost("Save draft", () => SaveDraft(true)));
             right.Children.Add(Ui.Ghost("Send later...", SendLater));
+            right.Children.Add(RepeatButton());   // 1.9: repeating email
             // 1.5: Remind me if no reply - the choices fold out above the buttons
             var remind = Ui.Ghost(FollowUpUi.ComposeLabel(st), null, "Remind me if nobody replies"); remind.Content = Icons.WithText(st.RemindDays > 0 || st.RemindAt != null ? "bell" : "hourglass-half", FollowUpUi.ComposeLabel(st), 13, Ui.R(st.RemindDays > 0 || st.RemindAt != null ? "AccentBrush" : "Text"));
             System.Windows.Automation.AutomationProperties.SetName(remind, "Remind me if no reply");
@@ -171,7 +172,7 @@ namespace HallowEmail
                 tl.Children.Add(new Border { Width = 1, Height = 18, Background = Ui.R("LineDim"), Margin = new Thickness(6, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
             }
             tl.Children.Add(Ui.Ghost("Attach...", AddFile));
-            tl.Children.Add(Ui.Ghost("Signature", InsertSignature));
+            var sgb = Ui.Ghost("Signature", null, "Pick a signature"); sgb.Click += (o, e) => SignatureMenu(sgb); tl.Children.Add(sgb);   // 1.9: several signatures
             var tpl = Ui.Ghost("Templates", null, "Insert a template, or save this email as one"); tpl.Click += (o, e) => TemplateMenu(tpl); tl.Children.Add(tpl);
             WritingTools(tl);   // 1.6: table, picture, read receipt (Writing160.cs)
             tools.Children.Add(tl);
@@ -182,7 +183,7 @@ namespace HallowEmail
             if (st.Rich)
             {
                 rich = new RichTextBox { Background = Brushes.Transparent, Foreground = Ui.R("Text"), BorderThickness = new Thickness(0), Padding = new Thickness(8), FontSize = 14, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, AcceptsTab = true, CaretBrush = Ui.R("AccentBrush"), FontFamily = (FontFamily)Application.Current.FindResource("BodyFont") };
-                rich.Document = HtmlToDoc(st.Html ?? TextToHtml(st.Text ?? Sig(true)), ImageData);
+                rich.Document = HtmlToDoc(st.Html ?? (st.Text == null ? SigStartHtml() : null) ?? TextToHtml(st.Text ?? Sig(true)), ImageData);   // 1.9: a formatted signature with its pictures
                 rich.Document.Foreground = Ui.R("Text"); rich.TextChanged += (o, e) => dirty = true;
                 SetupRich(rich);   // 1.6: spell check, pictures, @mentions (Writing160.cs)
                 frame.Child = rich; plain = null;
@@ -342,8 +343,8 @@ namespace HallowEmail
             s.Subject = Regex.IsMatch(m.Subject ?? "", @"^\s*re:", RegexOptions.IgnoreCase) ? m.Subject : "Re: " + m.Subject;
             s.InReplyTo = m.MessageId; if (m.References != null) s.References.AddRange(m.References); if (m.MessageId != null) s.References.Add(m.MessageId);
             var quote = (m.Text ?? m.Preview ?? "").Trim();
-            var sigT = Templates.SigText(a);   // 1.3: the account's signature above the quote, and a quick reply's text on top
-            s.Html = (start != null ? TextToHtml(start) : "<p><br></p>") + (sigT != null ? Templates.SigHtml(a) : "") + "<p>" + System.Net.WebUtility.HtmlEncode("On " + m.When.ToString("ddd d MMM yyyy HH:mm") + ", " + m.Sender + " wrote:") + "</p><blockquote>" + System.Net.WebUtility.HtmlEncode(quote).Replace("\n", "<br>") + "</blockquote>";
+            var sigT = Signatures190.ReplyText(c.P, a);   // 1.3: the account's signature above the quote, and a quick reply's text on top (1.9: its reply signature)
+            s.Html = (start != null ? TextToHtml(start) : "<p><br></p>") + (sigT != null ? Signatures190.ReplyHtml(c.P, a, s) : "") + "<p>" + System.Net.WebUtility.HtmlEncode("On " + m.When.ToString("ddd d MMM yyyy HH:mm") + ", " + m.Sender + " wrote:") + "</p><blockquote>" + System.Net.WebUtility.HtmlEncode(quote).Replace("\n", "<br>") + "</blockquote>";
             s.Text = (start ?? "") + (sigT != null ? "\n\n" + sigT : "") + "\n\nOn " + m.When.ToString("ddd d MMM yyyy HH:mm") + ", " + m.Sender + " wrote:\n" + string.Join("\n", quote.Split('\n').Select(x => "> " + x));
             return s;
         }
@@ -353,9 +354,9 @@ namespace HallowEmail
             var a = c.P.Find(m.Account); if (a == null) return null;
             var s = new ComposeState { Account = a.Id, From = a.Email, Subject = Regex.IsMatch(m.Subject ?? "", @"^\s*(fwd?|fw):", RegexOptions.IgnoreCase) ? m.Subject : "Fwd: " + m.Subject };
             var head = "---------- Forwarded message ----------\nFrom: " + m.Sender + " <" + m.FromAddr + ">\nDate: " + m.When.ToString("ddd d MMM yyyy HH:mm") + "\nSubject: " + m.Subject + "\nTo: " + m.To + "\n\n";
-            var fsig = Templates.SigText(a);
+            var fsig = Signatures190.ReplyText(c.P, a);   // 1.9: the reply / forward signature
             s.Text = (fsig != null ? "\n\n" + fsig : "") + "\n\n" + head + (v != null ? v.Text : m.Text);
-            s.Html = "<p><br></p>" + (fsig != null ? Templates.SigHtml(a) : "") + "<p>" + System.Net.WebUtility.HtmlEncode(head).Replace("\n", "<br>") + "</p>" + System.Net.WebUtility.HtmlEncode(v != null ? v.Text ?? "" : m.Text ?? "").Replace("\n", "<br>");
+            s.Html = "<p><br></p>" + (fsig != null ? Signatures190.ReplyHtml(c.P, a, s) : "") + "<p>" + System.Net.WebUtility.HtmlEncode(head).Replace("\n", "<br>") + "</p>" + System.Net.WebUtility.HtmlEncode(v != null ? v.Text ?? "" : m.Text ?? "").Replace("\n", "<br>");
             if (v != null) foreach (var at in v.Attachments) s.Files.Add(new[] { at.Name, Convert.ToBase64String(at.Data) });
             return s;
         }

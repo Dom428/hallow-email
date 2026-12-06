@@ -670,6 +670,7 @@ namespace HallowEmail
             public TextBox Title, StartDate, StartTime, EndDate, EndTime, Location, Notes, EndsValue; public CheckBox AllDay; public ComboBox Zone, Repeat, Ends, Reminder, Calendar; public TextBlock Error;
             public List<CalPerson> People; public TextBox AddPeople; public Action AddPending, RedrawPeople;   // 1.8: attendees (Meetings180.cs)
             public List<string> Cats;   // 1.8: colour categories
+            public CheckBox Online; public TextBox OnlineLink;   // 1.9: Add online meeting (Online190.cs)
             public bool Saved;
         }
         public static Form Last;   // tests: the open form
@@ -770,6 +771,7 @@ namespace HallowEmail
             { var pr = Owner(owner) == null ? null : Owner(owner).c.P; var cp = CategoryList.EventPicker(pr, ev, form, ro); if (cp != null) sp.Children.Add(labeled("Categories", cp)); }   // 1.8
             form.Notes = Ui.Field(ev.Description ?? ""); form.Notes.AcceptsReturn = true; form.Notes.TextWrapping = TextWrapping.Wrap; form.Notes.Height = 84; form.Notes.VerticalScrollBarVisibility = ScrollBarVisibility.Auto; TemplatesPage.Multi(form.Notes);
             sp.Children.Add(labeled("Notes", form.Notes));
+            { var op = OnlineMeetings.Panel(form, s, ev, ro); if (op != null) { var jl = OnlineMeetings.Of(ev); if (jl != null && !isNew) { var jr = new DockPanel(); var jb = OnlineMeetings.Button(win, jl, false); DockPanel.SetDock(jb, Dock.Right); jr.Children.Add(jb); jr.Children.Add(op); op = jr; } sp.Children.Add(op); } }   // 1.9: online meeting / Join
             var meetingLayer = new Canvas(); var mineNow = Owner(owner) == null || CalUi.IsMine(ev, Owner(owner).c.P.Accounts);   // 1.8: people on a meeting you organise (Meetings180.cs)
             if (mineNow && !(cal != null && cal.Shared)) sp.Children.Add(Meetings.Panel(win, form, ev, cal, Owner(owner) == null ? null : Owner(owner).c.P, ro, meetingLayer));
             else if (ev.Attendees.Count > 0) sp.Children.Add(Ui.Muted("People: " + string.Join(", ", ev.Attendees.Take(6).Select(x => x.Shown + (x.Status == "ACCEPTED" ? " (yes)" : x.Status == "DECLINED" ? " (no)" : x.Status == "TENTATIVE" ? " (maybe)" : ""))) + (ev.Attendees.Count > 6 ? " and " + (ev.Attendees.Count - 6) + " more" : ""), 11.5, 8));
@@ -830,6 +832,7 @@ namespace HallowEmail
             var v = new CalEvent(); string rule; var err = Read(f, v, out rule);
             if (err != null) { f.Error.Text = err; return false; }
             var calId = f.Calendar.SelectedItem == null ? "local" : (string)((ComboBoxItem)f.Calendar.SelectedItem).Tag; LastCalendar = calId;
+            err = OnlineMeetings.Read(f, v, s, calId); if (err != null) { f.Error.Text = err; return false; }   // 1.9: a Teams / Meet request, or the pasted link (in the notes)
             // 1.8: meetings you organise - who it goes to, asked before anything is sent (Meetings180.cs)
             if (f.AddPending != null && f.AddPeople != null && !string.IsNullOrWhiteSpace(f.AddPeople.Text)) f.AddPending();
             var mwin = Owner(win); CalEvent mBefore = null, mAfter = new CalEvent { Summary = v.Summary, Location = v.Location, Description = v.Description, AllDay = v.AllDay, Start = v.Start, End = v.End, Rrule = rule };
@@ -839,13 +842,13 @@ namespace HallowEmail
             if (occ == null)
             {
                 if (f.People != null) fresh.Attendees = f.People.Select(Meetings.Copy).ToList();
-                fresh.Categories = v.Categories; fresh.Summary = v.Summary; fresh.AllDay = v.AllDay; fresh.Start = v.Start; fresh.End = v.End; fresh.Location = v.Location; fresh.Description = v.Description; fresh.Reminders = v.Reminders; fresh.TzId = v.TzId; fresh.Rrule = rule; fresh.CalendarId = calId;
+                fresh.Categories = v.Categories; fresh.Summary = v.Summary; fresh.AllDay = v.AllDay; fresh.Start = v.Start; fresh.End = v.End; fresh.Location = v.Location; fresh.Description = v.Description; fresh.OnlineUrl = v.OnlineUrl; fresh.OnlineProvider = v.OnlineProvider; fresh.OnlineRequest = v.OnlineRequest; fresh.Reminders = v.Reminders; fresh.TzId = v.TzId; fresh.Rrule = rule; fresh.CalendarId = calId;
                 s.Add(fresh); Say(win, "Added \"" + Name(fresh) + "\"."); if (mwin != null) Meetings.Done(win, mwin.c, s, fresh, mPlan); return true;
             }
             var ev = occ.Ev; var m = occ.Master;
             var initialZone = ev.TzId == null ? null : ev.TzId == "UTC" ? "UTC" : (Invites.Zone(ev.TzId) == null ? null : Invites.Zone(ev.TzId).Id);
             if (v.TzId == initialZone) v.TzId = ev.TzId;   // keep the zone's own name (e.g. Europe/Berlin from Google) when it wasn't changed
-            Action<CalEvent> content = x => { x.Summary = v.Summary; x.Location = v.Location; x.Description = v.Description; x.Reminders = v.Reminders; x.Categories = v.Categories; if (f.People != null) x.Attendees = f.People.Select(Meetings.Copy).ToList(); };
+            Action<CalEvent> content = x => { x.Summary = v.Summary; x.Location = v.Location; x.Description = v.Description; if (v.OnlineRequest != null) x.OnlineRequest = v.OnlineRequest; if (v.OnlineUrl != null) { x.OnlineUrl = v.OnlineUrl; x.OnlineProvider = v.OnlineProvider; } x.Reminders = v.Reminders; x.Categories = v.Categories; if (f.People != null) x.Attendees = f.People.Select(Meetings.Copy).ToList(); };
             bool moveCal = calId != m.CalendarId;
             if (m.Repeats || ev.IsException)
             {
@@ -929,7 +932,9 @@ namespace HallowEmail
             var t = Ui.T(string.IsNullOrEmpty(o.Ev.Summary) ? "(no title)" : o.Ev.Summary, 14.5, true); t.Margin = new Thickness(0, 0, 0, 2); sp.Children.Add(t);
             sp.Children.Add(Ui.Muted(CalUi.DayWord(o.LocalStart, now) + ", " + CalUi.Range(o) + (string.IsNullOrEmpty(o.Ev.Location) ? "" : "\n" + o.Ev.Location), 12, 10));
             var row = new WrapPanel();
-            row.Children.Add(Ui.Btn("Open", openIt, true)); row.Children.Add(Ui.Ghost("Snooze 5 min", snooze)); row.Children.Add(Ui.Ghost("Dismiss", dismiss));
+            var jl = OnlineMeetings.Of(o);   // 1.9: Join the online meeting
+            if (jl != null) { row.Children.Add(OnlineMeetings.Button(null, jl, true)); row.Children.Add(Ui.Ghost("Open", openIt)); } else row.Children.Add(Ui.Btn("Open", openIt, true));
+            row.Children.Add(Ui.Ghost("Snooze 5 min", snooze)); row.Children.Add(Ui.Ghost("Dismiss", dismiss));
             sp.Children.Add(row);
             var stripe = new Border { Width = 4, CornerRadius = new CornerRadius(2), Background = CalUi.Solid(Cal.Current == null ? null : CalUi.ColorFor(Cal.Current, o.Master)), Margin = new Thickness(0, 0, 12, 0) };
             var dp = new DockPanel(); DockPanel.SetDock(stripe, Dock.Left); dp.Children.Add(stripe); dp.Children.Add(sp);
@@ -1064,6 +1069,7 @@ namespace HallowEmail
                 var mins = Math.Max(0, (int)Math.Ceiling((soon.Start - Cal.ToUtc(now, Cal.Zone)).TotalMinutes));
                 var b = new DockPanel();
                 var go = Ui.Btn("Open", () => { CalendarPage.Anchor = soon.LocalStart.Date; w.Show("calendar"); if (CalendarPage.Current != null) CalendarPage.Current.OpenEditor(soon); }); go.Margin = new Thickness(8, 0, 0, 0); go.Padding = new Thickness(10, 3, 10, 3); DockPanel.SetDock(go, Dock.Right); b.Children.Add(go);
+                var sj = OnlineMeetings.Of(soon); if (sj != null) { var jb = OnlineMeetings.Button(w, sj, true); jb.Margin = new Thickness(8, 0, 0, 0); jb.Padding = new Thickness(10, 3, 10, 3); DockPanel.SetDock(jb, Dock.Right); b.Children.Add(jb); go.Style = Ui.S("Ghost"); }   // 1.9: Join first
                 var ic = Icons.Make("clock", 12, Ui.R("Amber")); ic.Margin = new Thickness(0, 0, 8, 0); ic.VerticalAlignment = VerticalAlignment.Center; b.Children.Add(ic);
                 var t = Ui.T("\"" + soon.Ev.Summary + "\" " + (mins <= 0 ? "starts now" : "starts in " + mins + " min") + (string.IsNullOrEmpty(soon.Ev.Location) ? "" : " - " + soon.Ev.Location), 12, true); t.VerticalAlignment = VerticalAlignment.Center; t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; b.Children.Add(t);
                 sp.Children.Add(new Border { Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6, 6, 6), Margin = new Thickness(0, 6, 0, 2), Child = b });
@@ -1077,6 +1083,7 @@ namespace HallowEmail
                     bool ongoing = !o.AllDay && o.Start <= Cal.ToUtc(now, Cal.Zone);
                     var when = Ui.T(o.AllDay ? (o.LocalStart.Date <= now.Date ? "All day" : o.LocalStart.ToString("ddd", CalUi.Ci)) : ongoing ? "Now" : o.LocalStart.Date == now.Date ? CalUi.Hm(o.LocalStart) : o.LocalStart.ToString("ddd HH:mm", CalUi.Ci), 12, ongoing, Ui.R(ongoing ? "AccentBrush" : "Muted"));
                     when.Width = 70; when.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(when);
+                    var rj = OnlineMeetings.Of(o); if (rj != null) { var jb = OnlineMeetings.Button(w, rj, false); jb.Padding = new Thickness(6, 1, 6, 1); jb.FontSize = 11.5; jb.Margin = new Thickness(6, 0, 0, 0); DockPanel.SetDock(jb, Dock.Right); row.Children.Add(jb); }   // 1.9
                     row.Children.Add(CalUi.Dot(hex));
                     var t = Ui.T(string.IsNullOrEmpty(o.Ev.Summary) ? "(no title)" : o.Ev.Summary, 12.5, false, Ui.R("Text")); t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(t);
                     row.ToolTip = CalUi.DayWord(o.LocalStart, now) + ", " + CalUi.Range(o) + (string.IsNullOrEmpty(o.Ev.Location) ? "" : "\n" + o.Ev.Location);
@@ -1118,6 +1125,7 @@ namespace HallowEmail
         {
             lock (Shown) Shown.Add(d); c.Log("reminder" + (d.Late ? " (missed while closed)" : ""));
             if (MailSettings.Headless || c.SnapMode) return;
+            if (AppLock.Locked) { c.Notify("Reminder", "", false); return; }   // 1.9: nothing about the event while locked
             CalToast.Show(c, d);
         }
         public void Stop() { t.Stop(); if (CalSync.Current != null) CalSync.Current.Stop(); if (Cal.Current != null) Cal.Current.Save(); }

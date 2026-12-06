@@ -419,6 +419,7 @@ namespace HallowEmail
                 string path; var err = Invites.SaveForCalendar(inv, out path);
                 w.Say(err ?? "Saved " + Path.GetFileName(path) + " and opened it in your calendar app (kept in " + Invites.Dir + ")."); c.Log(err == null ? "invite saved for the calendar" : "invite save failed");
             }, "Saves an .ics file and opens it with your calendar app"));
+            if (!inv.Cancelled && !inv.IsReply) { var jl = OnlineMeetings.Of(inv, null); if (jl != null) btns.Children.Add(OnlineMeetings.Button(w, jl, false)); }   // 1.9: Join the online meeting
             if (btns.Children.Count > 0) sp.Children.Add(btns);
             return new Border { Child = sp, Background = Ui.R("Bg"), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 6, 0, 6) };
         }

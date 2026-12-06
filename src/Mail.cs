@@ -151,7 +151,7 @@ namespace HallowEmail
             }
             BodyView v;
             try { v = Parse.Body(raw); } catch (Exception e) { error = "The message couldn't be read: " + e.Message; return null; }
-            if (!it.Seen) { it.Seen = true; Store.Put(it); Suggestions.NoteOpened(P, it); Do(it.Account, c => { var w = W(it.Account); w.Flag(c, it, MessageFlags.Seen, true); }); }
+            if (!it.Seen) { it.Seen = true; Store.Put(it); Suggestions.NoteOpened(P, it); FocusSort.NoteOpen(P, it); Do(it.Account, c => { var w = W(it.Account); w.Flag(c, it, MessageFlags.Seen, true); }); }
             return v;
         }
 
@@ -189,6 +189,7 @@ namespace HallowEmail
                     if (!string.IsNullOrEmpty(r.Category)) m.Category = r.Category;
                     if (!srv.Contains("read")) plan.MarkRead |= r.MarkRead; if (!srv.Contains("star")) plan.Star |= r.Star; if (!srv.Contains("archive")) plan.Archive |= r.SkipInbox; plan.Notify |= r.Notify; if (!srv.Contains("delete")) plan.Trash |= r.Delete;
                 }
+                Hooks190(m, plan);   // 1.9: ignored conversations, sweeps
                 lock (P)
                 {
                     if (P.ScreenerNo.Contains(addr)) { plan.Archive = true; m.Screened = false; }
@@ -435,7 +436,7 @@ namespace HallowEmail
         protected readonly Engine E; public readonly Account A; public Engine Engine { get { return E; } }   // 1.8: shared mailboxes (Shared180.cs)
         protected readonly BlockingCollection<Action<ImapClient>> q = new BlockingCollection<Action<ImapClient>>();
         protected CancellationTokenSource stop = new CancellationTokenSource(), idleDone, wait;
-        Thread t; public volatile string State = "starting"; public volatile string AttentionCode; /* null while fine (Attention.Codes) */ protected bool full = true; protected DateTime lastFull = DateTime.MinValue;
+        Thread t; public volatile string State = "starting"; public volatile string AttentionCode; /* null while fine (Attention.Codes) */ protected volatile bool full = true; protected DateTime lastFull = DateTime.MinValue;
         public bool IdleSupported; public int Idles; int inboxCount = -1;
         public Worker(Engine e, Account a) { E = e; A = a; }
         public virtual void Start() { t = new Thread(Loop) { IsBackground = true, Name = "imap " + A.Id, Priority = ThreadPriority.BelowNormal }; t.Start(); }
@@ -475,7 +476,7 @@ namespace HallowEmail
                             if (full || (DateTime.Now - lastFull).TotalMinutes >= 5) { full = false; State = "syncing"; SyncAll(c); lastFull = DateTime.Now; State = "synced"; E.Fire(); continue; }
                             if (q.Count > 0) continue;
                             if (OfflineCopy.Step(E, this, c)) continue;   // 1.7: the full offline copy downloads while nothing else is going on
-                            if (IdleSupported) IdleInbox(c); else Pause(60000);
+                            if (IdleSupported) IdleInbox(c); else Rest(60000);
                         }
                     }
                 }
@@ -492,6 +493,8 @@ namespace HallowEmail
             State = "off";
         }
         protected void Pause(int ms) { wait = CancellationTokenSource.CreateLinkedTokenSource(stop.Token); try { wait.Token.WaitHandle.WaitOne(ms); } finally { wait = null; } }
+        // 1.9: the quiet wait between syncs - a Kick that came just before the wait began (it found no wait to cancel, but set full) isn't lost
+        protected void Rest(int ms) { wait = CancellationTokenSource.CreateLinkedTokenSource(stop.Token); try { if (!full && q.Count == 0) wait.Token.WaitHandle.WaitOne(ms); } finally { wait = null; } }
 
         // IMAP IDLE on the inbox: the server pushes new mail; we stop idling for actions, a resync every 5 min, or every 9 min anyway
         void IdleInbox(ImapClient c)
@@ -504,7 +507,7 @@ namespace HallowEmail
             EventHandler<EventArgs> h = (s, e) => { changed = true; var d = idleDone; if (d != null) try { d.Cancel(); } catch { } };
             inbox.CountChanged += h;
             idleDone = new CancellationTokenSource(TimeSpan.FromMinutes(Math.Max(0.1, Math.Min(9, 5 - (DateTime.Now - lastFull).TotalMinutes))));
-            try { State = "idle"; Idles++; if (q.Count == 0) c.Idle(idleDone.Token, stop.Token); }
+            try { State = "idle"; Idles++; if (q.Count == 0 && !full) c.Idle(idleDone.Token, stop.Token); }   // 1.9: !full - a Kick between the sync check and here would otherwise wait for the next resync
             finally { inbox.CountChanged -= h; idleDone = null; }
             if (changed) { E.Note(A.Id + ": new mail pushed"); State = "syncing"; SyncFolder(c, Info(c.Inbox), true); State = "synced"; E.Fire(); }
         }
@@ -733,6 +736,13 @@ namespace HallowEmail
             var r = new Dictionary<uint, uint>();
             if (map != null) for (int i = 0; i < map.Source.Count && i < map.Destination.Count; i++) r[map.Source[i].Id] = map.Destination[i].Id;
             full = true; return r;
+        }
+        // 1.9: Stop ignoring - where these Message-IDs are in a folder the cache doesn't keep (Trash): its UIDVALIDITY and the UIDs
+        public virtual Tuple<uint, List<uint>> FindIds(ImapClient c, string folder, List<string> ids)
+        {
+            Need(c); var f = OpenRw(c, folder); var r = new List<uint>();
+            foreach (var id in ids) foreach (var u in f.Search(MailKit.Search.SearchQuery.HeaderContains("Message-ID", id), stop.Token)) if (!r.Contains(u.Id)) r.Add(u.Id);
+            return Tuple.Create(f.UidValidity, r);
         }
         IMailFolder Target(ImapClient c, FolderInfo dest)
         {

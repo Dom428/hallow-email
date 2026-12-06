@@ -18,14 +18,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Email")]
 [assembly: AssemblyProduct("Hallow Email")]
 [assembly: AssemblyDescription("A private desktop email client, Hallow style")]
-[assembly: AssemblyVersion("1.8.0.0")]
-[assembly: AssemblyFileVersion("1.8.0.0")]
+[assembly: AssemblyVersion("1.9.0.0")]
+[assembly: AssemblyFileVersion("1.9.0.0")]
 
 namespace HallowEmail
 {
     public static class Program
     {
-        public const string Version = "1.8";
+        public const string Version = "1.9";
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 
         // MailKit / MimeKit and their helpers sit next to the exe; older references (System.Memory 4.0.1.x etc.) are answered with the copy we ship
@@ -115,6 +115,8 @@ namespace HallowEmail
             ComposeState.Book = P;   // 1.6: contact groups in To / Cc / Bcc
             Smime.Book = P;   // 1.7: senders' certificates (S/MIME)
             if (snapMode) return;
+            AppLock.Init(this);   // 1.9: the lock screen (Lock190.cs)
+            Repeats.AskOverdue = (r, due) => MailSettings.Headless ? "one" : AppLock.Locked ? "wait" : ScheduledPage.Ask(Main, r, due);   // 1.9: more than one missed copy of a repeating email asks first
             Templates.Seed(P);   // 1.3: a few quick replies to start with, and the address book from the mail already here
             QuickSteps.Seed(P);   // 1.6: "Reply and archive", "Move to Receipts and mark read", "To my manager..."
             if (!P.ContactsBuilt) { try { Contacts.Rebuild(P, Store); } catch (Exception ex) { Log("contacts: " + ex.Message); } P.Save(); }
@@ -132,7 +134,9 @@ namespace HallowEmail
             var cs = new ContactSync(P, S, Log); ContactSync.Current = cs;   // 1.6: address books (only for accounts that turned it on)
             cs.Changed += () => ui.BeginInvoke(new Action(() => { if (Main != null && Main.Page == "contacts") Main.Show("contacts"); }));
             cs.Start();
-            tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; tick.Tick += (s, e) => { E.Tick(); FlushFollowNotes(); if (Main != null) Main.TickUndo(); }; tick.Start();
+            tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; int secs = 0; tick.Tick += (s, e) => { E.Tick(); FlushFollowNotes(); if (Main != null) Main.TickUndo();
+                secs++; SweepHost.Tick(this); if (secs % 5 == 0) AppLock.Tick(); if (secs % 30 == 5) { try { if (Repeats.Tick(E, DateTime.Now) > 0 && Main != null) Main.BuildSide(); } catch (Exception ex) { Log("repeating email: " + ex.Message); } } };   // 1.9: sweeps, the idle lock, repeating mail
+            tick.Start();
             if (!MailSettings.Headless)
             {
                 SetupTray();
@@ -170,6 +174,7 @@ namespace HallowEmail
         public void Compose(string to)
         {
             if (MailSettings.Headless || SnapMode) { Log("compose to " + (string.IsNullOrEmpty(to) ? "(nobody)" : "an address")); return; }
+            if (AppLock.Locked) { ShowMain(null); return; }   // 1.9: unlock first
             if (P.Accounts.Count == 0) { ShowMain("accounts"); Say("Add an account first."); return; }
             var w = new ComposeWindow(this, ComposeState.New(this, to)); w.Show(); w.Activate();
         }
@@ -199,8 +204,10 @@ namespace HallowEmail
         void NewMail(List<MailItem> l)
         {
             if (Main != null) Main.MailChanged();
+            l = Vips.NoteFilter(this, l); if (l.Count == 0) return;   // 1.9: only VIPs notify, when you asked for that
             string why; var note = NotePlan(l, S, () => Games.Running(S.ExtraGames), out why);
             if (note == null) { if (why != null) Log(why); return; }
+            if (AppLock.Locked) { Notify("New mail", "", false); return; }   // 1.9: nothing about it while locked
             if (MailToast.Want(this, l)) { MailToast.Show(this, l.First(m => !m.Screened && m.SpamWhy == null)); return; }   // 1.6: one message - a note you can reply from
             Notify(note[0], note[1], false);
         }
@@ -262,6 +269,7 @@ namespace HallowEmail
         void SetHosted(bool on, bool lists) { hubHosts = on; hubLists = on && lists; if (tray != null && !balloonOwn) tray.Visible = !hubLists; }
         public void Notify(string title, string text, bool own)
         {
+            if (AppLock.Locked && !(title == "New mail" && text == "") && !(title == "Reminder" && text == "")) { title = title.StartsWith("New mail") ? "New mail" : title.IndexOf("remind", StringComparison.OrdinalIgnoreCase) >= 0 ? "Reminder" : "Hallow Email"; text = ""; }   // 1.9: locked - no subjects, senders or counts
             Notifications++; Log("notify: " + (title.StartsWith("New mail") ? "new mail" : title));
             lock (NotifyLog) NotifyLog.Add(new[] { title, text });
             if (tray == null || MailSettings.TestDir != null) return;
@@ -357,6 +365,7 @@ namespace HallowEmail
             d["offlineCopyDownloading"] = P.Accounts.Count(a => OfflineCopy.On(a) && OfflineCopy.IsRunning(a)); bool dm = false; try { dm = !SnapMode && DefaultApp.Registered(); } catch { } d["defaultMailApp"] = dm;   // 1.7
             d["screener"] = S.Screener; d["spamFilter"] = S.SpamFilter; d["look"] = Program.Light ? "light" : "dark"; d["startsWithWindows"] = StartsWithWindows();
             d["mailMergePending"] = MailMerge.Pending(P); d["localFolderMessages"] = LocalFolders.Count(Store); lock (P) { d["sharedMailboxes"] = P.SharedBoxes.Count; d["categories"] = P.Categories.Count; }   // 1.8
+            d["locked"] = AppLock.Locked; d["lockOn"] = S.LockOn; d["vips"] = Vips.Count(P); d["focused"] = S.Focused; lock (P) { d["sweeps"] = P.Sweeps.Count(x => x.On); d["repeating"] = P.Repeats.Count; d["scheduled"] = P.Repeats.Count + P.Outbox.Count(q => !q.Undoable); }   // 1.9
             d["lastCrash"] = Crash.LastTime() == null ? null : Family.Time(Crash.LastTime().Value);
             if (MailSettings.TestDir != null) { lock (E.Log) d["log"] = E.Log.ToArray(); d["notifications"] = Notifications; }
             return d;
@@ -381,6 +390,7 @@ namespace HallowEmail
                 case "menu": return "ok " + Family.Json(new Dictionary<string, object> { { "app", "Email" }, { "items", MenuItems() } });
                 case "invoke": return OnUi(() => Invoke(arg));
                 case "sync": E.SyncNow(); return "ok";
+                case "lock": return OnUi(() => { if (!S.LockOn) return "error the lock is off"; AppLock.Lock("pipe"); return "ok"; });   // 1.9: lock now (unlocking is only on the lock screen)
                 case "quit": new Thread(() => { Thread.Sleep(300); ui.BeginInvoke(new Action(Quit)); }) { IsBackground = true }.Start(); return "ok";
             }
             if (MailSettings.TestDir != null && cmd.StartsWith("test-")) return OnUi(() => TestCommand(cmd, arg));
@@ -400,7 +410,8 @@ namespace HallowEmail
                 new Dictionary<string, object> { { "id", "sync" }, { "label", "Check for mail now" } },
                 new Dictionary<string, object> { { "id", "-" } },
                 new Dictionary<string, object> { { "id", "unsubscribe" }, { "label", "Unsubscribe finder" } },
-                new Dictionary<string, object> { { "id", "screener" }, { "label", "Screener" } } };
+                new Dictionary<string, object> { { "id", "screener" }, { "label", "Screener" } },
+                new Dictionary<string, object> { { "id", "lock" }, { "label", "Lock Hallow Email" } } };   // 1.9
         }
         string Invoke(string id)
         {
@@ -411,6 +422,7 @@ namespace HallowEmail
                 case "sync": E.SyncNow(); Say("Checking for mail..."); return "ok";
                 case "unsubscribe": ShowMain("unsubscribe"); return "ok";
                 case "screener": ShowMain("screener"); return "ok";
+                case "lock": if (!S.LockOn) { Say("The lock is off - turn it on in Settings > Privacy."); return "error the lock is off"; } AppLock.Lock("menu"); return "ok";   // 1.9
             }
             return "error unknown item";
         }

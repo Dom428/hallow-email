@@ -397,6 +397,7 @@ namespace HallowEmail
             var av0 = Avatar(x.Shown, 56); av0.Margin = new Thickness(0, 0, 16, 0); var av = ContactGroupsUi.Photo(x, av0, 56); head.Children.Add(av);   // 1.6: a synced photo
             var fav = Ui.IconBtn(x.Favourite ? "Remove from favourites" : "Add to favourites", () => { lock (P) x.Favourite = !x.Favourite; x.Edited = true; P.Save(); w.Show("contacts"); });
             fav.Foreground = Ui.R(x.Favourite ? "Amber" : "Muted"); fav.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(fav, Dock.Right); head.Children.Add(fav);
+            if (x.Emails.Count > 0) { var vip = Vips.Star(w, x.Emails[0], x.Shown, () => w.Show("contacts")); vip.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(vip, Dock.Right); head.Children.Add(vip); }   // 1.9: VIP
             var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             names.Children.Add(new TextBlock { Text = x.Shown, FontSize = 22, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             foreach (var e in x.Emails) names.Children.Add(new TextBox { Text = e, IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Foreground = Ui.R("Muted"), FontSize = 12.5, Padding = new Thickness(0) });

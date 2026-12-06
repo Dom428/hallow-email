@@ -6,14 +6,15 @@
 param([switch]$Tests)
 $ErrorActionPreference = 'Stop'
 $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
-$wpf = "$fw\WPF"
+$wpf = "$fw\WPF"; $wm = "$env:WINDIR\System32\WinMetadata"
 $src = Join-Path $PSScriptRoot 'src'
 $lib = Join-Path $PSScriptRoot 'lib'
 $out = Join-Path $PSScriptRoot 'HallowEmail.exe'
 $refs = "$wpf\PresentationFramework.dll", "$wpf\PresentationCore.dll", "$wpf\WindowsBase.dll", "$fw\System.Xaml.dll",
     "$fw\System.Windows.Forms.dll", "$fw\System.Drawing.dll", "$fw\System.Runtime.Serialization.dll", "$fw\System.Core.dll",
     "$fw\System.IO.Compression.dll", "$fw\System.IO.Compression.FileSystem.dll", "$fw\System.Web.Extensions.dll", "$fw\System.Xml.dll", "$fw\System.Security.dll",
-    "$fw\System.Net.Http.dll", "$fw\netstandard.dll", "$fw\System.Runtime.dll", "$fw\System.Threading.Tasks.dll"
+    "$fw\System.Net.Http.dll", "$fw\netstandard.dll", "$fw\System.Runtime.dll", "$fw\System.Threading.Tasks.dll",
+    "$wpf\System.Speech.dll", "$fw\System.Runtime.WindowsRuntime.dll", "$wm\Windows.Foundation.winmd", "$wm\Windows.Security.winmd"   # 1.9: read aloud; Windows Hello for the lock screen
 $refs += Get-ChildItem $lib -Filter *.dll | Where-Object { $_.Name -ne 'WebView2Loader.dll' } | ForEach-Object FullName
 $common = @('/nologo', '/optimize+', '/platform:x64', '/nowarn:1685,618', "/win32icon:$src\hallow.ico", "/resource:$src\Theme.xaml,HallowEmail.Theme.xaml") + ($refs | ForEach-Object { "/reference:$_" })
 $files = Get-ChildItem $src -Filter *.cs | ForEach-Object FullName

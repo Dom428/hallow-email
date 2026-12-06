@@ -293,7 +293,7 @@ namespace HallowEmail
                 Color = Hex(CalHttp.S(x, "backgroundColor")), ReadOnly = CalHttp.S(x, "accessRole") != "owner" && CalHttp.S(x, "accessRole") != "writer",
                 // 1.7: someone's calendar shared with you (a person's address, not yours and not a group / holiday calendar)
                 Shared = CalHttp.S(x, "accessRole") != "owner" && !CalHttp.B(x, "primary") && (CalHttp.S(x, "id") ?? "").Contains("@") && !(CalHttp.S(x, "id") ?? "").Contains("calendar.google.com") && !(CalHttp.S(x, "id") ?? "").Contains("@group."),
-                Owner = CalHttp.S(x, "accessRole") != "owner" ? CalHttp.S(x, "id") : null }).ToList();
+                Owner = CalHttp.S(x, "accessRole") != "owner" ? CalHttp.S(x, "id") : null, OnlineProviders = OnlineMeetings.GoogleProviders(x) }).ToList();
         }
         static string Hex(string c) { return c != null && Regex.IsMatch(c, "^#[0-9A-Fa-f]{6}$") ? c.ToUpperInvariant() : null; }
         public override PullResult Pull(CalCalendar c, CalStore s)
@@ -395,6 +395,7 @@ namespace HallowEmail
             if (e.Organizer == null && e.Attendees.Count > 0) e.Invite = true;   // 1.8: your own meeting (Google sends its updates)
             var rem = CalHttp.O(x, "reminders");
             if (rem != null) { if (CalHttp.B(rem, "useDefault")) e.Reminders.Add(10); foreach (var o in CalHttp.A(rem, "overrides")) { int mi; if (int.TryParse(CalHttp.S(o, "minutes"), out mi) && !e.Reminders.Contains(mi)) e.Reminders.Add(mi); } }
+            OnlineMeetings.FromGoogle(x, e);   // 1.9: its Meet link
             return e;
         }
         static Dictionary<string, object> Time(CalEvent e, DateTime wall)
@@ -409,6 +410,7 @@ namespace HallowEmail
                 { "reminders", new Dictionary<string, object> { { "useDefault", false }, { "overrides", e.Reminders.Select(m => new Dictionary<string, object> { { "method", "popup" }, { "minutes", m } }).ToArray() } } } };
             if (insert) d["iCalUID"] = e.Uid;
             Meetings.Decorate(d, e, "google");   // 1.8: attendees for meetings you organise
+            OnlineMeetings.ToGoogle(d, e);   // 1.9: Add a Google Meet
             if (series)
             {
                 var rec = new List<string>();
@@ -426,6 +428,7 @@ namespace HallowEmail
         public override PushResult Put(CalCalendar c, CalEvent m, List<CalEvent> ex)
         {
             CalResp r; var cal = "/calendars/" + E(c.RemoteId) + "/events"; var su = Meetings.Organising(m) ? "?sendUpdates=all" : "";   // 1.8: Google emails the people
+            if (OnlineMeetings.GoogleWants(m)) su = (su == "" ? "?" : su + "&") + "conferenceDataVersion=1";   // 1.9: so Google makes / keeps the Meet
             if (m.RemoteId == null) r = G("POST", cal + su, To(m, true, true));
             else r = G("PATCH", cal + "/" + E(m.RemoteId) + su, To(m, true, false), m.ETag);
             if (r.Status == 412) return new PushResult { Conflict = true };
@@ -469,7 +472,7 @@ namespace HallowEmail
                 Color = Regex.IsMatch(CalHttp.S(x, "hexColor") ?? "", "^#[0-9A-Fa-f]{6}$") ? CalHttp.S(x, "hexColor").ToUpperInvariant() : null, ReadOnly = !CalHttp.B(x, "canEdit"),
                 // 1.7: another person owns it = shared with you
                 Shared = CalHttp.S(CalHttp.O(x, "owner"), "address") != null && !string.Equals(CalHttp.S(CalHttp.O(x, "owner"), "address"), A.Email, StringComparison.OrdinalIgnoreCase),
-                Owner = CalHttp.S(CalHttp.O(x, "owner"), "name") ?? CalHttp.S(CalHttp.O(x, "owner"), "address") }).ToList();
+                Owner = CalHttp.S(CalHttp.O(x, "owner"), "name") ?? CalHttp.S(CalHttp.O(x, "owner"), "address"), OnlineProviders = OnlineMeetings.GraphProviders(x) }).ToList();
         }
         public override PullResult Pull(CalCalendar c, CalStore s)
         {
@@ -535,6 +538,7 @@ namespace HallowEmail
             if (!CalHttp.B(x, "isOrganizer")) { string my; if (Resp.TryGetValue(CalHttp.S(CalHttp.O(x, "responseStatus"), "response") ?? "", out my) && my != "NEEDS-ACTION") e.MyStatus = my; }
             int mins; if (CalHttp.B(x, "isReminderOn") && int.TryParse(CalHttp.S(x, "reminderMinutesBeforeStart"), out mins)) e.Reminders.Add(mins);
             var rec = CalHttp.O(x, "recurrence"); if (rec != null) e.Rrule = ToRrule(rec, e.StartWall);
+            OnlineMeetings.FromGraph(x, e);   // 1.9: its Teams link
             return e;
         }
         static string WebUtilityDecode(string s) { return WebUtility.HtmlDecode(s); }
@@ -599,6 +603,7 @@ namespace HallowEmail
                 { "isReminderOn", e.Reminders.Count > 0 }, { "reminderMinutesBeforeStart", e.Reminders.Count > 0 ? e.Reminders.Min() : 15 } };
             if (series) d["recurrence"] = e.Repeats ? (object)FromRrule(e) : null;
             Meetings.Decorate(d, e, "graph");   // 1.8: attendees (and categories)
+            OnlineMeetings.ToGraph(d, e);   // 1.9: Add a Teams meeting
             return d;
         }
         // one meeting of a series, found by its original start
@@ -726,7 +731,7 @@ namespace HallowEmail
                 {
                     var c = existing.FirstOrDefault(x => x.RemoteId == r.RemoteId);
                     if (c == null) { r.Id = Cal.NewId(); r.Account = a.Id; r.Kind = p.Kind; if (r.Color == null) r.Color = Cal.Colors[(s.Data.Calendars.Count) % Cal.Colors.Length]; s.Data.Calendars.Add(r); }
-                    else { c.Name = r.Name; c.ReadOnly = r.ReadOnly; c.Shared = r.Shared; c.Owner = r.Shared ? r.Owner : null; }   // 1.7: shared with you
+                    else { c.Name = r.Name; c.ReadOnly = r.ReadOnly; c.Shared = r.Shared; c.Owner = r.Shared ? r.Owner : null; c.OnlineProviders = r.OnlineProviders; }   // 1.7: shared with you (1.9: and its online meetings)
                 }
                 if (remote.Count > 0) foreach (var c in existing.Where(x => !remote.Any(r => r.RemoteId == x.RemoteId))) DropCalendar(s, c);
                 mine = s.Data.Calendars.Where(c => c.Account == a.Id).ToList();

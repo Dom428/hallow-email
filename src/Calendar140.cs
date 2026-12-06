@@ -27,7 +27,8 @@ namespace HallowEmail
         [DataMember] public string CTag;        // CalDAV getctag (nothing changed = nothing to fetch)
         [DataMember] public string SyncToken;   // Google nextSyncToken
         [DataMember] public bool ReadOnly;
-        [DataMember] public bool Shared; [DataMember] public string Owner;   // 1.7: someone else's calendar shared with you (the "Shared with me" group), and whose
+        [DataMember] public bool Shared; [DataMember] public string Owner;
+        [DataMember] public List<string> OnlineProviders;   // 1.9: the online meetings the server offers for it (teamsForBusiness, hangoutsMeet...)   // 1.7: someone else's calendar shared with you (the "Shared with me" group), and whose
         public bool Local { get { return Kind == "local"; } }
     }
 
@@ -71,6 +72,8 @@ namespace HallowEmail
         // 1.8: you organise it and invitations go out (Meetings180.cs) - Google / Microsoft send them with the event, other calendars by email;
         // its colour categories (Categories180.cs)
         [DataMember] public bool Invite; [DataMember] public List<string> Categories;
+        // 1.9: its online meeting (Online190.cs): the join link and provider, and what to ask the server for when saving (teams | meet)
+        [DataMember] public string OnlineUrl, OnlineProvider, OnlineRequest;
 
         public DateTime StartWall { get { return Cal.ParseWall(Start); } set { Start = Cal.Wall(value); } }
         public DateTime EndWall { get { var e = Cal.ParseWall(End); var s = StartWall; return e > s ? e : AllDay ? s.AddDays(1) : s.AddHours(1); } set { End = Cal.Wall(value); } }

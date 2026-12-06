@@ -44,8 +44,12 @@ namespace HallowEmail
         [DataMember] public bool SpellCheck = true; [DataMember] public string ReadReceipts = "ask"; [DataMember] public bool ReplyNotes = true; [DataMember] public bool ContactPhotos;
         // 1.8: a second time zone in the calendar's day / week (null = off), the Birthdays calendar, mail merge pace (seconds between mails), search on the server too
         [DataMember] public string CalSecondZone; [DataMember] public bool BirthdaysOn = true; [DataMember] public int MergeSeconds = 5; [DataMember] public bool ServerSearch = true;
+        // 1.9: Focused / Other inside People, notes only for VIPs, the read-aloud voice and speed (-10..10), the lock screen (Lock190.cs): on, idle minutes (0 = never),
+        // when Windows locks, when minimised, and whether its one-time explanation was seen
+        [DataMember] public bool Focused = true; [DataMember] public bool NotifyVipOnly; [DataMember] public string ReadVoice; [DataMember] public int ReadRate;
+        [DataMember] public bool LockOn = true; [DataMember] public int LockMinutes = 15; [DataMember] public bool LockWithWindows = true; [DataMember] public bool LockOnMinimise; [DataMember] public bool LockExplained;
 
-        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "hallow"; NotifyPeople = true; UndoSeconds = 10; SpamFilter = true; ReadingPane = "right"; Density = "comfortable"; Conversations = true; SpellCheck = true; ReadReceipts = "ask"; ReplyNotes = true; BirthdaysOn = true; MergeSeconds = 5; ServerSearch = true; }
+        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "hallow"; NotifyPeople = true; UndoSeconds = 10; SpamFilter = true; ReadingPane = "right"; Density = "comfortable"; Conversations = true; SpellCheck = true; ReadReceipts = "ask"; ReplyNotes = true; BirthdaysOn = true; MergeSeconds = 5; ServerSearch = true; Focused = true; LockOn = true; LockMinutes = 15; LockWithWindows = true; }
 
         public static MailSettings Load()
         {
@@ -69,6 +73,7 @@ namespace HallowEmail
             if (ReadingPane != "bottom" && ReadingPane != "off") ReadingPane = "right"; if (Density != "compact") Density = "comfortable";   // 1.6
             if (ReadReceipts != "always" && ReadReceipts != "never") ReadReceipts = "ask";
             MergeSeconds = Math.Max(1, Math.Min(600, MergeSeconds));   // 1.8
+            if (LockMinutes != 0 && LockMinutes != 1 && LockMinutes != 5 && LockMinutes != 30) LockMinutes = 15; ReadRate = Math.Max(-10, Math.Min(10, ReadRate));   // 1.9
         }
         static readonly object saveLock = new object();
         public void Save()
@@ -123,6 +128,7 @@ namespace HallowEmail
         // the offline copy (Offline170.cs): newest400 (default), 3months, 1year, all - and whether its download is paused
         [DataMember] public string Kind; [DataMember] public string SmimeCert; [DataMember] public bool SmimeSign, SmimeEncrypt;
         [DataMember] public string OfflineScope; [DataMember] public bool OfflinePaused;
+        [DataMember] public string SigNew, SigReply;   // 1.9: the signatures (Profile.Signatures ids) for new mail and for replies / forwards; null = none (Signatures190.cs)
         public string Display { get { return string.IsNullOrEmpty(Label) ? Email : Label; } }
     }
 
@@ -208,6 +214,14 @@ namespace HallowEmail
         [DataMember] public List<string> RecentSearches = new List<string>();
         [DataMember] public List<SharedBox> SharedBoxes = new List<SharedBox>();
         [DataMember] public List<MergeRun> Merges = new List<MergeRun>();
+        // 1.9: VIPs and the Focused / Other teaching (Vip190.cs), sweeps and their last run (Sweep190.cs), ignored conversations (Ignore190.cs),
+        // repeating mail (Repeat190.cs), several signatures per account (Signatures190.cs), smart cards found in mail (SmartCards190.cs)
+        [DataMember] public List<string> Vips = new List<string>(); [DataMember] public Dictionary<string, string> FocusMoves = new Dictionary<string, string>(); [DataMember] public Dictionary<string, int> FocusOpens = new Dictionary<string, int>();
+        [DataMember] public List<Sweep> Sweeps = new List<Sweep>(); [DataMember] public List<SweepRun> SweepRuns = new List<SweepRun>(); [DataMember] public string SweepsRan;
+        [DataMember] public List<ConvMark> Ignored = new List<ConvMark>();
+        [DataMember] public List<RepeatMail> Repeats = new List<RepeatMail>();
+        [DataMember] public List<SigDef> Signatures = new List<SigDef>(); [DataMember] public bool SignaturesMoved;
+        [DataMember] public Dictionary<string, List<SmartCard>> Cards = new Dictionary<string, List<SmartCard>>(); [DataMember] public List<string> CardsDismissed = new List<string>();
 
         public void Fix()
         {
@@ -231,6 +245,11 @@ namespace HallowEmail
             foreach (var r in Rules) if (r.ServerDoes == null) r.ServerDoes = new List<string>();
             foreach (var mr in Merges) { if (mr.Ids == null) mr.Ids = new List<string>(); if (mr.Failed == null) mr.Failed = new List<string>(); }
             CategoryList.Migrate(this);
+            if (Vips == null) Vips = new List<string>(); if (FocusMoves == null) FocusMoves = new Dictionary<string, string>(); if (FocusOpens == null) FocusOpens = new Dictionary<string, int>();   // 1.9
+            if (Sweeps == null) Sweeps = new List<Sweep>(); if (SweepRuns == null) SweepRuns = new List<SweepRun>(); if (Ignored == null) Ignored = new List<ConvMark>(); if (Repeats == null) Repeats = new List<RepeatMail>();
+            if (Signatures == null) Signatures = new List<SigDef>(); if (Cards == null) Cards = new Dictionary<string, List<SmartCard>>(); if (CardsDismissed == null) CardsDismissed = new List<string>();
+            foreach (var m in Ignored) if (m.Ids == null) m.Ids = new List<string>(); foreach (var r in SweepRuns) { if (r.Moves == null) r.Moves = new List<SweepMove>(); if (r.Lines == null) r.Lines = new List<string>(); } foreach (var r in Repeats) if (r.Every < 1) r.Every = 1; foreach (var g in Signatures) if (g.Images == null) g.Images = new List<string[]>();
+            Signatures190.Migrate(this);
             foreach (var q in QuickSteps) if (q.Actions == null) q.Actions = new List<QuickAction>();
             foreach (var g in Groups) if (g.Members == null) g.Members = new List<string>();
             foreach (var m in Pinned.Concat(Muted)) if (m.Ids == null) m.Ids = new List<string>();
@@ -243,7 +262,7 @@ namespace HallowEmail
             try { var b = Vault.ReadFile(FilePath); var p = b == null ? null : Json.Read<Profile>(b); if (p != null) { p.Fix(); return p; } } catch { }
             var d = new Profile(); d.Fix(); return d;
         }
-        readonly object saveLock = new object();
+        static readonly object saveLock = new object();   // 1.8.1: static - DataContract loading skips field initialisers, so an instance lock was null for a loaded profile
         public void Save()
         {
             if (MailSettings.Frozen) return;

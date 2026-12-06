@@ -1,7 +1,23 @@
-HALLOW EMAIL 1.8 - a private desktop email client, Hallow style
+HALLOW EMAIL 1.9 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 1.9
+- Smart cards: deliveries, flights, stays, bookings and bills get a card from what the email itself says (nothing is looked
+  up online), with Add to calendar / Make a task / Open tracking page, and a Deliveries & trips page.
+- Online meetings: a Join button for Teams, Zoom, Meet, Webex and Jitsi in Next up, reminders and events; new events can
+  add a Teams meeting (Microsoft 365) or a Google Meet (Google Calendar).
+- VIPs (the crown next to a name) and Focused / Other inside People - always says why; Settings > Inbox.
+- Sweep (More menu): keep only the latest from a sender, or move their older / all mail - asks first, undo for 24 hours.
+- Ignore conversation: it and its future replies go to Trash. Stop ignoring is in Settings > Inbox.
+- Repeating email (Repeat... in a new email) and a Scheduled page for repeating and Send later mail.
+- Read aloud (Windows voices) and focus reading (F11).
+- Several signatures per account, with pictures and Import from HTML.
+- A lock screen: unlock with Windows Hello or your Windows password; locks after 15 minutes away, when Windows locks or
+  with Ctrl+L (Settings > Privacy to change or turn it off). Nothing about your mail shows while it's locked.
+- Includes the 1.8.1 fix. No new Google or Microsoft permissions.
+- For Hallow Hub / Remote: the pipe has `lock`; status.json adds locked, lockOn, vips, focused, sweeps, repeating, scheduled.
 
 WHAT'S NEW IN 1.8
 - Meetings you organise: add people to an event and Hallow Email sends the invitations - it always shows who they go

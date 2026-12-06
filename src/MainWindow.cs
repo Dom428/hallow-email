@@ -22,15 +22,17 @@ namespace HallowEmail
         StackPanel listPanel; ScrollViewer listScroll; public Reader Reader; TextBox search;
         public bool Exiting;
         public static readonly string[][] Pages = {
-            new[] { "inbox", "Inbox", "inbox" }, new[] { "calendar", "Calendar", "calendar" }, new[] { "tasks", "Tasks", "list-check" }, new[] { "screener", "Screener", "user-clock" }, new[] { "starred", "Starred", "star" }, new[] { "snoozed", "Snoozed", "clock" },
+            new[] { "inbox", "Inbox", "inbox" }, new[] { "calendar", "Calendar", "calendar" }, new[] { "tasks", "Tasks", "list-check" }, new[] { "screener", "Screener", "user-clock" }, new[] { "starred", "Starred", "star" }, new[] { "vip", "VIPs", "crown" }, new[] { "snoozed", "Snoozed", "clock" },
             new[] { "waiting", "Waiting for reply", "reply" },   // 1.5
-            new[] { "sent", "Sent", "paper-plane" }, new[] { "drafts", "Drafts", "file" }, new[] { "attachments", "Attachments", "paperclip" }, new[] { "spam", "Spam", "ban" }, new[] { "outbox", "Outbox", "hourglass-half" } };
+            new[] { "sent", "Sent", "paper-plane" }, new[] { "drafts", "Drafts", "file" }, new[] { "attachments", "Attachments", "paperclip" }, new[] { "spam", "Spam", "ban" }, new[] { "outbox", "Outbox", "hourglass-half" },
+            new[] { "scheduled", "Scheduled", "arrows-rotate" }, new[] { "trips", "Deliveries & trips", "truck" } };   // 1.9
         public static readonly string[][] Tools = { new[] { "unsubscribe", "Unsubscribe finder", "bell-slash" }, new[] { "masked", "Your addresses", "user-secret" }, new[] { "rules", "Rules", "list-check" }, new[] { "contacts", "Contacts", "users" }, new[] { "templates", "Templates", "file" }, new[] { "settings", "Settings", "gear" } };
         public static string PageId(string s)
         {
             var v = (s ?? "").Trim().ToLowerInvariant();
             if (Sorter.Categories.Contains(v)) return v;
             if (v == "accounts") return "settings"; if (v == "junk") return "spam"; if (v == "unsub") return "unsubscribe"; if (v == "addresses") return "masked"; if (v == "people" || v == "addressbook") return "contacts"; if (v == "todo" || v == "todos" || v == "task") return "tasks";   // 1.6
+            if (v == "vips") return "vip"; if (v == "deliveries" || v == "travel" || v == "trip" || v == "parcels") return "trips"; if (v == "schedule" || v == "repeating") return "scheduled";   // 1.9
             if (v.StartsWith("search:")) return v;   // 1.6: a saved search
             return Pages.Any(p => p[0] == v) || Tools.Any(p => p[0] == v) ? v : null;
         }
@@ -44,6 +46,7 @@ namespace HallowEmail
             Rebuild();
             Closed += (s, e) => { if (Reader != null) Reader.Dispose(); c.MainClosed(); };
             KeyDown += OnKey;
+            StateChanged += (s, e) => { if (WindowState == WindowState.Minimized) AppLock.Minimised(); };   // 1.9
             refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) }; refreshTimer.Tick += (s, e) => { refreshTimer.Stop(); RefreshList(); BuildSide(); };
         }
         public new void Show(string page)
@@ -54,6 +57,10 @@ namespace HallowEmail
         }
         void OnKey(object s, KeyEventArgs e)
         {
+            if (AppLock.Locked) return;   // 1.9: nothing while locked (the lock screen's own buttons answer Enter)
+            if (FocusReader.Key(this, e)) { e.Handled = true; return; }   // 1.9: focus reading
+            if (e.Key == Key.L && Keyboard.Modifiers == ModifierKeys.Control) { if (c.S.LockOn) AppLock.Lock("Ctrl+L"); else Say("The lock is off - turn it on in Settings > Privacy."); e.Handled = true; return; }   // 1.9
+            if (e.Key == Key.F11 && Keyboard.Modifiers == ModifierKeys.None && Reader != null && Reader.Item != null && Reader.Body != null) { FocusReader.Open(this, Reader.Item, Reader.Body); e.Handled = true; return; }
             if (CalendarKey(e)) { e.Handled = true; return; }   // 1.4
             if (Page == "tasks") { if (TasksPage.Current != null && TasksPage.Current.Key(e)) e.Handled = true; return; }   // 1.6
             if (e.OriginalSource is TextBox) return;
@@ -118,6 +125,7 @@ namespace HallowEmail
             root.Children.Add(right);
             Content = root;
             BuildSide(); BuildPage();
+            FocusReader.AfterRebuild(this); AppLock.Cover(this);   // 1.9: focus reading stays; the lock screen covers everything while locked
         }
 
         static int Unread(IEnumerable<MailItem> l) { return l.Count(i => !i.Seen); }
@@ -146,7 +154,9 @@ namespace HallowEmail
             {
                 if (p[0] == "screener" && !c.S.Screener && !all.Any(i => i.Screened)) continue;
                 if (p[0] == "outbox" && c.P.Outbox.Count == 0) continue;
-                int n = p[0] == "tasks" ? (TaskStore.Current == null ? 0 : TaskStore.Current.DueBy(TaskStore.Today).Count) : p[0] == "inbox" ? Unread(View("inbox", "all", all)) : p[0] == "screener" ? View("screener", null, all).Count : p[0] == "spam" ? Unread(View("spam", null, all)) : p[0] == "outbox" ? c.P.Outbox.Count : p[0] == "snoozed" ? c.P.Snoozed.Count : p[0] == "waiting" ? c.E.WaitingCount() : 0;
+                if (p[0] == "vip" && Vips.Count(c.P) == 0 && Page != "vip") continue;   // 1.9: shown once you have VIPs
+                if (p[0] == "scheduled" && Repeats.Count(c.P) == 0 && !c.P.Outbox.Any(q => !q.Undoable) && Page != "scheduled") continue;   // 1.9: shown while something is scheduled
+                int n = p[0] == "tasks" ? (TaskStore.Current == null ? 0 : TaskStore.Current.DueBy(TaskStore.Today).Count) : p[0] == "inbox" ? Unread(View("inbox", "all", all)) : p[0] == "screener" ? View("screener", null, all).Count : p[0] == "spam" ? Unread(View("spam", null, all)) : p[0] == "outbox" ? c.P.Outbox.Count : p[0] == "snoozed" ? c.P.Snoozed.Count : p[0] == "waiting" ? c.E.WaitingCount() : p[0] == "vip" ? Unread(View("vip", null, all)) : p[0] == "scheduled" ? Repeats.Count(c.P) + c.P.Outbox.Count(q => !q.Undoable) : 0;
                 sp.Children.Add(NavBtn(p[0], p[1], p[2], n));
             }
             foreach (var a in c.P.Accounts)
@@ -250,6 +260,7 @@ namespace HallowEmail
                 case "waiting": { var keys = new HashSet<string>(c.E.FollowUpsList().Select(f => c.E.ItemOf(f, all)).Where(i => i != null).Select(i => i.Key)); r = all.Where(i => keys.Contains(i.Key)); break; }
                 case "screener": r = all.Where(i => i.Screened && role(i) == "inbox"); break;
                 case "starred": r = all.Where(i => i.Flagged && role(i) != "trash"); break;
+                case "vip": r = all.Where(i => Vips.Is(c.P, i.FromAddr) && role(i) != "trash" && role(i) != "junk" && role(i) != "sent" && role(i) != "drafts" && !i.Screened); break;   // 1.9
                 case "snoozed": r = all.Where(i => c.E.IsSnoozed(i)); break;
                 case "sent": r = all.Where(i => role(i) == "sent"); break;
                 case "drafts": r = all.Where(i => role(i) == "drafts"); break;
@@ -262,7 +273,7 @@ namespace HallowEmail
             }
             return page != null && page.StartsWith("folder:") ? r.ToList() : GmailLabels.Dedupe(r.ToList(), role);   // 1.7: a Gmail message in several labels shows once
         }
-        bool IsMailPage { get { return Pages.Any(p => p[0] == Page && p[0] != "outbox" && p[0] != "calendar" && p[0] != "tasks" && p[0] != "attachments") || Page.StartsWith("folder:") || Page.StartsWith("search:") || Page == "search"; } }
+        bool IsMailPage { get { return Pages.Any(p => p[0] == Page && p[0] != "outbox" && p[0] != "calendar" && p[0] != "tasks" && p[0] != "attachments" && p[0] != "scheduled" && p[0] != "trips") || Page.StartsWith("folder:") || Page.StartsWith("search:") || Page == "search"; } }
 
         public void BuildPage()
         {
@@ -310,7 +321,9 @@ namespace HallowEmail
                     tabs.Children.Add(chip);
                 }
                 top.Children.Add(tabs);
+                var fsw = FocusSort.Switch(this); if (fsw != null) top.Children.Add(fsw);   // 1.9
             }
+            if (Page == "vip") top.Children.Add(Vips.PageHint(this));   // 1.9
             if (Page == "inbox" && (Cal.Current != null || TaskStore.Current != null)) top.Children.Add(NextUpHost());   // 1.4: today's and the next events (1.6: and tasks)
             if (Page == "screener") top.Children.Add(Ui.Muted("First-time senders wait here until you say yes. Yes = their mail goes to your inbox from now on; No = it's archived without bothering you. Turn the Screener on or off in Settings.", 11.5, 4));
             if (Page == "waiting")
@@ -348,6 +361,7 @@ namespace HallowEmail
         public List<Conv> Conversations()
         {
             var items = View(Page == "search" ? "inbox" : Page, Tab);
+            items = FocusSort.Filter(this, items);   // 1.9: Focused / Other inside People
             if (!string.IsNullOrWhiteSpace(Query)) items = MailStore.Search(Page == "inbox" ? c.Store.All().Where(i => !i.Screened).ToList() : items, Query, c.P);
             var convs = items.GroupBy(i => c.S.Conversations ? i.Thread ?? i.Key : i.Key).Select(   // 1.6: conversations can be off
                 g => new Conv { Key = g.Key, Items = g.OrderByDescending(x => x.When).ToList() });
@@ -390,6 +404,7 @@ namespace HallowEmail
             var star = qa(m.Flagged ? "Remove star" : "Star", () => { c.E.SetStar(m, !m.Flagged); MailChanged(); }); if (m.Flagged) star.Foreground = Ui.R("Amber"); acts.Children.Add(star);
             bool pinned = Page == "inbox" && c.E.IsPinned(cv.Items), muted = c.E.IsMuted(cv.Items);
             if (Page == "inbox") { var pin = qa(pinned ? "Unpin" : "Pin to top", () => PinConv(cv.Items)); if (pinned) pin.Foreground = Ui.R("AccentBrush"); acts.Children.Add(pin); }   // 1.5
+            if (Vips.Is(c.P, m.FromAddr) && Page != "sent" && Page != "drafts") { var vi = Icons.Make("crown", 11, Ui.R("Amber")); vi.Margin = new Thickness(0, 0, 6, 0); vi.ToolTip = "VIP"; meta.Children.Insert(0, vi); }   // 1.9: VIP mail stands out
             if (pinned) { var pi = Icons.Make("thumbtack", 11, Ui.R("AccentBrush")); pi.Margin = new Thickness(0, 0, 6, 0); pi.ToolTip = "Pinned"; meta.Children.Insert(0, pi); }
             if (muted) { var mu = Icons.Make("bell-slash", 11, Ui.R("Muted")); mu.Margin = new Thickness(0, 0, 6, 0); mu.ToolTip = "Muted"; meta.Children.Insert(0, mu); }
             var right = new Grid(); right.Children.Add(meta); right.Children.Add(acts);
@@ -402,6 +417,7 @@ namespace HallowEmail
             var subj = new TextBlock { Text = string.IsNullOrEmpty(m.Subject) ? "(no subject)" : m.Subject, FontSize = 12.5, FontWeight = unread ? FontWeights.SemiBold : FontWeights.Normal, Foreground = Ui.R(unread ? "Text" : "TextSoft"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
             stack.Children.Add(subj);
             var pills = new WrapPanel { Margin = new Thickness(0, 5, 0, 0) };
+            if (Vips.Is(c.P, m.FromAddr) && Page != "sent" && Page != "drafts" && Page != "vip") pills.Children.Add(Small("VIP", "Amber", "AmberBg"));   // 1.9
             if (many) { var a = c.P.Find(m.Account); if (a != null) pills.Children.Add(Small(a.Display, "Muted", "PanelHi")); }
             if (Page == "inbox" && Tab == "all" && m.Category != null && m.Category != "people") pills.Children.Add(Small(Sorter.Title(m.Category), "Muted", "PanelHi"));
             if (!string.IsNullOrEmpty(m.SpamWhy)) pills.Children.Add(Small("Spam", "Red", "RedBg"));
@@ -488,8 +504,15 @@ namespace HallowEmail
             menu.Items.Add(new Separator());
             if (Page == "inbox") add(c.E.IsPinned(cv.Items) ? "Unpin conversation" : "Pin to the top of the inbox", () => PinConv(cv.Items));
             add(c.E.IsMuted(cv.Items) ? "Unmute conversation" : "Mute conversation", () => MuteConv(cv.Items));
+            add(c.E.IsIgnored(cv.Items) ? "Stop ignoring" : "Ignore conversation...", () => IgnoreConv(cv.Items));   // 1.9
             var rm = new MenuItem { Header = c.E.IsMine(m.FromAddr) ? "Remind me if no reply" : "Remind me" }; FollowUpUi.FillRemind(rm, this, m, null); menu.Items.Add(rm);
             if (!string.IsNullOrEmpty(m.FromAddr) && !c.E.IsMine(m.FromAddr)) add("Clean up mail from " + CleanupDialog.Short(m) + "...", () => CleanupDialog.Open(this, m.FromAddr, m.FromName));
+            if (!string.IsNullOrEmpty(m.FromAddr) && !c.E.IsMine(m.FromAddr))   // 1.9
+            {
+                add("Sweep...", () => SweepDialog.Open(this, m));
+                add(Vips.Is(c.P, m.FromAddr) ? "Remove " + m.FromAddr + " from VIPs" : "Make " + m.FromAddr + " a VIP", () => { var on = Vips.Toggle(c.P, m.FromAddr); Say(on ? m.FromAddr + " is a VIP." : m.FromAddr + " isn't a VIP any more."); BuildSide(); MailChanged(); });
+                var fm = FocusSort.Menu(this, m); if (fm != null) menu.Items.Add(fm);
+            }
             // 1.6
             menu.Items.Add(new Separator());
             var fl = new MenuItem { Header = "Flag as task" }; TaskUi.FillFlag(fl, this, m, () => MailChanged()); menu.Items.Add(fl);

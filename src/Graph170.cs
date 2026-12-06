@@ -244,7 +244,7 @@ namespace HallowEmail
                         if (full || (DateTime.Now - lastFull).TotalMilliseconds >= PollMs) { full = false; State = "syncing"; SyncAll(); lastFull = DateTime.Now; State = "synced"; E.Fire(); continue; }
                         if (q.Count > 0) continue;
                         if (OfflineCopy.Step(E, this, null)) continue;
-                        State = "idle"; Pause((int)Math.Max(1000, PollMs - (DateTime.Now - lastFull).TotalMilliseconds));
+                        State = "idle"; Rest((int)Math.Max(1000, PollMs - (DateTime.Now - lastFull).TotalMilliseconds));
                     }
                 }
                 catch (OperationCanceledException) { }
@@ -424,6 +424,7 @@ namespace HallowEmail
             var d = Dest(dest); var id = G.Move(Rid(it), d.RemoteId);
             E.Store.Remove(A.Id, x => x.Key == it.Key); Moved(it, d, id); E.Fire();
         }
+        public override Tuple<uint, List<uint>> FindIds(ImapClient c, string folder, List<string> ids) { return null; }   // 1.9: not for Microsoft 365 (Deleted Items is cached when it is synced)
         public override Dictionary<uint, uint> MoveBatch(ImapClient c, string folder, uint validity, List<uint> uids, FolderInfo dest)
         {
             var d = Dest(dest); var r = new Dictionary<uint, uint>();

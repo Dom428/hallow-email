@@ -36,7 +36,7 @@ namespace HallowEmail
             // 1.3: contacts, invites, templates, rules on a folder
             { "New contact", "user-plus" }, { "Add to favourites", "star" }, { "Remove from favourites", "star" }, { "Write email", "pen-to-square" }, { "Merge...", "users" }, { "Merge them", "users" },
             { "Show all mail", "magnifying-glass" }, { "Save contact", "check" }, { "Contact card", "user" }, { "Accept", "check" }, { "Tentative", "circle-info" }, { "Decline", "xmark" },
-            { "Add to calendar", "calendar" }, { "Send answer", "paper-plane" }, { "New template", "plus" }, { "Save template", "check" }, { "Save signature", "check" }, { "Templates", "file" },
+            { "Send answer", "paper-plane" }, { "New template", "plus" }, { "Save template", "check" }, { "Save signature", "check" }, { "Templates", "file" },
             // 1.4: the calendar
             { "Previous", "chevron-left" }, { "Next", "chevron-right" }, { "New event", "plus" }, { "Save event", "check" }, { "Keep mine", "check" }, { "Keep theirs", "cloud" },
             { "Snooze 5 min", "clock" }, { "Dismiss", "xmark" }, { "Allow calendar access", "key" }, { "Test and turn on", "check" }, { "Turn off calendar", "ban" }, { "Sync now", "arrows-rotate" },
@@ -57,6 +57,12 @@ namespace HallowEmail
             { "Find a time", "clock" }, { "Find a time...", "clock" }, { "Look up", "magnifying-glass" },
             // 1.8
             { "Search options", "sliders" }, { "Search the server", "magnifying-glass" }, { "Categorize", "tag" }, { "Print / Save as PDF...", "print" },
+            // 1.9
+            { "Hide this card", "xmark" }, { "Close read aloud", "xmark" }, { "Add to calendar", "calendar" }, { "Make a task", "list-check" }, { "Make VIP", "crown" }, { "VIP", "crown" }, { "Remove from VIPs", "crown" },
+            { "Move to Other", "inbox" }, { "Move to Focused", "inbox" }, { "Sweep...", "broom" }, { "Run sweeps now", "broom" }, { "Undo last run", "rotate-left" }, { "Ignore conversation...", "eye-slash" }, { "Stop ignoring", "eye" },
+            { "Repeat...", "arrows-rotate" }, { "Skip next", "chevron-right" }, { "Stop repeating", "stop" }, { "Read aloud", "volume" }, { "Play", "play" }, 
+            { "Focus reading", "book-open" }, { "Exit focus", "xmark" }, { "Lock now", "lock" }, { "Unlock with Windows Hello", "lock" }, { "Use my Windows password", "key" }, { "Unlock with my Windows password", "key" },
+            { "Signatures...", "font" }, { "New signature", "plus" }, { "Import from HTML...", "download" }, { "Add picture...", "image" }, { "Scheduled", "hourglass-half" },
         };
         // drawn here, not Font Awesome: three dots for the "More actions" button (same 512-high box as Icons.g.cs)
         static readonly Dictionary<string, string> Own = new Dictionary<string, string> {
@@ -66,8 +72,22 @@ namespace HallowEmail
             { "print", "M0 0L0 0M512 512L512 512M128 32h224l32 32v96H128zM64 192h384c35 0 64 29 64 64v128h-64v-64H64v64H0V256c0-35 29-64 64-64zM96 352h320v128H96z" },   // 1.5
             { "pop-out", "M0 0L0 0M512 512L512 512M320 0h192v192l-68-68-164 164-44-44 164-164zM64 64h176v64H96v288h288V272h64v176c0 17.7-14.3 32-32 32H64c-17.7 0-32-14.3-32-32V96c0-17.7 14.3-32 32-32z" },   // 1.6
             { "ellipsis", "M0 0L0 0M448 512L448 512M24 256a48 48 0 1 1 96 0a48 48 0 1 1 -96 0zM176 256a48 48 0 1 1 96 0a48 48 0 1 1 -96 0zM328 256a48 48 0 1 1 96 0a48 48 0 1 1 -96 0z" },
+            // 1.9
+            { "truck", "M0 0L0 0M512 512L512 512M16 96h304v240H16zM320 176h104l72 88v72H320zM72 384a40 40 0 1 0 80 0a40 40 0 1 0 -80 0zM368 384a40 40 0 1 0 80 0a40 40 0 1 0 -80 0z" },
+            { "plane", "M0 0L0 0M512 512L512 512M480 224c18 0 32 14 32 32s-14 32-32 32H344L232 480h-56l56-192H128l-48 64H32l32-96-32-96h48l48 64h104L176 32h56l112 192z" },
+            { "bed", "M0 0L0 0M512 512L512 512M32 96h64v192h384c17.7 0 32 14.3 32 32v128h-64v-64H96v64H32zM128 176a48 48 0 1 1 96 0a48 48 0 1 1 -96 0zM256 160h176c26.5 0 48 21.5 48 48v48H256z" },
+            { "car", "M0 0L0 0M512 512L512 512M112 96h288l48 128h32c17.7 0 32 14.3 32 32v128H0V256c0-17.7 14.3-32 32-32h32zM148 144l-28 80h272l-28-80zM64 416h96v48H64zM352 416h96v48h-96z" },
+            { "ticket", "M0 0L0 0M512 512L512 512M32 128h448v80a48 48 0 0 0 0 96v80H32v-80a48 48 0 0 0 0-96z" },
+            { "crown", "M0 0L0 0M512 512L512 512M32 128l112 96 112-160 112 160 112-96-48 240H80zM80 400h352v56H80z" },
+            { "video", "M0 0L0 0M512 512L512 512M32 128h304c17.7 0 32 14.3 32 32v192c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32V160c0-17.7 14.3-32 32-32zM392 224l120-80v224l-120-80z" },
+            { "volume", "M0 0L0 0M512 512L512 512M32 184h96l128-104v352L128 328H32zM320 176l32-32c64 64 64 160 0 224l-32-32c48-48 48-112 0-160zM392 104l32-32c104 104 104 264 0 368l-32-32c88-88 88-216 0-304z" },
+            { "play", "M0 0L0 0M512 512L512 512M112 64l336 192-336 192z" },
+            { "pause", "M0 0L0 0M512 512L512 512M112 64h96v384h-96zM304 64h96v384h-96z" },
+            { "stop", "M0 0L0 0M512 512L512 512M96 96h320v320H96z" },
+            { "broom", "M0 0L0 0M512 512L512 512M392 24l56 32-112 184-56-32zM248 216l104 64-24 56H136zM120 352h224l-24 128H40z" },
+            { "book-open", "M0 0L0 0M512 512L512 512M16 96c80-32 160-32 224 16v336c-64-48-144-48-224-16zM496 96c-80-32-160-32-224 16v336c64-48 144-48 224-16z" },
         };
-        static readonly string[][] Prefixes = { new[] { "Update to", "download" }, new[] { "Open ", "globe" } };
+        static readonly string[][] Prefixes = { new[] { "Update to", "download" }, new[] { "Open ", "globe" }, new[] { "Join", "video" } };
         public static string ForLabel(string label)
         {
             if (string.IsNullOrEmpty(label)) return null;

@@ -93,19 +93,8 @@ namespace HallowEmail
                 row.Children.Add(info);
                 var card = Ui.Card(row, 12); card.Margin = new Thickness(0, 0, 0, 8); sp.Children.Add(card);
             }
-            // signatures
-            var sigs = new StackPanel();
-            foreach (var a in P.Accounts)
-            {
-                var aa = a; var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-                var e = Ui.Ghost("Edit", () => EditSignature(w, aa)); e.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(e, Dock.Right); row.Children.Add(e);
-                var info = new StackPanel(); info.Children.Add(Ui.T(a.Display + "  -  " + a.Email, 13, true));
-                info.Children.Add(string.IsNullOrWhiteSpace(a.Signature) ? Ui.Muted("No signature", 12) : new TextBlock { Text = a.Signature, FontSize = 12, Foreground = Ui.R("TextSoft"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
-                row.Children.Add(info); sigs.Children.Add(row);
-            }
-            if (P.Accounts.Count == 0) sigs.Children.Add(Ui.Muted("Add an account first.", 12.5));
-            sigs.Children.Add(Ui.Muted("Each account's signature is added to new mail, replies and forwards from it, and swaps by itself when you pick another From account.", 11.5, 0));
-            var card2 = Ui.Card(new StackPanel { Children = { Ui.Caps("Signatures"), new Border { Height = 10 }, sigs } }); card2.Margin = new Thickness(0, 12, 0, 0); sp.Children.Add(card2);
+            // signatures (1.9: several per account - Signatures190.cs)
+            sp.Children.Add(SignaturesUi.Card(w));
             return new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         }
         public static Window EditWindow(Controller c, Template t, bool isNew, Action<bool> done)
@@ -170,8 +159,7 @@ namespace HallowEmail
         }
         public static void EditSignature(MainWindow w, Account a)
         {
-            bool ok = false; var win = SignatureWindow(w.c, a, r => ok = r); win.Owner = w; win.WindowStartupLocation = WindowStartupLocation.CenterOwner; win.ShowDialog();
-            if (ok) { w.Say("Signature saved for " + a.Display + "."); if (w.Page == "templates" || w.Page == "settings") w.Show(w.Page); }
+            SignaturesUi.Manage(w.c, w, a); if (w.Page == "templates" || w.Page == "settings") w.Show(w.Page); return;   // 1.9: several signatures per account
         }
         // the reader's Quick reply: a reply that starts with the template (opens the editor - never sends by itself)
         public static void QuickReplyMenu(Button b, MainWindow w, MailItem m)

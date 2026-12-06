@@ -466,7 +466,7 @@ namespace HallowEmail
             foreach (var x in due) { s.ReminderShown(x); held.Add(x); }
             if (held.Count > 0 && (c.S.NotifyDuringGames || MailSettings.TestDir != null || !Games.Running(c.S.ExtraGames)))
             {
-                foreach (var x in held) { lock (Shown) Shown.Add(x.Id); c.Log("task reminder"); if (!MailSettings.Headless && !c.SnapMode) TaskToast.Show(c, x); }
+                foreach (var x in held) { lock (Shown) Shown.Add(x.Id); c.Log("task reminder"); if (!MailSettings.Headless && !c.SnapMode) { if (AppLock.Locked) c.Notify("Reminder", "", false); else TaskToast.Show(c, x); } }   // 1.9: nothing about the task while locked
                 held.Clear();
             }
         }

@@ -36,7 +36,7 @@ namespace HallowEmail.Tests
             Dialogs.AutoAnswer = t => true;
             DefaultApp.Reg = new MemoryRegistry(); DefaultApp.Launch = u => { };   // 1.7: never the real registry or Windows Settings
             foreach (var t in new Action[] { VaultTests, CacheTests, LookTests, PrivacyTests, ShieldListTests, PhishTests, AttachmentTests, DefenderTests, SortTests, ThreadSearchTests,
-                SpamTests, RuleTests, SuggestionTests, ScreenerTests, UnsubTests, CloudflareTests, OAuthTests, NoteTests, ImapTests, AttentionTests, Tests130, Tests140, Tests150, Tests160, Tests170, Tests180, PipeTests, () => WebViewTests.Run(Ok, Out) })
+                SpamTests, RuleTests, SuggestionTests, ScreenerTests, UnsubTests, CloudflareTests, OAuthTests, NoteTests, ImapTests, AttentionTests, Tests130, Tests140, Tests150, Tests160, Tests170, Tests180, Tests190, PipeTests, () => WebViewTests.Run(Ok, Out) })
             {
                 if (args.Length > 0 && !args.Contains(t.Method.Name)) continue;   // 1.7: EmailTests.exe Tests170 runs just that group (a quick check while building)
                 try { t(); } catch (Exception e) { Ok(false, t.Method.Name + " threw " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace); }
@@ -81,6 +81,8 @@ namespace HallowEmail.Tests
             var p = new Profile(); p.Fix(); p.Accounts.Add(new Account { Id = "x", Email = "someone@example.test" }); p.Trusted.Add("friend@example.test"); p.Save();
             Ok(!Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(MailSettings.Dir, "profile.bin"))).Contains("example.test"), "profile: profile.bin is encrypted");
             Eq("someone@example.test", Profile.Load().Accounts[0].Email, "profile: round trip");
+            { var loaded = Profile.Load(); bool saved; try { loaded.Trusted.Add("again@example.test"); loaded.Save(); saved = true; } catch { saved = false; }
+              Ok(saved && Profile.Load().Trusted.Contains("again@example.test"), "profile: a loaded profile can be saved again (1.8.1 start-up crash)"); }
             File.Delete(Path.Combine(MailSettings.Dir, "profile.bin"));
         }
         static void CacheTests()

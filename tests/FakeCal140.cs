@@ -165,7 +165,7 @@ namespace HallowEmail.Tests
                 new Dictionary<string, object> { { "id", "alex@example.test" }, { "summary", "alex@example.test" }, { "backgroundColor", "#4f8ef7" }, { "accessRole", "owner" }, { "primary", true } },
                 new Dictionary<string, object> { { "id", "sam@example.org" }, { "summary", "Sam Lee" }, { "backgroundColor", "#2a9d8f" }, { "accessRole", "reader" } } } } });
             if (p == "/users/me/calendarList") return FakeWeb.J(new Dictionary<string, object> { { "items", new object[] {
-                new Dictionary<string, object> { { "id", "alex@example.test" }, { "summary", "alex@example.test" }, { "summaryOverride", "Alex" }, { "backgroundColor", "#4f8ef7" }, { "accessRole", "owner" }, { "primary", true } },
+                new Dictionary<string, object> { { "id", "alex@example.test" }, { "summary", "alex@example.test" }, { "summaryOverride", "Alex" }, { "backgroundColor", "#4f8ef7" }, { "accessRole", "owner" }, { "primary", true }, { "conferenceProperties", new Dictionary<string, object> { { "allowedConferenceSolutionTypes", new object[] { "hangoutsMeet" } } } } },
                 new Dictionary<string, object> { { "id", "holidays@group.example" }, { "summary", "Holidays" }, { "backgroundColor", "#d9a21b" }, { "accessRole", "reader" } } } } });
             var m = Regex.Match(p, "^/calendars/([^/]+)/events(?:/([^/]+))?$"); if (!m.Success) return new FakeWeb.Resp { Status = 404 };
             var cal = m.Groups[1].Value; var id = m.Groups[2].Success ? m.Groups[2].Value : null;
@@ -188,7 +188,7 @@ namespace HallowEmail.Tests
             if (q.Method == "GET") return cur == null ? new FakeWeb.Resp { Status = 404 } : FakeWeb.J(cur.J);
             if (q.Method == "POST")
             {
-                var j = js.Deserialize<Dictionary<string, object>>(q.Body); j["id"] = "gev" + Seq; if (!j.ContainsKey("iCalUID")) j["iCalUID"] = j["id"] + "@google.example";
+                var j = js.Deserialize<Dictionary<string, object>>(q.Body); j["id"] = "gev" + Seq; if (!j.ContainsKey("iCalUID")) j["iCalUID"] = j["id"] + "@google.example"; FakeOnline190.Google(j, q);   // 1.9: Meet
                 var e = Add(cal, j); return FakeWeb.J(e.J);
             }
             if (q.Method == "PATCH")
@@ -203,6 +203,7 @@ namespace HallowEmail.Tests
                 }
                 else if (im != null && im != (string)cur.J["etag"]) return FakeWeb.J(new Dictionary<string, object> { { "error", new Dictionary<string, object> { { "message", "Precondition Failed" } } } }, 412);
                 foreach (var kv in js.Deserialize<Dictionary<string, object>>(q.Body)) cur.J[kv.Key] = kv.Value;
+                FakeOnline190.Google(cur.J, q);   // 1.9
                 Touch(cur); return FakeWeb.J(cur.J);
             }
             if (q.Method == "DELETE")
@@ -247,12 +248,12 @@ namespace HallowEmail.Tests
                 new Dictionary<string, object> { { "id", "cal-main" }, { "name", "Calendar" }, { "hexColor", "#e5484d" }, { "canEdit", true }, { "isDefaultCalendar", true }, { "owner", new Dictionary<string, object> { { "name", "Alex" }, { "address", "alex@example.test" } } } },
                 new Dictionary<string, object> { { "id", "cal-sam" }, { "name", "Sam's calendar" }, { "hexColor", "#2a9d8f" }, { "canEdit", false }, { "owner", new Dictionary<string, object> { { "name", "Sam Lee" }, { "address", "sam@example.org" } } } } } } });
             if (p == "/me/calendars") return FakeWeb.J(new Dictionary<string, object> { { "value", new object[] {
-                new Dictionary<string, object> { { "id", "cal-main" }, { "name", "Calendar" }, { "hexColor", "#e5484d" }, { "canEdit", true }, { "isDefaultCalendar", true } },
+                new Dictionary<string, object> { { "id", "cal-main" }, { "name", "Calendar" }, { "hexColor", "#e5484d" }, { "canEdit", true }, { "isDefaultCalendar", true }, { "allowedOnlineMeetingProviders", new object[] { "teamsForBusiness" } } },
                 new Dictionary<string, object> { { "id", "cal-bdays" }, { "name", "Birthdays" }, { "hexColor", "" }, { "canEdit", false } } } } });
             if ((m = Regex.Match(p, "^/me/calendars/([^/]+)/events$")).Success)
             {
                 var cal = m.Groups[1].Value;
-                if (q.Method == "POST") { var j = js.Deserialize<Dictionary<string, object>>(q.Body); return FakeWeb.J(Add(cal, j), 201); }
+                if (q.Method == "POST") { var j = js.Deserialize<Dictionary<string, object>>(q.Body); FakeOnline190.Graph(j); return FakeWeb.J(Add(cal, j), 201); }   // 1.9: Teams
                 var all = Events.Where(kv => CalOf[kv.Key] == cal).Select(kv => kv.Value).ToList(); int skip = 0; int.TryParse(q.Q("$skip"), out skip);
                 var r = new Dictionary<string, object> { { "value", all.Skip(skip).Take(PageSize).ToArray() } };
                 if (skip + PageSize < all.Count) r["@odata.nextLink"] = Url + "me/calendars/" + cal + "/events?$top=" + PageSize + "&$expand=exceptionOccurrences&$skip=" + (skip + PageSize);
@@ -290,7 +291,7 @@ namespace HallowEmail.Tests
                 if (q.Method == "GET") return FakeWeb.J(ev);
                 if (im != null && im != (string)ev["@odata.etag"]) return FakeWeb.J(new Dictionary<string, object> { { "error", new Dictionary<string, object> { { "code", "ErrorIrresolvableConflict" }, { "message", "The change key passed in the request does not match the current change key for the item." } } } }, 412);
                 if (q.Method == "DELETE") { Events.Remove(id); return new FakeWeb.Resp { Status = 204 }; }
-                if (q.Method == "PATCH") { foreach (var kv in js.Deserialize<Dictionary<string, object>>(q.Body)) ev[kv.Key] = kv.Value; ev["type"] = ev.ContainsKey("recurrence") && ev["recurrence"] != null ? "seriesMaster" : "singleInstance"; Touch(ev); return FakeWeb.J(ev); }
+                if (q.Method == "PATCH") { foreach (var kv in js.Deserialize<Dictionary<string, object>>(q.Body)) ev[kv.Key] = kv.Value; FakeOnline190.Graph(ev); ev["type"] = ev.ContainsKey("recurrence") && ev["recurrence"] != null ? "seriesMaster" : "singleInstance"; Touch(ev); return FakeWeb.J(ev); }
             }
             return new FakeWeb.Resp { Status = 404 };
         }

@@ -118,12 +118,16 @@ namespace HallowEmail
             var nameBtn = new Button { Style = Ui.S("Head"), Content = new TextBlock { Text = shown, FontWeight = FontWeights.SemiBold, FontSize = 13 }, Padding = new Thickness(0), Margin = new Thickness(0, 0, 6, 0), ToolTip = "Contact card", Cursor = Cursors.Hand, Foreground = Ui.R("Text") };
             System.Windows.Automation.AutomationProperties.SetName(nameBtn, "Contact card for " + shown); nameBtn.Click += (s, e) => ContactsPage.OpenFor(w, m.FromAddr, m.FromName); from.Children.Add(nameBtn);
             from.Children.Add(new TextBlock { Text = m.FromAddr ?? "", Foreground = Ui.R("Muted"), FontSize = 12, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 1) });
+            if (!string.IsNullOrEmpty(m.FromAddr) && !c.E.IsMine(m.FromAddr)) { var vb = Vips.Star(w, m.FromAddr, m.FromName, () => Build(m, conv, firstTime)); vb.Padding = new Thickness(4); vb.Margin = new Thickness(4, -4, 0, -4); vb.VerticalAlignment = VerticalAlignment.Center; from.Children.Add(vb); }   // 1.9: VIP
             wsp.Children.Add(from);
             var acc = c.P.Find(m.Account);
             var to = Ui.Muted("To " + (m.To ?? "") + (string.IsNullOrEmpty(m.Cc) ? "" : "  Cc " + m.Cc) + (acc != null && c.P.Accounts.Count > 1 ? "   in " + acc.Display : ""), 11.5, 0); to.Margin = new Thickness(0, 2, 0, 0);
             wsp.Children.Add(to);
             who.Children.Add(wsp);
             top.Children.Add(who);
+            var focusLine = FocusSort.Line(w, m); if (focusLine != null) { ((FrameworkElement)focusLine).Margin = new Thickness(48, 0, 0, 4); top.Children.Add(focusLine); }   // 1.9: Focused / Other, and why
+            var rap = ReadAloudPanel(m); if (rap != null) top.Children.Add(rap);   // 1.9: read aloud
+            foreach (var sc in SmartCards.ForReader(w, m, body, () => Build(m, conv, firstTime))) top.Children.Add(sc);   // 1.9: deliveries, trips, bookings, bills
             var labels = c.E.LabelsOf(m).Union(GmailLabels.UserLabels(m)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();   // 1.7: Gmail's labels too
             var tpill = TaskUi.Pill(m);   // 1.6: flagged as a task
             if (labels.Count > 0 || tpill != null) { var lp = new WrapPanel { Margin = new Thickness(48, 0, 0, 4) }; foreach (var l in labels) lp.Children.Add(CategoryList.Find(c.P, l) != null ? (UIElement)CategoryList.Pill(c.P, l, false) : Ui.Pill(l, "Lilac", "LilacBg"));   /* 1.8: colour categories */ if (tpill != null) lp.Children.Add(Ui.Pill(tpill.Item1, tpill.Item2, tpill.Item3)); top.Children.Add(lp); }
@@ -138,6 +142,13 @@ namespace HallowEmail
                 var mt = Ui.T("Muted - new replies skip your inbox and don't notify you.", 12, false, Ui.R("Text")); mt.VerticalAlignment = VerticalAlignment.Center; mp.Children.Add(mt);
                 var ub = Ui.Ghost("Unmute", () => { c.E.Unmute(convList); w.Say("Unmuted - new replies come to your inbox again."); Build(m, conv, firstTime); }); ub.Margin = new Thickness(8, -5, 0, -5); mp.Children.Add(ub);
                 top.Children.Add(Bar(mp, "Lilac", "LilacBg"));
+            }
+            if (c.E.IsIgnored(convList))   // 1.9
+            {
+                var ip = new WrapPanel(); var ii = Icons.Make("eye-slash", 13, Ui.R("Muted")); ii.Margin = new Thickness(0, 1, 8, 0); ii.VerticalAlignment = VerticalAlignment.Center; ip.Children.Add(ii);
+                var it2 = Ui.T("Ignored - this conversation and new replies to it go to Trash.", 12, false, Ui.R("Text")); it2.VerticalAlignment = VerticalAlignment.Center; ip.Children.Add(it2);
+                var sb2 = Ui.Ghost("Stop ignoring", () => w.IgnoreConv(convList)); sb2.Margin = new Thickness(8, -5, 0, -5); ip.Children.Add(sb2);
+                top.Children.Add(Bar(ip, "Lilac", "LilacBg"));
             }
             // 1.3: a calendar invite - when (in your time zone), where, who, and Accept / Tentative / Decline / Add to calendar
             if (body.Calendar != null) { var inv = Invites.Parse(body.Calendar); if (inv != null) top.Children.Add(InviteCard.Make(w, m, inv, () => Build(m, conv, firstTime))); }
@@ -342,9 +353,18 @@ namespace HallowEmail
             var conv = conversation ?? new List<MailItem> { m }; var v = body;
             add(c.E.IsPinned(conv) ? "Unpin conversation (P)" : "Pin to the top of the inbox (P)", () => w.PinConv(conv));
             add(c.E.IsMuted(conv) ? "Unmute conversation (M)" : "Mute conversation (M)", () => w.MuteConv(conv));
+            add(c.E.IsIgnored(conv) ? "Stop ignoring" : "Ignore conversation...", () => w.IgnoreConv(conv));   // 1.9
             var rm = new MenuItem { Header = c.E.IsMine(m.FromAddr) ? "Remind me if no reply" : "Remind me" }; FollowUpUi.FillRemind(rm, w, m, () => { if (item != null && item.Key == m.Key) Build(m, conversation, false); }); menu.Items.Add(rm);
             if (!c.E.IsMine(m.FromAddr) && !string.IsNullOrEmpty(m.FromAddr)) add("Clean up mail from " + CleanupDialog.Short(m) + "...", () => CleanupDialog.Open(w, m.FromAddr, m.FromName));
+            if (!c.E.IsMine(m.FromAddr) && !string.IsNullOrEmpty(m.FromAddr))   // 1.9: Sweep, VIPs, Focused / Other
+            {
+                add("Sweep...", () => SweepDialog.Open(w, m));
+                add(Vips.Is(c.P, m.FromAddr) ? "Remove " + m.FromAddr + " from VIPs" : "Make " + m.FromAddr + " a VIP", () => { var on = Vips.Toggle(c.P, m.FromAddr); w.Say(on ? m.FromAddr + " is a VIP." : m.FromAddr + " isn't a VIP any more."); w.BuildSide(); w.MailChanged(); if (item != null && item.Key == m.Key) Build(m, conversation, false); });
+                var fm = FocusSort.Menu(w, m); if (fm != null) menu.Items.Add(fm);
+            }
             menu.Items.Add(new Separator());
+            add("Read aloud", () => StartReadAloud(m));   // 1.9
+            add("Focus reading (F11)", () => FocusReader.Open(w, m, v));
             add("Save as .eml... (Ctrl+S)", () => SavePrint.SaveEml(w, m, v));
             add("Save as PDF...", () => SavePrint.SavePdf(w, m, v));
             add("Print... (Ctrl+P)", () => SavePrint.Print(w, m, v));
