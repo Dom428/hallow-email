@@ -48,7 +48,35 @@ namespace HallowEmail.Tests
         // 1.7: Gmail mode - X-GM-EXT-1, "[Gmail]/All Mail" (\All), one message in every label's folder, X-GM-LABELS / X-GM-MSGID, STORE X-GM-LABELS
         public bool Gmail; ulong nextGm = 0x17a0000001;
         public const string AllMail = "[Gmail]/All Mail";
-        string Caps { get { return "IMAP4rev1 IDLE UIDPLUS MOVE SPECIAL-USE AUTH=PLAIN AUTH=XOAUTH2" + (Gmail ? " X-GM-EXT-1" : ""); } }
+        string Caps { get { return "IMAP4rev1 IDLE UIDPLUS MOVE SPECIAL-USE AUTH=PLAIN AUTH=XOAUTH2" + (Gmail ? " X-GM-EXT-1" : "") + (Namespace != null ? " NAMESPACE" : ""); } }
+        // 1.8: shared folders (NAMESPACE with Other Users / Shared), and SEARCH that really filters (off unless a test turns it on)
+        public string Namespace;   // e.g. (("" "/")) (("Other Users/" "/")) (("Shared/" "/"))
+        public bool FilterSearch; public readonly List<string> Searches = new List<string>();
+        public static bool Matches(FakeMsg m, List<string> a)
+        {
+            var text = Encoding.UTF8.GetString(m.Raw); Func<string, string> head = h => Regex.Match(text, "^" + h + ": (.*)$", RegexOptions.Multiline | RegexOptions.IgnoreCase).Groups[1].Value;
+            Func<string, bool> has = (s) => text.IndexOf(s, StringComparison.OrdinalIgnoreCase) >= 0;
+            for (int i = 0; i < a.Count; i++)
+            {
+                var k = a[i].ToUpperInvariant(); var v = i + 1 < a.Count ? a[i + 1] : "";
+                switch (k)
+                {
+                    case "CHARSET": i++; break;
+                    case "SUBJECT": if (head("Subject").IndexOf(v, StringComparison.OrdinalIgnoreCase) < 0) return false; i++; break;
+                    case "FROM": if (head("From").IndexOf(v, StringComparison.OrdinalIgnoreCase) < 0) return false; i++; break;
+                    case "TEXT": case "BODY": if (!has(v)) return false; i++; break;
+                    case "LARGER": if (m.Raw.Length <= long.Parse(v)) return false; i++; break;
+                    case "SMALLER": if (m.Raw.Length >= long.Parse(v)) return false; i++; break;
+                    case "SINCE": if (m.Date.Date < DateTime.ParseExact(v, "d-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture)) return false; i++; break;
+                    case "BEFORE": if (m.Date.Date >= DateTime.ParseExact(v, "d-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture)) return false; i++; break;
+                    case "UNSEEN": if (m.Flags.Contains(@"\Seen")) return false; break;
+                    case "FLAGGED": if (!m.Flags.Contains(@"\Flagged")) return false; break;
+                    case "KEYWORD": if (!m.Flags.Contains(v)) return false; i++; break;
+                    case "X-GM-RAW": foreach (var w in v.Split(' ').Where(x => x.Length > 0)) { var ww = w.Contains(":") ? w.Substring(w.IndexOf(':') + 1) : w; if (w.StartsWith("larger:") || w.StartsWith("older_than:") || w.StartsWith("newer_than:") || w.StartsWith("before:") || w.StartsWith("after:")) continue; if (!has(ww.Trim('"'))) return false; } i++; break;
+                }
+            }
+            return true;
+        }
         public void UseGmail() { Gmail = true; lock (Lock) { Folders.Remove("Archive"); Folders[AllMail] = new FakeFolder { Name = AllMail, Attr = "\\All" }; } }
         // a Gmail message: in INBOX (if it has that label), in each user label's folder and in All Mail - one X-GM-MSGID
         public ulong AddGmail(byte[] raw, params string[] labels)
@@ -233,7 +261,7 @@ namespace HallowEmail.Tests
                             return true;
                         }
                     case "ENABLE": Send(tag + " OK ENABLE completed"); return true;
-                    case "NAMESPACE": Send("* NAMESPACE ((\"\" \"/\")) NIL NIL"); Send(tag + " OK NAMESPACE completed"); return true;
+                    case "NAMESPACE": Send("* NAMESPACE " + (S.Namespace ?? "((\"\" \"/\")) NIL NIL")); Send(tag + " OK NAMESPACE completed"); return true;
                     case "LIST": case "LSUB":
                         {
                             var pattern = a.Count > 1 ? a[1] : "";
@@ -280,6 +308,7 @@ namespace HallowEmail.Tests
                         {
                             if (sel == null) { Send(tag + " BAD no mailbox selected"); return true; }
                             List<uint> ids; lock (S.Lock) ids = cmd == "UID SEARCH" ? sel.Msgs.Select(m => m.Uid).ToList() : Enumerable.Range(1, sel.Msgs.Count).Select(i => (uint)i).ToList();
+                            if (S.FilterSearch) lock (S.Lock) { S.Searches.Add(sel.Name + ": " + args); ids = sel.Msgs.Select((m, i) => new { m, n = (uint)(i + 1) }).Where(x => Matches(x.m, a)).Select(x => cmd == "UID SEARCH" ? x.m.Uid : x.n).ToList(); }   // 1.8
                             Send("* SEARCH" + string.Concat(ids.Select(x => " " + x))); Send(tag + " OK SEARCH completed"); return true;
                         }
                     case "UID FETCH": case "FETCH":

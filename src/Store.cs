@@ -148,6 +148,7 @@ namespace HallowEmail
                     else if (lw == "is:unread") ok = !it.Seen;
                     else if (lw == "is:starred") ok = it.Flagged;
                     else if (lw.StartsWith("label:")) { List<string> l; ok = p != null && p.Labels.TryGetValue(it.Key, out l) && l.Any(x => x.Equals(lw.Substring(6), StringComparison.OrdinalIgnoreCase)); }
+                    else if (SearchOps.Handles(lw)) ok = SearchOps.Match(lw, it, p);   // 1.8: before: after: older_than: newer_than: larger: smaller: in: filename: category: (Search180.cs)
                     else ok = Has(it.Subject, lw) || Has(it.FromName, lw) || Has(it.FromAddr, lw) || Has(it.To, lw) || Has(it.Cc, lw) || Has(it.Text, lw) || Has(it.Preview, lw);
                     if (!ok) break;
                 }

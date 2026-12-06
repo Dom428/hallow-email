@@ -183,11 +183,11 @@ namespace HallowEmail
             {
                 foreach (var r in Rules.For(m, P))
                 {
-                    r.Hits++;
-                    if (!string.IsNullOrEmpty(r.MoveTo)) plan.MoveTo = r.MoveTo;
-                    if (!string.IsNullOrEmpty(r.Label)) plan.Labels.Add(r.Label);
+                    r.Hits++; var srv = ServerRules.Done(r);   // 1.8: what the server already does for this rule is skipped here
+                    if (!string.IsNullOrEmpty(r.MoveTo) && !srv.Contains("move")) plan.MoveTo = r.MoveTo;
+                    if (!string.IsNullOrEmpty(r.Label) && !srv.Contains("label")) plan.Labels.Add(r.Label);
                     if (!string.IsNullOrEmpty(r.Category)) m.Category = r.Category;
-                    plan.MarkRead |= r.MarkRead; plan.Star |= r.Star; plan.Archive |= r.SkipInbox; plan.Notify |= r.Notify; plan.Trash |= r.Delete;
+                    if (!srv.Contains("read")) plan.MarkRead |= r.MarkRead; if (!srv.Contains("star")) plan.Star |= r.Star; if (!srv.Contains("archive")) plan.Archive |= r.SkipInbox; plan.Notify |= r.Notify; if (!srv.Contains("delete")) plan.Trash |= r.Delete;
                 }
                 lock (P)
                 {
@@ -222,6 +222,8 @@ namespace HallowEmail
         public string SetStar(MailItem m, bool on) { m.Flagged = on; Store.Put(m); Fire(); Do(m.Account, c => W(m.Account).Flag(c, m, MessageFlags.Flagged, on)); return null; }
         public string Move(MailItem m, string role, string folderName, bool wait = false)
         {
+            if (LocalFolders.Is(m)) return LocalFolders.Move(this, m, role, folderName);   // 1.8: mail on this PC
+            if (SharedBoxes.IsSharedName(m.Folder) && W(m.Account) is GraphWorker) return "Moving mail in a shared mailbox isn't done from Hallow Email yet - use Outlook on the web for that one.";
             var idx = Store.Index(m.Account); FolderInfo dest;
             lock (Store.Lock) dest = folderName != null ? idx.Folders.FirstOrDefault(x => x.Name == folderName) : idx.Folders.FirstOrDefault(x => x.Role == role);
             if (dest == null && role == "archive") dest = new FolderInfo { Name = "Archive", Role = "archive" };   // created on the server when first used
@@ -326,7 +328,8 @@ namespace HallowEmail
             }
             return s == "starttls" ? SecureSocketOptions.StartTls : SecureSocketOptions.SslOnConnect;
         }
-        public string SendNow(Account a, MimeMessage msg)
+        public string SendNow(Account a, MimeMessage msg) { return SharedBoxes.Send(this, a, msg, SendPlain); }   // 1.8: from a shared mailbox (send as / on behalf)
+        public string SendPlain(Account a, MimeMessage msg)
         {
             if (GraphMail.Is(a)) return new GraphMailClient(a).Send(msg);   // 1.7: sendMail (big attachments through upload sessions)
             using (var smtp = new SmtpClient())
@@ -429,7 +432,7 @@ namespace HallowEmail
     // ---------------- one account's IMAP connection
     public class Worker
     {
-        protected readonly Engine E; public readonly Account A;
+        protected readonly Engine E; public readonly Account A; public Engine Engine { get { return E; } }   // 1.8: shared mailboxes (Shared180.cs)
         protected readonly BlockingCollection<Action<ImapClient>> q = new BlockingCollection<Action<ImapClient>>();
         protected CancellationTokenSource stop = new CancellationTokenSource(), idleDone, wait;
         Thread t; public volatile string State = "starting"; public volatile string AttentionCode; /* null while fine (Attention.Codes) */ protected bool full = true; protected DateTime lastFull = DateTime.MinValue;
@@ -525,12 +528,13 @@ namespace HallowEmail
             var ns = c.PersonalNamespaces.Count > 0 ? c.PersonalNamespaces[0] : new FolderNamespace('/', "");
             var all = c.GetFolders(ns, false, stop.Token).Where(f => f.CanOpen || f.Attributes.HasFlag(FolderAttributes.Inbox)).ToList();
             if (!all.Any(f => RoleOf(f) == "inbox")) all.Insert(0, c.Inbox);
+            foreach (var sf in SharedBoxes.ImapFolders(E.P, A, c, stop.Token)) if (!all.Any(x => x.FullName == sf.FullName)) all.Add(sf);   // 1.8: shared mailboxes you picked
             remote = all;
             var idx = E.Store.Index(A.Id);
             lock (E.Store.Lock)
             {
                 var old = idx.Folders.ToDictionary(f => f.Name, f => f);
-                idx.Folders = all.Select(f => { FolderInfo o; old.TryGetValue(f.FullName, out o); return new FolderInfo { Name = f.FullName, Role = RoleOf(f), UidValidity = o == null ? 0 : o.UidValidity, Unread = o == null ? 0 : o.Unread, Count = o == null ? 0 : o.Count }; }).ToList();
+                idx.Folders = all.Select(f => { FolderInfo o; old.TryGetValue(f.FullName, out o); return new FolderInfo { Name = f.FullName, Role = SharedBoxes.IsShared(E.P, A.Id, f.FullName) ? null : RoleOf(f), UidValidity = o == null ? 0 : o.UidValidity, Unread = o == null ? 0 : o.Unread, Count = o == null ? 0 : o.Count }; }).ToList();
                 // Gmail's "All Mail" works as the archive when there's no Archive folder
                 if (!idx.Folders.Any(f => f.Role == "archive")) { var allm = idx.Folders.FirstOrDefault(f => f.Role == "all"); if (allm != null) allm.Role = "archive"; }
                 var names = new HashSet<string>(idx.Folders.Select(f => f.Name));

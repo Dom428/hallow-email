@@ -168,6 +168,8 @@ namespace HallowEmail
         // a folder (folder != null: to the file at path) or the whole account (folder == null: one .mbox per folder in the directory path)
         public static string Export(Engine e, Account a, string folder, string path, BackupJob job, Action changed)
         {
+            if (a.Id == LocalFolders.Id) return LocalFolders.Export(e.Store, folder, path, job, changed);   // 1.8: a folder On this PC
+            if (GraphMail.Is(a)) return GraphBackup.Export(e, a, folder, path, job, changed);   // 1.8: Microsoft 365 ($value MIME)
             try
             {
                 using (var c = Connect(e, a, job.Cts.Token))
@@ -204,6 +206,8 @@ namespace HallowEmail
         // how many, and how many are already in the destination (by Message-ID: the cache, then the server's headers)
         public static Plan PlanImport(Engine e, Account a, string folder, string source, CancellationToken ct)
         {
+            if (a.Id == LocalFolders.Id) return LocalFolders.PlanImport(e.Store, folder, source, ct);   // 1.8
+            if (GraphMail.Is(a)) return GraphBackup.PlanImport(e, a, folder, source, ct);
             var p = new Plan();
             try
             {
@@ -227,6 +231,8 @@ namespace HallowEmail
         // adds them (read, with their own dates); skips the ones already there
         public static string Import(Engine e, Account a, string folder, string source, Plan plan, BackupJob job, Action changed)
         {
+            if (a.Id == LocalFolders.Id) return LocalFolders.Import(e.Store, e.P, folder, source, plan, job, changed);   // 1.8
+            if (GraphMail.Is(a)) return GraphBackup.Import(e, a, folder, source, plan, job, changed);
             var ct = job.Cts.Token; job.Total = plan.Count; if (changed != null) changed();
             try
             {
@@ -294,11 +300,12 @@ namespace HallowEmail
             sp.Children.Add(Ui.T(title, 15, true, null, 6)); sp.Children.Add(Ui.Muted(text, 12, 12));
             var acc = new ComboBox { Style = Ui.S("Combo"), Margin = new Thickness(0, 0, 0, 8) }; System.Windows.Automation.AutomationProperties.SetName(acc, "Account");
             foreach (var a in c.P.Accounts) acc.Items.Add(new ComboBoxItem { Content = a.Display + "  -  " + a.Email, Tag = a, Style = Ui.S("ComboItem") });
+            if (LocalFolders.Folders(c.Store).Count > 0) acc.Items.Add(new ComboBoxItem { Content = LocalFolders.Title + "  -  folders kept only on this PC", Tag = LocalFolders.Pseudo, Style = Ui.S("ComboItem") });   // 1.8
             var fold = new ComboBox { Style = Ui.S("Combo") }; System.Windows.Automation.AutomationProperties.SetName(fold, "Folder");
             Action fill = () =>
             {
                 fold.Items.Clear(); var a = (Account)((ComboBoxItem)acc.SelectedItem).Tag;
-                if (whole) fold.Items.Add(new ComboBoxItem { Content = "The whole account (every folder but Trash and Spam)", Tag = "", Style = Ui.S("ComboItem") });
+                if (whole && a.Id != LocalFolders.Id) fold.Items.Add(new ComboBoxItem { Content = "The whole account (every folder but Trash and Spam)", Tag = "", Style = Ui.S("ComboItem") });
                 List<FolderInfo> fs; var idx = c.Store.Index(a.Id); lock (c.Store.Lock) fs = idx.Folders.ToList();
                 foreach (var f in fs.Where(f => f.Role != "all").OrderBy(f => f.Role == "inbox" ? 0 : 1).ThenBy(f => f.Name)) fold.Items.Add(new ComboBoxItem { Content = f.Name.Equals("INBOX", StringComparison.OrdinalIgnoreCase) ? "Inbox" : f.Name, Tag = f.Name, Style = Ui.S("ComboItem") });
                 if (fold.Items.Count > 0) fold.SelectedIndex = 0;

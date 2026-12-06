@@ -118,6 +118,7 @@ namespace HallowEmail
         public void Refresh() { if (root == null || s == null) return; Fill(); }
         void Fill()
         {
+            CalExtras.SyncBirthdays(s, w.c.P, w.c.S.BirthdaysOn);   // 1.8: the read-only Birthdays calendar follows your contacts
             var keepFocus = search != null && search.IsKeyboardFocusWithin; var caret = search == null ? 0 : search.CaretIndex;
             root.Children.Clear();
             var left = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = Left() };
@@ -191,6 +192,7 @@ namespace HallowEmail
             Action<string, Action> item = (t, a) => { var mi = new MenuItem { Header = t }; mi.Click += (o, e) => a(); m.Items.Add(mi); };
             item("Import .ics file...", ImportIcs);
             item("Export shown calendars as .ics...", ExportIcs);
+            item("Print / Save as PDF...", () => CalExtras.PrintWindow(w, s, Mode, Day).ShowDialog());   // 1.8
             item("Sync now", () => { if (CalSync.Current != null) { CalSync.Current.SyncNow(); w.Say("Syncing calendars..."); } });
             item("Calendar accounts...", () => w.Show("settings"));
             m.IsOpen = true;
@@ -338,6 +340,8 @@ namespace HallowEmail
             if (compact) title.TextWrapping = TextWrapping.NoWrap; else title.TextWrapping = TextWrapping.Wrap;
             sp.Children.Add(title);
             if (!compact) { var t = Ui.Muted(CalUi.Range(o) + (string.IsNullOrEmpty(o.Ev.Location) ? "" : "  |  " + o.Ev.Location), 11); t.TextTrimming = TextTrimming.CharacterEllipsis; sp.Children.Add(t); }
+            var cats = o.Ev.Categories ?? o.Master.Categories;   // 1.8: colour categories
+            if (!compact && cats != null && cats.Count > 0 && (o.LocalEnd - o.LocalStart).TotalMinutes >= 90) { var cp = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) }; foreach (var cn in cats) cp.Children.Add(CategoryList.Pill(w.c.P, cn, true)); sp.Children.Add(cp); }
             var b = new Border { Background = CalUi.Tint(hex), BorderBrush = CalUi.Solid(hex), BorderThickness = new Thickness(3, 0, 0, 0), CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 3, 4, 3), Child = sp, Cursor = Cursors.Hand, ClipToBounds = true };
             if (sel) { b.BorderThickness = new Thickness(3, 1.5, 1.5, 1.5); }
             if (o.Ev.Conflict || o.Master.Conflict) { b.BorderBrush = Ui.R("Amber"); b.BorderThickness = new Thickness(3, 1.5, 1.5, 1.5); }
@@ -356,7 +360,7 @@ namespace HallowEmail
             var first = days == 1 ? Day : CalUi.WeekStart(Day); var now = Cal.Now; var ci = CalUi.Ci;
             var occ = s.Between(Cal.ToUtc(first, Cal.Zone), Cal.ToUtc(first.AddDays(days), Cal.Zone));
             var outer = new DockPanel { Margin = new Thickness(12, 0, 12, 0) };
-            Func<Grid> cols = () => { var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) }); for (int i = 0; i < days; i++) g.ColumnDefinitions.Add(new ColumnDefinition()); return g; };
+            Func<Grid> cols = () => { var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(CalExtras.GutterWidth) }); for (int i = 0; i < days; i++) g.ColumnDefinitions.Add(new ColumnDefinition()); return g; };
             // day names
             var hdr = cols(); hdr.Margin = new Thickness(0, 0, 10, 0);
             for (int i = 0; i < days; i++)
@@ -370,6 +374,7 @@ namespace HallowEmail
                 if (days == 7) { st.ToolTip = "Open " + d.ToString("dddd d MMMM", ci); st.MouseLeftButtonUp += (o, e) => { Day = dd; Mode = "day"; Refresh(); }; }
                 Grid.SetColumn(st, i + 1); hdr.Children.Add(st);
             }
+            var zh = CalExtras.ZoneHeader(first); if (zh != null) hdr.Children.Add(zh);   // 1.8: second time zone
             DockPanel.SetDock(hdr, Dock.Top); outer.Children.Add(hdr);
             // all-day strip
             var allDay = occ.Where(o => o.AllDay || (o.LocalEnd - o.LocalStart).TotalHours >= 24).ToList();
@@ -389,7 +394,8 @@ namespace HallowEmail
             // the hours
             var grid = cols(); grid.Height = 24 * HourH + 8; grid.Margin = new Thickness(0, 8, 0, 0);
             var gutter = new Canvas();
-            for (int h = 1; h < 24; h++) { var t = Ui.Muted(h.ToString("00") + ":00", 10.5); Canvas.SetTop(t, h * HourH - 8); Canvas.SetLeft(t, 10); gutter.Children.Add(t); }
+            for (int h = 1; h < 24; h++) { var t = Ui.Muted(h.ToString("00") + ":00", 10.5); Canvas.SetTop(t, h * HourH - 8); Canvas.SetLeft(t, CalExtras.OwnLeft); gutter.Children.Add(t); }
+            CalExtras.SecondLabels(gutter, first, HourH);
             grid.Children.Add(gutter);
             var panels = new List<DayPanel>();
             for (int i = 0; i < days; i++)
@@ -662,6 +668,8 @@ namespace HallowEmail
         public class Form
         {
             public TextBox Title, StartDate, StartTime, EndDate, EndTime, Location, Notes, EndsValue; public CheckBox AllDay; public ComboBox Zone, Repeat, Ends, Reminder, Calendar; public TextBlock Error;
+            public List<CalPerson> People; public TextBox AddPeople; public Action AddPending, RedrawPeople;   // 1.8: attendees (Meetings180.cs)
+            public List<string> Cats;   // 1.8: colour categories
             public bool Saved;
         }
         public static Form Last;   // tests: the open form
@@ -703,9 +711,9 @@ namespace HallowEmail
             form.StartDate = fld(st.ToString("yyyy-MM-dd", ci), 120); form.StartTime = fld(st.ToString("HH:mm", ci), 76);
             form.EndDate = fld(en.ToString("yyyy-MM-dd", ci), 120); form.EndTime = fld(en.ToString("HH:mm", ci), 76);
             form.StartDate.ToolTip = form.EndDate.ToolTip = "Date as 2026-12-24"; form.StartTime.ToolTip = form.EndTime.ToolTip = "Time as 09:30";
-            var times = new Grid(); times.ColumnDefinitions.Add(new ColumnDefinition()); times.ColumnDefinitions.Add(new ColumnDefinition());
+            var times = new WrapPanel();   // 1.8: in a narrow window Ends goes under Starts instead of off the edge
             var sRow = Ui.Row(form.StartDate, form.StartTime); var eRow = Ui.Row(form.EndDate, form.EndTime);
-            var sl = labeled("Starts", sRow); var endsEl = labeled("Ends", eRow); Grid.SetColumn(endsEl, 1); times.Children.Add(sl); times.Children.Add(endsEl);
+            var sl = labeled("Starts", sRow); var endsEl = labeled("Ends", eRow); ((FrameworkElement)sl).Margin = new Thickness(0, 0, 18, 10); times.Children.Add(sl); times.Children.Add(endsEl);
             sp.Children.Add(times);
             if (!ro) { var ftb = Ui.Ghost("Find a time...", () => FindTimeUi.FromEditor(win, form), "See when the people in \"With:\" (notes) are free and pick a time"); ftb.HorizontalAlignment = HorizontalAlignment.Left; ftb.Margin = new Thickness(-8, -6, 0, 8); sp.Children.Add(ftb); }   // 1.7
             // time zone
@@ -759,9 +767,12 @@ namespace HallowEmail
             if (form.Calendar.SelectedItem == null && form.Calendar.Items.Count > 0) form.Calendar.SelectedIndex = 0;
             var rc = new WrapPanel(); rc.Children.Add(labeled("Reminder", form.Reminder)); rc.Children.Add(labeled("Calendar", form.Calendar)); sp.Children.Add(rc);
             form.Location = Ui.Field(ev.Location ?? ""); sp.Children.Add(labeled("Location", form.Location));
+            { var pr = Owner(owner) == null ? null : Owner(owner).c.P; var cp = CategoryList.EventPicker(pr, ev, form, ro); if (cp != null) sp.Children.Add(labeled("Categories", cp)); }   // 1.8
             form.Notes = Ui.Field(ev.Description ?? ""); form.Notes.AcceptsReturn = true; form.Notes.TextWrapping = TextWrapping.Wrap; form.Notes.Height = 84; form.Notes.VerticalScrollBarVisibility = ScrollBarVisibility.Auto; TemplatesPage.Multi(form.Notes);
             sp.Children.Add(labeled("Notes", form.Notes));
-            if (ev.Attendees.Count > 0) sp.Children.Add(Ui.Muted("People: " + string.Join(", ", ev.Attendees.Take(6).Select(x => x.Shown + (x.Status == "ACCEPTED" ? " (yes)" : x.Status == "DECLINED" ? " (no)" : x.Status == "TENTATIVE" ? " (maybe)" : ""))) + (ev.Attendees.Count > 6 ? " and " + (ev.Attendees.Count - 6) + " more" : ""), 11.5, 8));
+            var meetingLayer = new Canvas(); var mineNow = Owner(owner) == null || CalUi.IsMine(ev, Owner(owner).c.P.Accounts);   // 1.8: people on a meeting you organise (Meetings180.cs)
+            if (mineNow && !(cal != null && cal.Shared)) sp.Children.Add(Meetings.Panel(win, form, ev, cal, Owner(owner) == null ? null : Owner(owner).c.P, ro, meetingLayer));
+            else if (ev.Attendees.Count > 0) sp.Children.Add(Ui.Muted("People: " + string.Join(", ", ev.Attendees.Take(6).Select(x => x.Shown + (x.Status == "ACCEPTED" ? " (yes)" : x.Status == "DECLINED" ? " (no)" : x.Status == "TENTATIVE" ? " (maybe)" : ""))) + (ev.Attendees.Count > 6 ? " and " + (ev.Attendees.Count - 6) + " more" : ""), 11.5, 8));
             var zn = CalUi.ZoneNote(ev); if (zn != null && !isNew) { var occText = occ == null ? null : "Your time: " + CalUi.DayWord(occ.LocalStart, Cal.Now) + ", " + CalUi.Range(occ); sp.Children.Add(Ui.Muted(zn + (occText != null ? ". " + occText : ""), 11.5, 6)); }
             form.Error = Ui.Muted("", 12); form.Error.Foreground = Ui.R("Red"); sp.Children.Add(form.Error);
             // buttons
@@ -773,6 +784,7 @@ namespace HallowEmail
             right.Children.Add(save); row.Children.Add(right);
             sp.Children.Add(row);
             win.Loaded += (o, e) => { form.Title.Focus(); form.Title.SelectAll(); };
+            var scroll = (UIElement)win.Content; win.Content = null; win.Content = new Grid { Children = { scroll, meetingLayer } };   // the suggestions float above the form
             return win;
         }
         static MainWindow Owner(Window w) { return (w as MainWindow) ?? (w != null ? w.Owner as MainWindow : null); }
@@ -781,6 +793,7 @@ namespace HallowEmail
             if (string.IsNullOrEmpty(rule)) return null;
             return string.Join(";", rule.Replace("RRULE:", "").Split(';').Where(p => !p.StartsWith("COUNT=", StringComparison.OrdinalIgnoreCase) && !p.StartsWith("UNTIL=", StringComparison.OrdinalIgnoreCase)));
         }
+        public static bool Times(Form f, out DateTime s, out DateTime e) { bool ad = f.AllDay.IsChecked == true; e = DateTime.MinValue; return Parse(f.StartDate.Text, f.StartTime.Text, ad, out s) & Parse(f.EndDate.Text, f.EndTime.Text, ad, out e); }   // 1.8: rooms
         static bool Parse(string date, string time, bool allDay, out DateTime d)
         {
             d = DateTime.MinValue; DateTime day, t;
@@ -807,6 +820,7 @@ namespace HallowEmail
             rule = baseRule;
             into.Summary = f.Title.Text.Trim(); into.AllDay = allDay; into.StartWall = s; into.EndWall = e;
             into.Location = string.IsNullOrWhiteSpace(f.Location.Text) ? null : f.Location.Text.Trim(); into.Description = string.IsNullOrWhiteSpace(f.Notes.Text) ? null : f.Notes.Text.Trim();
+            into.Categories = f.Cats == null || f.Cats.Count == 0 ? null : f.Cats.ToList();   // 1.8
             var rm = f.Reminder.SelectedItem == null ? -1 : (int)((ComboBoxItem)f.Reminder.SelectedItem).Tag; into.Reminders = rm < 0 ? new List<int>() : new List<int> { rm };
             into.TzId = allDay ? null : f.Zone.SelectedItem == null ? null : (string)((ComboBoxItem)f.Zone.SelectedItem).Tag;
             return null;
@@ -816,15 +830,22 @@ namespace HallowEmail
             var v = new CalEvent(); string rule; var err = Read(f, v, out rule);
             if (err != null) { f.Error.Text = err; return false; }
             var calId = f.Calendar.SelectedItem == null ? "local" : (string)((ComboBoxItem)f.Calendar.SelectedItem).Tag; LastCalendar = calId;
+            // 1.8: meetings you organise - who it goes to, asked before anything is sent (Meetings180.cs)
+            if (f.AddPending != null && f.AddPeople != null && !string.IsNullOrWhiteSpace(f.AddPeople.Text)) f.AddPending();
+            var mwin = Owner(win); CalEvent mBefore = null, mAfter = new CalEvent { Summary = v.Summary, Location = v.Location, Description = v.Description, AllDay = v.AllDay, Start = v.Start, End = v.End, Rrule = rule };
+            if (occ != null) { var tgt = occ.Ev.IsException ? occ.Ev : occ.Master; mBefore = tgt.Copy(); mAfter.Rrule = occ.Ev.IsException ? tgt.Rrule : rule; if (!occ.Ev.IsException && occ.Master.Repeats) { var d0 = v.StartWall - occ.RecId; mAfter.StartWall = tgt.StartWall + d0; mAfter.EndWall = mAfter.StartWall + (v.EndWall - v.StartWall); } }
+            var mPlan = Meetings.Ask(win, mwin == null ? null : mwin.c.P, s, mBefore, mAfter, f.People, calId);
+            if (mPlan == null) return false;
             if (occ == null)
             {
-                fresh.Summary = v.Summary; fresh.AllDay = v.AllDay; fresh.Start = v.Start; fresh.End = v.End; fresh.Location = v.Location; fresh.Description = v.Description; fresh.Reminders = v.Reminders; fresh.TzId = v.TzId; fresh.Rrule = rule; fresh.CalendarId = calId;
-                s.Add(fresh); Say(win, "Added \"" + Name(fresh) + "\"."); return true;
+                if (f.People != null) fresh.Attendees = f.People.Select(Meetings.Copy).ToList();
+                fresh.Categories = v.Categories; fresh.Summary = v.Summary; fresh.AllDay = v.AllDay; fresh.Start = v.Start; fresh.End = v.End; fresh.Location = v.Location; fresh.Description = v.Description; fresh.Reminders = v.Reminders; fresh.TzId = v.TzId; fresh.Rrule = rule; fresh.CalendarId = calId;
+                s.Add(fresh); Say(win, "Added \"" + Name(fresh) + "\"."); if (mwin != null) Meetings.Done(win, mwin.c, s, fresh, mPlan); return true;
             }
             var ev = occ.Ev; var m = occ.Master;
             var initialZone = ev.TzId == null ? null : ev.TzId == "UTC" ? "UTC" : (Invites.Zone(ev.TzId) == null ? null : Invites.Zone(ev.TzId).Id);
             if (v.TzId == initialZone) v.TzId = ev.TzId;   // keep the zone's own name (e.g. Europe/Berlin from Google) when it wasn't changed
-            Action<CalEvent> content = x => { x.Summary = v.Summary; x.Location = v.Location; x.Description = v.Description; x.Reminders = v.Reminders; };
+            Action<CalEvent> content = x => { x.Summary = v.Summary; x.Location = v.Location; x.Description = v.Description; x.Reminders = v.Reminders; x.Categories = v.Categories; if (f.People != null) x.Attendees = f.People.Select(Meetings.Copy).ToList(); };
             bool moveCal = calId != m.CalendarId;
             if (m.Repeats || ev.IsException)
             {
@@ -845,7 +866,7 @@ namespace HallowEmail
                 s.Update(ev);
             }
             if (moveCal) MoveTo(s, m, calId);
-            Say(win, "Saved \"" + Name(v) + "\"."); return true;
+            Say(win, "Saved \"" + Name(v) + "\"."); if (mwin != null) Meetings.Done(win, mwin.c, s, s.Get(m.Id) ?? m, mPlan); return true;
         }
         static string Name(CalEvent e) { return string.IsNullOrEmpty(e.Summary) ? "(no title)" : e.Summary; }
         static void Say(Window win, string t) { var mw = (win.Owner as MainWindow) ?? (Application.Current == null ? null : Application.Current.MainWindow as MainWindow); if (mw != null) mw.Say(t); }
@@ -874,11 +895,13 @@ namespace HallowEmail
         public static bool DeleteOcc(Window owner, CalStore s, CalOcc o)
         {
             var cal = s.Calendar(o.Master.CalendarId); if (cal != null && cal.ReadOnly) return false;
+            var ctl = Owner(owner) == null ? null : Owner(owner).c; bool myMeeting = ctl != null && Meetings.Organising(o.Master) && CalUi.IsMine(o.Master, ctl.P.Accounts);   // 1.8: tell the people (asks first)
+            if (myMeeting && !o.Master.Repeats && !o.Ev.IsException) { if (!Meetings.AskCancel(owner, ctl, s, o.Master)) return false; s.Delete(o.Master); Say(owner, "Deleted \"" + Name(o.Ev) + "\"."); return true; }
             var note = !string.IsNullOrEmpty(o.Ev.Organizer) && o.Ev.Attendees.Count > 0 ? " It's only taken off your calendar - nobody is told. To say no to a meeting, answer the invite in its email." : "";
             if (o.Master.Repeats || o.Ev.IsException)
             {
                 var scope = CalScope.Ask(owner, "Delete a repeating event", "Delete just this one, or every event in the series?" + note); if (scope == null) return false;
-                if (scope == "one") { if (o.Ev.IsException) s.Delete(o.Ev); else s.DeleteOne(o); } else s.Delete(o.Master);
+                if (scope == "one") { if (o.Ev.IsException) s.Delete(o.Ev); else s.DeleteOne(o); } else { if (myMeeting && !Meetings.AskCancel(owner, ctl, s, o.Master)) return false; s.Delete(o.Master); }
             }
             else
             {

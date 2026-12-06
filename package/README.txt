@@ -1,7 +1,22 @@
-HALLOW EMAIL 1.7 - a private desktop email client, Hallow style
+HALLOW EMAIL 1.8 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 1.8
+- Meetings you organise: add people to an event and Hallow Email sends the invitations - it always shows who they go
+  to and asks first. Answers show on the event; changes and cancellations ask first too. Add a room on Microsoft 365.
+- Shared and delegate mailboxes (Settings > Accounts > Shared mailboxes...): a team inbox shows under the account, and
+  you can send as / on behalf of it if you've been given that right.
+- Rules can run on the server (Microsoft 365, Gmail filters or Sieve), so they work while your PC is off.
+- Colour categories like Outlook's (Settings > Categories, Ctrl+F2..F12, "Categorize" on mail and events).
+- Folders On this PC: mail kept only on your PC, encrypted and searchable. "Archive old mail to this PC" asks first.
+- Better search: a search options button, recent searches and "Search the server" for mail that isn't on your PC yet.
+- Calendar: a second time zone, Print / Save as PDF, and a Birthdays calendar from your contacts.
+- Mail merge (Settings > Mail merge): one personal email to each person in a group or CSV file, one at a time, with a
+  preview, a confirmation listing everyone, and Pause / Cancel the rest.
+- New Google / Microsoft permissions are asked for only when you turn that feature on - see the README ("What you need
+  to do") for the exact ones.
 
 WHAT'S NEW IN 1.7
 - Microsoft 365 work or school accounts (Add an account > Microsoft 365): mail through Microsoft Graph, so it works

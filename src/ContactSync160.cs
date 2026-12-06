@@ -82,7 +82,7 @@ namespace HallowEmail
     // ---------------- vCard 3.0 / 4.0 (RFC 2426 / 6350): name, addresses, phone, company, note, photo
     public class RemoteContact
     {
-        public string RemoteId, ETag, Uid, Name, Phone, Company, Note, Photo, PhotoUrl; public List<string> Emails = new List<string>();
+        public string RemoteId, ETag, Uid, Name, Phone, Company, Note, Photo, PhotoUrl, Birthday; public List<string> Emails = new List<string>();   // 1.8: Birthday
     }
     public static class VCard
     {
@@ -98,6 +98,7 @@ namespace HallowEmail
             foreach (var e in c.Emails) sb.Append(version == "4.0" ? "EMAIL:" : "EMAIL;TYPE=INTERNET:").Append(e).Append("\r\n");
             if (!string.IsNullOrWhiteSpace(c.Phone)) sb.Append("TEL").Append(version == "4.0" ? ";VALUE=uri:tel:" : ";TYPE=CELL:").Append(c.Phone.Trim()).Append("\r\n");
             if (!string.IsNullOrWhiteSpace(c.Company)) sb.Append("ORG:").Append(Esc(c.Company)).Append("\r\n");
+            if (!string.IsNullOrWhiteSpace(c.Birthday)) sb.Append("BDAY:").Append(c.Birthday).Append("\r\n");   // 1.8
             if (!string.IsNullOrWhiteSpace(c.Note)) sb.Append("NOTE:").Append(Esc(c.Note)).Append("\r\n");
             sb.Append("END:VCARD\r\n");
             return sb.ToString();
@@ -123,6 +124,7 @@ namespace HallowEmail
                     case "EMAIL": { var e = val.Trim().ToLowerInvariant(); if (e.StartsWith("mailto:")) e = e.Substring(7); if (Contacts.Valid(e) && !c.Emails.Contains(e)) c.Emails.Add(e); break; }
                     case "TEL": if (c.Phone == null) { var t = val.Trim(); c.Phone = t.StartsWith("tel:") ? t.Substring(4) : t; } break;
                     case "ORG": c.Company = Unesc(val.Split(';')[0]).Trim(); break;
+                    case "BDAY": c.Birthday = CalExtras.Birthday(val); break;   // 1.8
                     case "NOTE": c.Note = Unesc(val); break;
                     case "PHOTO":
                         {
@@ -261,7 +263,7 @@ namespace HallowEmail
         readonly Func<string> token;
         public GooglePeopleProvider(Account a, Func<string> token = null) { A = a; this.token = token ?? (() => ContactAuth.Auth.Token(a)); }
         CalResp G(string method, string path, object body) { var r = CalHttp.Send(method, Api + path, "Bearer " + token(), body == null ? null : CalHttp.Json(body), "application/json", "Accept", "application/json"); Auth(r); return r; }
-        const string Fields = "names,emailAddresses,phoneNumbers,organizations,biographies,photos,metadata";
+        const string Fields = "names,emailAddresses,phoneNumbers,organizations,biographies,photos,birthdays,metadata";   // 1.8: birthdays (read only)
         public override List<ContactBook> Books() { return new List<ContactBook> { new ContactBook { Kind = Kind, RemoteId = "people/me", Name = "Google Contacts" } }; }
         public override ContactPull Pull(ContactBook b, bool photos)
         {
@@ -283,6 +285,8 @@ namespace HallowEmail
             var ph = CalHttp.A(x, "phoneNumbers").FirstOrDefault(); if (ph != null) c.Phone = CalHttp.S(ph, "value");
             var org = CalHttp.A(x, "organizations").FirstOrDefault(); if (org != null) c.Company = CalHttp.S(org, "name");
             var bio = CalHttp.A(x, "biographies").FirstOrDefault(); if (bio != null) c.Note = CalHttp.S(bio, "value");
+            var bd = CalHttp.A(x, "birthdays").Select(o => CalHttp.O(o, "date")).FirstOrDefault(o => o != null);
+            if (bd != null) { int by = Convert.ToInt32(CalExtras.N(bd, "year")), bm = Convert.ToInt32(CalExtras.N(bd, "month")), bdd = Convert.ToInt32(CalExtras.N(bd, "day")); if (bm >= 1 && bm <= 12 && bdd >= 1 && bdd <= 31) c.Birthday = (by > 0 ? by.ToString("0000") : "-") + "-" + bm.ToString("00") + "-" + bdd.ToString("00"); }   // 1.8
             var photo = CalHttp.A(x, "photos").FirstOrDefault(o => !CalHttp.B(o, "default")); if (photo != null) c.PhotoUrl = CalHttp.S(photo, "url");
             return c;
         }
@@ -325,7 +329,7 @@ namespace HallowEmail
         public override List<ContactBook> Books() { return new List<ContactBook> { new ContactBook { Kind = Kind, RemoteId = "contacts", Name = "Outlook contacts" } }; }
         public override ContactPull Pull(ContactBook b, bool photos)
         {
-            var res = new ContactPull(); string next = "/me/contacts?$top=100&$select=id,displayName,emailAddresses,mobilePhone,businessPhones,homePhones,companyName,personalNotes";
+            var res = new ContactPull(); string next = "/me/contacts?$top=100&$select=id,displayName,emailAddresses,mobilePhone,businessPhones,homePhones,companyName,personalNotes,birthday";
             while (next != null)
             {
                 var r = G("GET", next, null); if (!r.Ok) throw new Exception(CalHttp.Err(r, Who));
@@ -340,6 +344,7 @@ namespace HallowEmail
             foreach (var e in CalHttp.A(x, "emailAddresses")) { var v = (CalHttp.S(e, "address") ?? "").Trim().ToLowerInvariant(); if (Contacts.Valid(v) && !c.Emails.Contains(v)) c.Emails.Add(v); }
             c.Phone = CalHttp.S(x, "mobilePhone") ?? CalHttp.A(x, "businessPhones").Select(o => Convert.ToString(o)).FirstOrDefault() ?? CalHttp.A(x, "homePhones").Select(o => Convert.ToString(o)).FirstOrDefault();
             if (string.IsNullOrWhiteSpace(c.Note)) c.Note = null;
+            c.Birthday = CalExtras.Birthday(CalHttp.S(x, "birthday"));   // 1.8
             return c;
         }
         static Dictionary<string, object> To(RemoteContact c)
@@ -412,7 +417,7 @@ namespace HallowEmail
                 p.ContactDeletes.RemoveAll(l => l.Account == b.Account && l.Book == b.Id); p.Books.Remove(b);
             }
         }
-        static RemoteContact ToRemote(Contact c) { return new RemoteContact { Name = c.Name, Emails = c.Emails.ToList(), Phone = c.Phone, Company = c.Company, Note = c.Note, Uid = c.Id }; }
+        static RemoteContact ToRemote(Contact c) { return new RemoteContact { Name = c.Name, Emails = c.Emails.ToList(), Phone = c.Phone, Company = c.Company, Note = c.Note, Uid = c.Id, Birthday = c.Birthday }; }
         public static void SyncAccount(Profile p, Account a, ContactProvider pr, bool photos)
         {
             var remote = pr.Books(); List<ContactBook> mine;
@@ -451,7 +456,7 @@ namespace HallowEmail
                     foreach (var e in rc.Emails) { p.ContactsHidden.Remove(e); if (!c.Has(e)) c.Emails.Add(e); }
                     if (c.Dirty && !changed) continue;   // our edit waits to go up
                     if (!string.IsNullOrWhiteSpace(rc.Name)) c.Name = rc.Name.Trim();
-                    c.Phone = rc.Phone; c.Company = rc.Company; if (rc.Note != null) c.Note = rc.Note; if (photos) c.Photo = rc.Photo ?? c.Photo; else c.Photo = null;
+                    c.Phone = rc.Phone; c.Company = rc.Company; if (rc.Birthday != null) c.Birthday = rc.Birthday; if (rc.Note != null) c.Note = rc.Note; if (photos) c.Photo = rc.Photo ?? c.Photo; else c.Photo = null;
                     c.Edited = true; if (changed && c.Dirty) c.Dirty = false;   // changed there too: theirs is the newer card
                 }
                 // gone from the server: the link goes; a card that only lived there goes too

@@ -42,8 +42,10 @@ namespace HallowEmail
         // the new-mail note with Reply, contact photos (Windows160.cs, Writing160.cs, Receipts160.cs, ContactSync160.cs)
         [DataMember] public string ReadingPane = "right"; [DataMember] public string Density = "comfortable"; [DataMember] public bool Conversations = true;
         [DataMember] public bool SpellCheck = true; [DataMember] public string ReadReceipts = "ask"; [DataMember] public bool ReplyNotes = true; [DataMember] public bool ContactPhotos;
+        // 1.8: a second time zone in the calendar's day / week (null = off), the Birthdays calendar, mail merge pace (seconds between mails), search on the server too
+        [DataMember] public string CalSecondZone; [DataMember] public bool BirthdaysOn = true; [DataMember] public int MergeSeconds = 5; [DataMember] public bool ServerSearch = true;
 
-        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "hallow"; NotifyPeople = true; UndoSeconds = 10; SpamFilter = true; ReadingPane = "right"; Density = "comfortable"; Conversations = true; SpellCheck = true; ReadReceipts = "ask"; ReplyNotes = true; }
+        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "hallow"; NotifyPeople = true; UndoSeconds = 10; SpamFilter = true; ReadingPane = "right"; Density = "comfortable"; Conversations = true; SpellCheck = true; ReadReceipts = "ask"; ReplyNotes = true; BirthdaysOn = true; MergeSeconds = 5; ServerSearch = true; }
 
         public static MailSettings Load()
         {
@@ -66,6 +68,7 @@ namespace HallowEmail
             UndoSeconds = Math.Max(0, Math.Min(30, UndoSeconds));
             if (ReadingPane != "bottom" && ReadingPane != "off") ReadingPane = "right"; if (Density != "compact") Density = "comfortable";   // 1.6
             if (ReadReceipts != "always" && ReadReceipts != "never") ReadReceipts = "ask";
+            MergeSeconds = Math.Max(1, Math.Min(600, MergeSeconds));   // 1.8
         }
         static readonly object saveLock = new object();
         public void Save()
@@ -141,6 +144,9 @@ namespace HallowEmail
         [DataMember] public bool Delete;              // 1.3: move it to Trash (never deleted for good)
         [DataMember] public string Category;           // people, newsletters, receipts, notifications
         [DataMember] public int Hits;
+        // 1.8: where it runs (ServerRules180.cs): null = this PC, "server" = the mail server too (Sieve, Outlook inbox rules or Gmail filters);
+        // the server's id for it, the actions the server does (this PC skips those), and what couldn't be converted
+        [DataMember] public string RunsOn; [DataMember] public string ServerId; [DataMember] public List<string> ServerDoes; [DataMember] public string ServerNote;
     }
 
     [DataContract] public class Snooze { [DataMember] public string Key; [DataMember] public string Until; [DataMember] public string Subject; [DataMember] public string Account; [DataMember] public string MessageId; }   // 1.3: Account + Message-ID find it again after a move
@@ -197,6 +203,11 @@ namespace HallowEmail
         [DataMember] public string NewContactsAccount;   // the account whose address book (Account.AddressBook) gets contacts you make; null = this PC only
         [DataMember] public List<AutoReply> AutoReplies = new List<AutoReply>();
         [DataMember] public Dictionary<string, string> Receipts = new Dictionary<string, string>();   // account|Message-ID -> sent / declined
+        // 1.8: colour categories (Categories180.cs), recent searches (Search180.cs), shared and delegate mailboxes (Shared180.cs), mail merges (MailMerge180.cs)
+        [DataMember] public List<CategoryDef> Categories = new List<CategoryDef>(); [DataMember] public bool CategoriesSeeded;
+        [DataMember] public List<string> RecentSearches = new List<string>();
+        [DataMember] public List<SharedBox> SharedBoxes = new List<SharedBox>();
+        [DataMember] public List<MergeRun> Merges = new List<MergeRun>();
 
         public void Fix()
         {
@@ -216,6 +227,10 @@ namespace HallowEmail
             if (Books == null) Books = new List<ContactBook>(); if (ContactDeletes == null) ContactDeletes = new List<ContactLink>(); if (ContactSyncState == null) ContactSyncState = new Dictionary<string, string>();
             if (AutoReplies == null) AutoReplies = new List<AutoReply>(); if (Receipts == null) Receipts = new Dictionary<string, string>();
             if (SmimeCerts == null) SmimeCerts = new Dictionary<string, string>();   // 1.7
+            if (Categories == null) Categories = new List<CategoryDef>(); if (RecentSearches == null) RecentSearches = new List<string>(); if (SharedBoxes == null) SharedBoxes = new List<SharedBox>(); if (Merges == null) Merges = new List<MergeRun>();   // 1.8
+            foreach (var r in Rules) if (r.ServerDoes == null) r.ServerDoes = new List<string>();
+            foreach (var mr in Merges) { if (mr.Ids == null) mr.Ids = new List<string>(); if (mr.Failed == null) mr.Failed = new List<string>(); }
+            CategoryList.Migrate(this);
             foreach (var q in QuickSteps) if (q.Actions == null) q.Actions = new List<QuickAction>();
             foreach (var g in Groups) if (g.Members == null) g.Members = new List<string>();
             foreach (var m in Pinned.Concat(Muted)) if (m.Ids == null) m.Ids = new List<string>();

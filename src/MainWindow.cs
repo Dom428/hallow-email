@@ -59,6 +59,7 @@ namespace HallowEmail
             if (e.OriginalSource is TextBox) return;
             if (Page == "calendar") return;
             var it = CurrentItem();
+            if (it != null && CategoryList.Key(this, e, it)) { e.Handled = true; return; }   // 1.8: category shortcuts (Ctrl+F2..F12)
             if (it != null && QuickSteps.Key(this, e, it, OpenConv(it))) { e.Handled = true; return; }   // 1.6: Ctrl+Shift+1..9
             if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control) { c.Compose(null); e.Handled = true; }
             else if (it != null && e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Shift) { PopOutCurrent(); e.Handled = true; }   // 1.6: in its own window
@@ -161,11 +162,14 @@ namespace HallowEmail
                 foreach (var f in folders.OrderBy(f => RoleOrder(f.Role)).ThenBy(f => f.Name))
                 {
                     if (f.Role == "all") continue;
+                    if (SharedBoxes.IsShared(c.P, a.Id, f.Name)) continue;   // 1.8: shared mailboxes are listed under their own caption below
                     var key = "folder:" + a.Id + "|" + f.Name; int n; lock (c.Store.Lock) n = idx.Items.Count(i => i.Folder == f.Name && !i.Seen);
                     var b = NavBtn(key, f.Short, RoleIcon(f.Role), f.Role == "sent" || f.Role == "drafts" || f.Role == "trash" ? 0 : n); b.Padding = new Thickness(22, 6, 12, 6);
                     sp.Children.Add(b);
                 }
             }
+            SharedSide(sp);   // 1.8
+            LocalFolders.Side(this, sp, NavBtn);   // 1.8: folders On this PC
             SavedSearchSide(sp);   // 1.6
             var tools = new StackPanel { Margin = new Thickness(0, 16, 0, 8) };
             tools.Children.Add(new TextBlock { Text = "TOOLS", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Ui.R("Muted"), Margin = new Thickness(20, 0, 0, 4) });
@@ -173,6 +177,39 @@ namespace HallowEmail
             sp.Children.Add(tools);
             var sv = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = sp };
             side.Children.Add(sv);
+        }
+        // 1.8: shared and delegate mailboxes, each under its own caption beneath the account it's reached through
+        void SharedSide(StackPanel sp)
+        {
+            foreach (var a in c.P.Accounts)
+            {
+                var boxes = SharedBoxes.Of(c.P, a.Id); if (boxes.Count == 0) continue;
+                var idx = c.Store.Index(a.Id); List<FolderInfo> folders; lock (c.Store.Lock) folders = idx.Folders.ToList();
+                foreach (var b in boxes)
+                {
+                    var mine = folders.Where(f => { var bx = SharedBoxes.BoxOf(c.P, a.Id, f.Name); return bx != null && bx.Address == b.Address && bx.Prefix == b.Prefix; }).OrderBy(f => f.Name).ToList();
+                    var cap = new DockPanel { Margin = new Thickness(20, 16, 16, 4), ToolTip = "Shared with you, reached through " + a.Display };
+                    cap.Children.Add(Ui.Caps((string.IsNullOrEmpty(b.Name) ? b.Address ?? b.Prefix : b.Name) + " (shared)", 11)); sp.Children.Add(cap);
+                    if (mine.Count == 0) { var t = Ui.Muted("Nothing here yet - it appears after the next check.", 11.5); t.Margin = new Thickness(30, 0, 12, 4); t.TextWrapping = TextWrapping.Wrap; sp.Children.Add(t); }
+                    foreach (var f in mine)
+                    {
+                        var key = "folder:" + a.Id + "|" + f.Name; int n; lock (c.Store.Lock) n = idx.Items.Count(i => i.Folder == f.Name && !i.Seen);
+                        var nb = NavBtn(key, string.Equals(f.Short, "INBOX", StringComparison.OrdinalIgnoreCase) ? "Inbox" : f.Short, "folder", n); nb.Padding = new Thickness(22, 6, 12, 6); sp.Children.Add(nb);
+                    }
+                }
+            }
+        }
+        // 1.8: "Search the server" - finds mail that isn't on this PC yet and adds it to the cache
+        void SearchServer(string q)
+        {
+            if (string.IsNullOrWhiteSpace(q)) return; SearchOps.Remember(c.P, q); c.P.Save();
+            Say("Searching the mail servers...");
+            System.Threading.Tasks.Task.Run(() => { int found; var err = ServerSearch.Run(c, q, out found); return Tuple.Create(err, found); }).ContinueWith(t =>
+            {
+                if (t.Exception != null) { Say("Couldn't search the servers: " + t.Exception.InnerException.Message); return; }
+                var r = t.Result; Say((r.Item2 == 0 ? "Nothing new on the servers." : "Found " + r.Item2 + " more on the servers - they're in the list now.") + (r.Item1 == null ? "" : " Some accounts couldn't search: " + r.Item1.Replace('\n', ' ')));
+                RefreshList();
+            }, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
         }
         public static string StateText(string st)
         {
@@ -244,11 +281,14 @@ namespace HallowEmail
             search.TextChanged += (s, e) => { Query = search.Text; RefreshList(); };
             var mag = Icons.Make("magnifying-glass", 13, Ui.R("Muted")); mag.HorizontalAlignment = HorizontalAlignment.Left; mag.Margin = new Thickness(12, 12, 0, 0); mag.VerticalAlignment = VerticalAlignment.Center; mag.IsHitTestVisible = false;
             var hint = new TextBlock { Text = "Search all mail", Foreground = Ui.R("Muted"), FontSize = 13, Margin = new Thickness(34, 12, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Visibility = string.IsNullOrEmpty(Query) ? Visibility.Visible : Visibility.Collapsed };
-            top.Children.Add(new Grid { Children = { search, hint, mag } });
+            top.Children.Add(new Grid { Children = { search, hint, mag, SearchBuilder.Button(this, search) } });   // 1.8: search options + recent searches
+            search.Padding = new Thickness(search.Padding.Left, search.Padding.Top, 40, search.Padding.Bottom);
+            search.KeyDown += (s, e) => { if (e.Key == Key.Enter && !string.IsNullOrWhiteSpace(search.Text)) { SearchOps.Remember(c.P, search.Text); c.P.Save(); } };
             search.TextChanged += (s, e) => { hint.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; };
             // 1.6: keep a search as a folder
             var saveRow = new WrapPanel { Margin = new Thickness(0, -4, 0, 6), Visibility = string.IsNullOrWhiteSpace(Query) || Page.StartsWith("search:") ? Visibility.Collapsed : Visibility.Visible };
             var saveBtn = Ui.Ghost("Save search", () => SaveSearch(), "Keep this search in the folder list, with its unread count"); saveBtn.Padding = new Thickness(6, 2, 6, 2); saveBtn.FontSize = 11.5; saveRow.Children.Add(saveBtn); top.Children.Add(saveRow);
+            if (c.S.ServerSearch) { var srvBtn = Ui.Ghost("Search the server", () => SearchServer(search.Text), "Also look on the mail servers (IMAP SEARCH, Gmail search, Outlook search) for mail that isn't on this PC yet"); srvBtn.Padding = new Thickness(6, 2, 6, 2); srvBtn.FontSize = 11.5; saveRow.Children.Add(srvBtn); }   // 1.8
             search.TextChanged += (s, e) => { saveRow.Visibility = string.IsNullOrWhiteSpace(search.Text) || Page.StartsWith("search:") ? Visibility.Collapsed : Visibility.Visible; };
             var sso = SearchOf(c.P, Page);
             if (sso != null)
@@ -293,7 +333,10 @@ namespace HallowEmail
         }
         string PageTitle()
         {
-            if (Page.StartsWith("folder:")) { var k = Page.Substring(7).Split(new[] { '|' }, 2); var a = c.P.Find(k[0]); return (a == null ? "" : a.Display + " - ") + new FolderInfo { Name = k[1] }.Short; }
+            if (Page.StartsWith("folder:" + LocalFolders.Id + "|")) return LocalFolders.Title + " - " + Page.Substring(LocalFolders.Id.Length + 8);   // 1.8
+            if (Page.StartsWith("folder:")) { var k = Page.Substring(7).Split(new[] { '|' }, 2); var a = c.P.Find(k[0]);
+                var sb = k.Length > 1 ? SharedBoxes.BoxOf(c.P, k[0], k[1]) : null; if (sb != null) return (string.IsNullOrEmpty(sb.Name) ? sb.Address ?? sb.Prefix : sb.Name) + " (shared) - " + (string.Equals(new FolderInfo { Name = k[1] }.Short, "INBOX", StringComparison.OrdinalIgnoreCase) ? "Inbox" : new FolderInfo { Name = k[1] }.Short);   /* 1.8 */
+                return (a == null ? "" : a.Display + " - ") + new FolderInfo { Name = k[1] }.Short; }
             var ss = SearchOf(c.P, Page); if (ss != null) return ss.Name;   // 1.6
             var p = Pages.FirstOrDefault(x => x[0] == Page); return p == null ? "Mail" : p[0] == "inbox" ? "Inbox - every account" : p[1];
         }
@@ -362,7 +405,7 @@ namespace HallowEmail
             if (many) { var a = c.P.Find(m.Account); if (a != null) pills.Children.Add(Small(a.Display, "Muted", "PanelHi")); }
             if (Page == "inbox" && Tab == "all" && m.Category != null && m.Category != "people") pills.Children.Add(Small(Sorter.Title(m.Category), "Muted", "PanelHi"));
             if (!string.IsNullOrEmpty(m.SpamWhy)) pills.Children.Add(Small("Spam", "Red", "RedBg"));
-            foreach (var l in c.E.LabelsOf(m)) pills.Children.Add(Small(l, "Lilac", "LilacBg"));
+            foreach (var l in c.E.LabelsOf(m)) pills.Children.Add(CategoryList.Find(c.P, l) != null ? (UIElement)CategoryList.Pill(c.P, l, true) : Small(l, "Lilac", "LilacBg"));   // 1.8: colour categories
             if (c.E.IsSnoozed(m)) pills.Children.Add(Small("Snoozed", "Amber", "AmberBg"));
             if (cv.Items.Any(i => i.HasInvite)) pills.Children.Add(Small("Invite", "Lilac", "LilacBg"));   // 1.3
             var chip = cv.Items.Select(i => FollowUpUi.Chip(c.E, i, Page)).FirstOrDefault(x => x != null);   // 1.5: "No reply yet" / "Follow up" / waiting
@@ -429,6 +472,9 @@ namespace HallowEmail
             add(m.Seen ? "Mark as unread" : "Mark as read", () => { foreach (var i in cv.Items) c.E.SetSeen(i, !m.Seen); });
             add(m.Flagged ? "Remove star" : "Star", () => c.E.SetStar(m, !m.Flagged));
             if (m.GmId != 0) add("Gmail labels...", () => GmailLabels.Open(this, m));   // 1.7
+            menu.Items.Add(CategoryList.Menu(this, cv.Items, () => MailChanged()));   // 1.8
+            if (!LocalFolders.Is(m)) { menu.Items.Add(LocalFolders.Menu(this, m, false)); menu.Items.Add(LocalFolders.Menu(this, m, true)); }
+            else menu.Items.Add(LocalFolders.BackMenu(this, m));
             add("Archive", () => Act(() => All(cv, c.E.Archive)));
             add("Delete (to Trash)", () => Act(() => All(cv, c.E.Trash)));
             add(Page == "spam" ? "Not spam" : "Spam", () => Act(() => All(cv, i => c.E.MarkSpam(i, Page != "spam"))));

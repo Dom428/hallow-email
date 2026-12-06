@@ -188,7 +188,10 @@ namespace HallowEmail
     public static class SieveScript
     {
         public const string Begin = "# BEGIN Hallow Email", End = "# END Hallow Email", ScriptName = "hallow-email";
-        static readonly Regex Block = new Regex(@"(?m)^# BEGIN Hallow Email[^\n]*\n[\s\S]*?^# END Hallow Email[^\n]*(\r?\n)?");
+        // 1.8: not the server rules block ("# BEGIN Hallow Email rules", ServerRules180.cs) - each part keeps out of the other's way
+        static readonly Regex Block = new Regex(@"(?m)^# BEGIN Hallow Email(?! rules)[^\n]*\n[\s\S]*?^# END Hallow Email(?! rules)[^\n]*(\r?\n)?");
+        static readonly Regex LeadRx = new Regex(@"^(?:[ \t]*(?:#(?! BEGIN Hallow Email -| BEGIN Hallow Email rules -)[^\n]*)?\n|[ \t]*require\s[^;]*;[ \t]*\n?)*");
+        public static int Lead(string s) { return LeadRx.Match(s ?? "").Length; }   // where the requires (and comments) at the top end
         public static string Strip(string script) { return Block.Replace(script ?? "", ""); }
         static string Q(string s) { return "\"" + (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r\n", "\n") + "\""; }
         public static string Rule(AutoReply a, string me)
@@ -206,7 +209,7 @@ namespace HallowEmail
         {
             var s = Strip(script ?? "").Replace("\r\n", "\n");
             if (!a.On) return s;
-            var lead = Regex.Match(s, @"^(?:[ \t]*(?:#[^\n]*)?\n|[ \t]*require\s[^;]*;[ \t]*\n?)*");
+            var lead = LeadRx.Match(s);
             var reqs = new List<string> { "vacation" }; if (a.Start != null || a.End != null) { reqs.Add("date"); reqs.Add("relational"); }
             var top = Begin + " (requires)\nrequire [" + string.Join(", ", reqs.Select(Q)) + "];\n" + End + " (requires)\n";
             var rule = Begin + " - automatic reply, set " + Cal.Now.ToString("yyyy-MM-dd") + "\n" + Rule(a, me) + End + "\n";

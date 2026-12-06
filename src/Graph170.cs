@@ -263,19 +263,23 @@ namespace HallowEmail
             var all = G.Folders(); var idx = E.Store.Index(A.Id);
             lock (E.Store.Lock)
             {
+                var shared = idx.Folders.Where(f => SharedBoxes.IsSharedName(f.Name)).ToList();   // 1.8: shared mailboxes keep their folders (Shared180.cs)
                 var old = idx.Folders.Where(f => f.RemoteId != null).ToDictionary(f => f.RemoteId, f => f);
                 idx.Folders = all.Select(f => { FolderInfo o; old.TryGetValue(f.Id, out o); return new FolderInfo { Name = f.Name, Role = f.Role, RemoteId = f.Id, UidValidity = 1, UidNext = o == null ? 1 : o.UidNext, Delta = o == null ? null : o.Delta, Unread = o == null ? f.Unread : o.Unread, Count = o == null ? f.Total : o.Count }; }).ToList();
                 // a folder renamed on the server keeps its mail (same id); a folder that's gone takes its mail with it
                 foreach (var f in idx.Folders) { FolderInfo o; if (old.TryGetValue(f.RemoteId, out o) && o.Name != f.Name) foreach (var i in idx.Items.Where(i => i.Folder == o.Name)) i.Folder = f.Name; }
+                idx.Folders.AddRange(shared.Where(f => SharedBoxes.IsShared(E.P, A.Id, f.Name)));
                 var names = new HashSet<string>(idx.Folders.Select(f => f.Name)); idx.Items.RemoveAll(i => !names.Contains(i.Folder));
             }
         }
         void SyncAll()
         {
+            try { SharedGraph.LoadFolders(this); } catch (Exception e) { if (e is AuthenticationException) throw; E.Note(A.Id + ": shared mailboxes: " + e.Message); }   // 1.8
             List<FolderInfo> fs; lock (E.Store.Lock) fs = E.Store.Index(A.Id).Folders.ToList();
             foreach (var f in fs)
             {
                 if (stop.IsCancellationRequested) return;
+                if (SharedBoxes.IsSharedName(f.Name)) { try { SharedGraph.SyncFolder(this, f); } catch (Exception e) { E.Note(A.Id + ": " + f.Name + ": " + e.Message); } continue; }
                 if (f.Role == "trash") continue;
                 try { SyncFolder(f, false); } catch (Exception e) { if (e is AuthenticationException || e is WebException) throw; E.Note(A.Id + ": " + f.Name + ": " + e.Message); }
             }
@@ -379,7 +383,7 @@ namespace HallowEmail
         }
         public override byte[] FetchBody(ImapClient c, MailItem it)
         {
-            var raw = G.Mime(Rid(it)); E.Store.PutBody(it, raw);
+            var raw = SharedBoxes.IsSharedName(it.Folder) ? SharedGraph.Mime(this, it) : G.Mime(Rid(it)); E.Store.PutBody(it, raw);
             try { var v = Parse.Body(raw); Fill(it, v); E.Store.Put(it); } catch { }
             return raw;
         }
@@ -388,11 +392,12 @@ namespace HallowEmail
             var body = new Dictionary<string, object>();
             if (fl.HasFlag(MessageFlags.Seen)) body["isRead"] = on;
             if (fl.HasFlag(MessageFlags.Flagged)) body["flag"] = new Dictionary<string, object> { { "flagStatus", on ? "flagged" : "notFlagged" } };
-            if (body.Count > 0) G.Patch(Rid(it), body);
+            if (body.Count > 0) { if (SharedBoxes.IsSharedName(it.Folder)) SharedGraph.Patch(this, it, body); else G.Patch(Rid(it), body); }
         }
         public override void Keywords(ImapClient c, MailItem it, List<string> labels)
         {
             var all = E.LabelsOf(it).Union(labels).Distinct().ToList();
+            if (SharedBoxes.IsSharedName(it.Folder)) { SharedGraph.Patch(this, it, new Dictionary<string, object> { { "categories", all.ToArray() } }); return; }
             G.Patch(Rid(it), new Dictionary<string, object> { { "categories", all.ToArray() } });
         }
         FolderInfo Dest(FolderInfo dest)
@@ -415,6 +420,7 @@ namespace HallowEmail
         }
         public override void MoveMsg(ImapClient c, MailItem it, FolderInfo dest)
         {
+            if (SharedBoxes.IsSharedName(it.Folder) || SharedBoxes.IsSharedName(dest.Name)) throw new InvalidOperationException("Moving mail in or out of a shared mailbox isn't done from Hallow Email yet - use Outlook on the web for that one.");   // 1.8
             var d = Dest(dest); var id = G.Move(Rid(it), d.RemoteId);
             E.Store.Remove(A.Id, x => x.Key == it.Key); Moved(it, d, id); E.Fire();
         }

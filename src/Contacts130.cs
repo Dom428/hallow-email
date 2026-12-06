@@ -34,6 +34,7 @@ namespace HallowEmail
         [DataMember] public string Phone; [DataMember] public string Company; [DataMember] public string Photo;   // Photo: base64 JPEG / PNG (only with Settings > Contact photos)
         [DataMember] public List<ContactLink> Links = new List<ContactLink>();
         [DataMember] public bool Dirty; [DataMember] public string Updated;
+        [DataMember] public string Birthday;   // 1.8: "yyyy-MM-dd" or "--MM-dd" (no year) - the Birthdays calendar (CalExtras180.cs)
         public string Email { get { return Emails != null && Emails.Count > 0 ? Emails[0] : ""; } }
         public string Shown { get { return string.IsNullOrWhiteSpace(Name) ? Email : Name; } }
         public DateTime LastWhen { get { DateTime d; return Last != null && DateTime.TryParse(Last, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d) ? d : DateTime.MinValue; } }
@@ -474,12 +475,13 @@ namespace HallowEmail
             var name = Ui.Field(x.Name ?? ""); sp.Children.Add(line("Name", name));
             var mails = Ui.Field(string.Join(", ", x.Emails)); sp.Children.Add(line("Email addresses (the first is the main one; separate with commas)", mails));
             var note = Ui.Field(x.Note ?? ""); note.AcceptsReturn = true; note.TextWrapping = TextWrapping.Wrap; note.MinHeight = 60; TemplatesPage.Multi(note); sp.Children.Add(line("Note (only on this PC)", note));
+            var bday = Ui.Field(x.Birthday ?? ""); sp.Children.Add(line("Birthday (optional, like 1990-05-12 or --05-12 without the year)", bday));   // 1.8
             var fav = Ui.Switch("Favourite - first in suggestions and the list", x.Favourite, null); sp.Children.Add(fav);
             var msg = Ui.Muted("", 12); msg.Foreground = Ui.R("Red"); msg.Margin = new Thickness(0, 6, 0, 0); sp.Children.Add(msg);
             var row = new WrapPanel { Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
             bool ok = false;
             row.Children.Add(Ui.Btn("Cancel", () => win.Close()));
-            var save = Ui.Btn("Save contact", () => { var err = Contacts.Save(c.P, x, name.Text, mails.Text, note.Text, fav.IsChecked == true); if (err != null) { msg.Text = err; return; } c.P.Save(); ok = true; win.Close(); }, true); save.Margin = new Thickness(0); row.Children.Add(save);
+            var save = Ui.Btn("Save contact", () => { string bd = null; if (!string.IsNullOrWhiteSpace(bday.Text)) { bd = CalExtras.Birthday(bday.Text); if (bd == null) { msg.Text = "That birthday isn't a date - use 1990-05-12 or --05-12."; return; } } var err =Contacts.Save(c.P, x, name.Text, mails.Text, note.Text, fav.IsChecked == true); if (err != null) { msg.Text = err; return; } if (x.Birthday != bd) { x.Birthday = bd; x.Dirty = true; } c.P.Save(); ok = true; win.Close(); }, true); save.Margin = new Thickness(0); row.Children.Add(save);
             sp.Children.Add(row); win.Content = sp;
             win.Loaded += (s, e) => (isNew && string.IsNullOrEmpty(x.Name) ? name : name).Focus();
             win.Closed += (s, e) => { if (done != null) done(ok); };

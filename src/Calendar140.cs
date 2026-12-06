@@ -35,6 +35,7 @@ namespace HallowEmail
     public class CalPerson
     {
         [DataMember] public string Email; [DataMember] public string Name; [DataMember] public string Status;   // NEEDS-ACTION, ACCEPTED, TENTATIVE, DECLINED
+        [DataMember] public bool Optional; [DataMember] public bool Room;   // 1.8: an optional attendee; a meeting room (Meetings180.cs)
         public string Shown { get { return string.IsNullOrWhiteSpace(Name) ? Email : Name; } }
     }
 
@@ -67,6 +68,9 @@ namespace HallowEmail
         [DataMember] public string Theirs;      // the server's version (JSON of a CalItem), null = deleted on the server
         [DataMember] public string Updated, Created;
         [DataMember] public string Version;     // what the server's copy looked like when we last had it (ETag, or the ETags of the series)
+        // 1.8: you organise it and invitations go out (Meetings180.cs) - Google / Microsoft send them with the event, other calendars by email;
+        // its colour categories (Categories180.cs)
+        [DataMember] public bool Invite; [DataMember] public List<string> Categories;
 
         public DateTime StartWall { get { return Cal.ParseWall(Start); } set { Start = Cal.Wall(value); } }
         public DateTime EndWall { get { var e = Cal.ParseWall(End); var s = StartWall; return e > s ? e : AllDay ? s.AddDays(1) : s.AddHours(1); } set { End = Cal.Wall(value); } }
@@ -84,8 +88,8 @@ namespace HallowEmail
     {
         public CalEvent Ev, Master; public DateTime RecId; public DateTimeOffset Start, End;
         public bool AllDay { get { return Ev.AllDay; } }
-        public DateTime LocalStart { get { return AllDay ? Ev.StartWall : TimeZoneInfo.ConvertTime(Start, Cal.Zone).DateTime; } }
-        public DateTime LocalEnd { get { return AllDay ? Ev.EndWall : TimeZoneInfo.ConvertTime(End, Cal.Zone).DateTime; } }
+        public DateTime LocalStart { get { return AllDay ? TimeZoneInfo.ConvertTime(Start, Cal.Zone).DateTime.Date : TimeZoneInfo.ConvertTime(Start, Cal.Zone).DateTime; } }   // 1.8: a repeating all-day event shows on each of its days (it used the first day)
+        public DateTime LocalEnd { get { return AllDay ? TimeZoneInfo.ConvertTime(End, Cal.Zone).DateTime.Date : TimeZoneInfo.ConvertTime(End, Cal.Zone).DateTime; } }
         public string Key { get { return Master.Id + "|" + Cal.Wall(RecId); } }
     }
 
@@ -377,7 +381,7 @@ namespace HallowEmail
             if (!string.IsNullOrEmpty(e.Status)) L("STATUS:" + e.Status);
             L("SEQUENCE:" + e.Sequence);
             if (!string.IsNullOrEmpty(e.Organizer)) L("ORGANIZER" + (string.IsNullOrWhiteSpace(e.OrganizerName) ? "" : ";CN=\"" + e.OrganizerName.Replace("\"", "") + "\"") + ":mailto:" + e.Organizer);
-            foreach (var a in e.Attendees) L("ATTENDEE" + (string.IsNullOrWhiteSpace(a.Name) ? "" : ";CN=\"" + a.Name.Replace("\"", "") + "\"") + ";PARTSTAT=" + (a.Status ?? "NEEDS-ACTION") + ":mailto:" + a.Email);
+            foreach (var a in e.Attendees) L("ATTENDEE" + (string.IsNullOrWhiteSpace(a.Name) ? "" : ";CN=\"" + a.Name.Replace("\"", "") + "\"") + (a.Room ? ";CUTYPE=ROOM" : "") + (a.Optional ? ";ROLE=OPT-PARTICIPANT" : e.Invite ? ";ROLE=REQ-PARTICIPANT" : "") + ";PARTSTAT=" + (a.Status ?? "NEEDS-ACTION") + (e.Invite && (a.Status ?? "NEEDS-ACTION") == "NEEDS-ACTION" ? ";RSVP=TRUE" : "") + ":mailto:" + a.Email);   // 1.8: ROLE / CUTYPE / RSVP for meetings you send
             foreach (var r in e.Reminders) { L("BEGIN:VALARM"); L("ACTION:DISPLAY"); L("DESCRIPTION:" + Esc(e.Summary)); L("TRIGGER:" + (r == 0 ? "PT0S" : "-PT" + r + "M")); L("END:VALARM"); }
             if (!string.IsNullOrEmpty(e.MyStatus)) L("X-HALLOW-MYSTATUS:" + e.MyStatus);
             L("END:VEVENT");
@@ -443,7 +447,7 @@ namespace HallowEmail
                     DateTime xw; string xtz; bool xad; if (When(one, root, out xw, out xtz, out xad)) e.ExDates.Add(Cal.Wall(xad || allDay ? xw.Date + sw.TimeOfDay : xtz == tz ? xw : Cal.ToWall(Cal.ToUtc(xw, Zone(xtz)), Zone(tz))));
                 }
             var org = v.Get("ORGANIZER"); if (org != null) { e.Organizer = Mail(org.Value); e.OrganizerName = org.Param("CN"); }
-            foreach (var a in v.Props.Where(p => p.Name == "ATTENDEE")) { var m = Mail(a.Value); if (m != null) e.Attendees.Add(new CalPerson { Email = m, Name = a.Param("CN"), Status = (a.Param("PARTSTAT") ?? "NEEDS-ACTION").ToUpperInvariant() }); }
+            foreach (var a in v.Props.Where(p => p.Name == "ATTENDEE")) { var m = Mail(a.Value); if (m != null) e.Attendees.Add(new CalPerson { Email = m, Name = a.Param("CN"), Status = (a.Param("PARTSTAT") ?? "NEEDS-ACTION").ToUpperInvariant(), Optional = string.Equals(a.Param("ROLE"), "OPT-PARTICIPANT", StringComparison.OrdinalIgnoreCase), Room = string.Equals(a.Param("CUTYPE"), "ROOM", StringComparison.OrdinalIgnoreCase) }); }
             e.MyStatus = v.Val("X-HALLOW-MYSTATUS");
             foreach (var al in v.Kids.Where(k => k.Name == "VALARM"))
             {
@@ -696,6 +700,7 @@ namespace HallowEmail
         {
             if (s == null || icsText == null) return null;
             var method = Regex.Match(icsText, @"(?m)^METHOD:\s*(\w+)", RegexOptions.IgnoreCase).Groups[1].Value.ToUpperInvariant();
+            if (method == "REPLY") return Meetings.TakeReply(s, icsText);   // 1.8: an answer to a meeting you organised (Meetings180.cs)
             if (method != "REQUEST" && method != "CANCEL") return null;
             var items = CalIcs.Parse(icsText); if (items.Count == 0) return null;
             var it = items[0]; var m0 = it.Master; if (m0 == null) return null;

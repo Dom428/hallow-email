@@ -18,7 +18,7 @@ namespace HallowEmail
         public OAuthProvider Google, Microsoft;
         public static readonly List<FeatureAuth> All = new List<FeatureAuth>();
         // every key a feature may keep for an account (Secrets.RemoveAccount forgets them all)
-        public static readonly string[] Keys = { "trt", "pct", "art", "frt", "srt", "mrt" };
+        public static readonly string[] Keys = { "trt", "pct", "art", "frt", "srt", "mrt", "rrt", "xrt", "rlt", "cgt" };   // 1.8: rooms, shared mailboxes, server rules, category list
         public FeatureAuth(string key, string what, string where) { Key = key; What = what; Where = where; lock (All) All.Add(this); }
         public OAuthProvider For(Account a) { return a == null ? null : a.Auth == OAuth.Google.Id ? Google : a.Auth == OAuth.Microsoft.Id ? Microsoft : null; }
         public bool Needs(Account a) { return a != null && (a.Auth == OAuth.Google.Id || a.Auth == OAuth.Microsoft.Id); }

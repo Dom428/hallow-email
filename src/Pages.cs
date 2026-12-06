@@ -79,6 +79,7 @@ namespace HallowEmail
                 b.Children.Add(Ui.Ghost("Tasks...", () => { FeatureWindow.Open(w, aa, TaskUi.Spec(c)); w.Show("settings"); }, aa.TasksOn ? "Tasks are on for this account" : "Sync this account's task lists (asks for permission first)"));
                 b.Children.Add(Ui.Ghost("Contacts...", () => { FeatureWindow.Open(w, aa, ContactSync.Spec(c)); w.Show("settings"); }, aa.ContactsOn ? "Contacts sync is on for this account" : "Sync this account's address book (asks for permission first)"));
                 b.Children.Add(Ui.Ghost("Automatic replies...", () => { AutoReplies.Open(w, aa); w.Show("settings"); }, "Out of office: an automatic answer while you're away"));
+                b.Children.Add(Ui.Ghost("Shared mailboxes...", () => { SharedBoxes.Window(c, aa, w).ShowDialog(); w.Show("settings"); }, SharedBoxes.Of(c.P, aa.Id).Count > 0 ? SharedBoxes.Of(c.P, aa.Id).Count + " shared or delegate mailboxes" : "Open a mailbox someone shared with you, and send as or on behalf of it"));   // 1.8
                 b.Children.Add(Ui.Ghost("Certificate...", () => { SmimeUi.Open(w, aa); w.Show("settings"); }, string.IsNullOrEmpty(aa.SmimeCert) ? "Sign and encrypt mail with your own certificate (S/MIME)" : "Your S/MIME certificate for this account"));   // 1.7
                 b.Children.Add(Ui.Danger("Remove", () => { if (!Dialogs.Confirm(w, "Remove " + aa.Email + "?", "Hallow Email forgets this account: its password, its cached mail on this PC and any mail waiting to be sent from it. Your mail on the server isn't touched.", "Remove", true)) return; c.RemoveAccount(aa); w.Show("settings"); }));
                 sens.VerticalAlignment = VerticalAlignment.Center; sens.Margin = new Thickness(6, 0, 8, 0);
@@ -112,6 +113,18 @@ namespace HallowEmail
                 Ui.Muted("Right-click a word with a red line for suggestions, Ignore or Add to dictionary. Your own words: " + Spelling.Words().Count + " (custom.lex in the data folder). Paste or drag pictures straight into the text; type @ and a name to add someone to To.", 11.5, 0)));
             // 1.6: Quick Steps
             sp.Children.Add(Section("Quick Steps", QuickStepsUi.Items(w)));
+            // 1.8: colour categories, search, folders On this PC, calendar view, mail merge
+            var catRow = new WrapPanel { Margin = new Thickness(-10, 0, 0, 0) }; catRow.Children.Add(Ui.Ghost("Categories...", () => { HallowEmail.CategoryList.CategoriesWindow(c, w).ShowDialog(); w.Show("settings"); }, "Names, colours and shortcuts (Ctrl+F2..F12)"));
+            int catN; lock (c.P) catN = c.P.Categories.Count;
+            sp.Children.Add(Section("Categories", Ui.Muted("Colour categories work like Outlook's: " + catN + (catN == 1 ? " category" : " categories") + ". They show as coloured pills in the list, the reader and the calendar, and sync as Outlook categories, Gmail labels or IMAP keywords.", 12, 6), catRow));
+            sp.Children.Add(Section("Search",
+                Ui.Switch("Show \"Search the server\" for mail that isn't on this PC yet", S.ServerSearch, on => { S.ServerSearch = on; S.Save(); }),
+                Ui.Muted("Search words: before:2026-01-31 after: older_than:2w newer_than: larger:5M smaller: in:inbox in:pc filename:pdf category:Red - or use the options button in the search box.", 11.5, 0)));
+            var pcRow = new WrapPanel { Margin = new Thickness(-10, 0, 0, 0) }; pcRow.Children.Add(Ui.Ghost("New folder...", () => { var n = Dialogs.Ask(w, "New folder on this PC", "Mail you move here is downloaded whole and kept only on this PC (encrypted, searchable).", ""); if (string.IsNullOrWhiteSpace(n)) return; var err = LocalFolders.Create(c.Store, n); w.Say(err ?? "Made " + n.Trim() + " on this PC."); w.BuildSide(); }));
+            pcRow.Children.Add(Ui.Ghost("Archive old mail to this PC...", () => LocalFolders.ArchiveDialog(w)));
+            sp.Children.Add(Section("Folders on this PC", Ui.Muted(LocalFolders.Count(c.Store) + " messages kept only on this PC.", 12, 6), pcRow));
+            sp.Children.Add(Section("Calendar", CalExtras.SettingsCard(w)));
+            sp.Children.Add(Section("Mail merge", MailMerge.SettingsCard(w)));
             // 1.6: contacts
             var groups = new WrapPanel { Margin = new Thickness(-10, 0, 0, 0) }; groups.Children.Add(Ui.Ghost("Groups...", () => ContactGroupsUi.Manage(w), "Contact groups you can send to in one go"));
             sp.Children.Add(Section("Contacts",
@@ -205,9 +218,13 @@ namespace HallowEmail
                 b.Children.Add(Ui.Switch(r.On ? "On" : "Off", r.On, on => { rr.On = on; c.P.Save(); w.Show("rules"); }));
                 b.Children.Add(Ui.Ghost("Run now...", () => { RuleRun.Ask(w, rr); w.Show("rules"); }, "Run this rule on a folder (asks first)"));
                 b.Children.Add(Ui.Ghost("Edit", () => EditRule(w, rr, false)));
-                b.Children.Add(Ui.Danger("Delete", () => { if (!Dialogs.Confirm(w, "Delete the rule \"" + rr.Name + "\"?", "Mail it already sorted stays where it is.", "Delete", true)) return; lock (c.P) c.P.Rules.Remove(rr); c.P.Save(); w.Show("rules"); }));
+                if (rr.RunsOn == "server") b.Children.Add(Ui.Ghost("This PC only", () => ServerRules.Back(w, rr, () => w.Show("rules")), "Take it off the server; this PC runs all of it"));   // 1.8
+                else b.Children.Add(Ui.Ghost("Run on the server...", () => { ServerRules.Dialog(w, rr, () => w.Show("rules")).ShowDialog(); w.Show("rules"); }, "Let the mail server run it, even while this PC is off"));
+                b.Children.Add(Ui.Danger("Delete", () => { if (!Dialogs.Confirm(w, "Delete the rule \"" + rr.Name + "\"?", "Mail it already sorted stays where it is." + (rr.RunsOn == "server" ? " It's taken off the server too." : ""), "Delete", true)) return; lock (c.P) c.P.Rules.Remove(rr); c.P.Save(); if (rr.RunsOn == "server") { var ui = w.Dispatcher; System.Threading.ThreadPool.QueueUserWorkItem(_ => { var err = ServerRules.Forget(c.P, rr); if (err != null) ui.BeginInvoke(new Action(() => w.Say("Deleted here, but the server said: " + err))); }); } w.Show("rules"); }));
+                foreach (FrameworkElement x in b.Children) x.VerticalAlignment = VerticalAlignment.Center;   // 1.8: a tall card doesn't stretch the buttons
                 row.Children.Add(b);
-                var info = new StackPanel(); info.Children.Add(Ui.T(r.Name, 13.5, true)); info.Children.Add(Ui.Muted(Rules.Describe(r) + (r.Hits > 0 ? "   (used " + r.Hits + " times)" : ""), 12));
+                var info = new StackPanel(); var nameRow = new WrapPanel(); var nt = Ui.T(r.Name, 13.5, true); nt.Margin = new Thickness(0, 0, 8, 0); nameRow.Children.Add(nt); nameRow.Children.Add(ServerRules.Badge(c.P, r)); info.Children.Add(nameRow); info.Children.Add(Ui.Muted(Rules.Describe(r) + (r.Hits > 0 ? "   (used " + r.Hits + " times)" : ""), 12));   // 1.8: where it runs
+                if (r.RunsOn == "server" && !string.IsNullOrEmpty(r.ServerNote)) info.Children.Add(Ui.Muted(r.ServerNote, 11.5));
                 row.Children.Add(info);
                 var card = Ui.Card(row, 12); card.Margin = new Thickness(0, 0, 0, 8); sp.Children.Add(card);
             }
@@ -254,7 +271,7 @@ namespace HallowEmail
         }
         public static void EditRule(MainWindow w, Rule r, bool isNew)
         {
-            var win = RuleWindow(w.c, r, isNew, () => { w.Say("Rule saved: " + Rules.Describe(w.c.P.Rules.First(x => x.Id == r.Id))); if (w.Page == "rules") w.Show("rules"); });
+            var win = RuleWindow(w.c, r, isNew, () => { ServerRules.PushLater(w.c, w.c.P.Rules.FirstOrDefault(x => x.Id == r.Id) ?? r); /* 1.8: keep the server copy in step */ w.Say("Rule saved: " + Rules.Describe(w.c.P.Rules.First(x => x.Id == r.Id))); if (w.Page == "rules") w.Show("rules"); });
             win.Owner = w; win.WindowStartupLocation = WindowStartupLocation.CenterOwner; win.ShowDialog();
         }
 

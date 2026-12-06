@@ -195,7 +195,7 @@ namespace HallowEmail.Tests
     public class FakeSieve
     {
         public readonly int Port; readonly TcpListener l; public string User = "alex@example.test", Pass = "app-pass-sieve-1";
-        public readonly Dictionary<string, string> Scripts = new Dictionary<string, string>(); public string Active; public bool StartTls, NoVacation;
+        public readonly Dictionary<string, string> Scripts = new Dictionary<string, string>(); public string Active; public bool StartTls, NoVacation, Imap4Flags;   // 1.8: Imap4Flags
         public readonly List<string> Log = new List<string>();
         public FakeSieve()
         {
@@ -217,7 +217,7 @@ namespace HallowEmail.Tests
                 using (c) using (var s = c.GetStream())
                 {
                     Action<string> send = t => { var b = Encoding.UTF8.GetBytes(t + "\r\n"); s.Write(b, 0, b.Length); };
-                    send("\"IMPLEMENTATION\" \"Hallow test Sieve\""); send("\"SASL\" \"PLAIN\""); send("\"SIEVE\" \"fileinto reject envelope" + (NoVacation ? "" : " vacation") + " date relational\"");
+                    send("\"IMPLEMENTATION\" \"Hallow test Sieve\""); send("\"SASL\" \"PLAIN\""); send("\"SIEVE\" \"fileinto reject envelope" + (NoVacation ? "" : " vacation") + (Imap4Flags ? " imap4flags" : "") + " date relational\"");
                     if (StartTls) send("\"STARTTLS\""); send("\"VERSION\" \"1.0\""); send("OK \"Hallow test Sieve ready\"");
                     bool authed = false; string line;
                     while ((line = ReadLine(s)) != null)

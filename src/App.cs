@@ -18,14 +18,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Email")]
 [assembly: AssemblyProduct("Hallow Email")]
 [assembly: AssemblyDescription("A private desktop email client, Hallow style")]
-[assembly: AssemblyVersion("1.7.0.0")]
-[assembly: AssemblyFileVersion("1.7.0.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyFileVersion("1.8.0.0")]
 
 namespace HallowEmail
 {
     public static class Program
     {
-        public const string Version = "1.7";
+        public const string Version = "1.8";
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 
         // MailKit / MimeKit and their helpers sit next to the exe; older references (System.Memory 4.0.1.x etc.) are answered with the copy we ship
@@ -110,6 +110,8 @@ namespace HallowEmail
             Store = snapStore ?? new MailStore(Path.Combine(MailSettings.Dir, "cache"));
             E = new Engine(P, S, Store) { Offline = snapMode };
             foreach (var a in P.Accounts) Store.Index(a.Id);
+            Store.Index(LocalFolders.Id);   // 1.8: folders On this PC (LocalFolders180.cs)
+            CalExtras.S = S; ServerRules.StoreForNames = Store;   // 1.8
             ComposeState.Book = P;   // 1.6: contact groups in To / Cc / Bcc
             Smime.Book = P;   // 1.7: senders' certificates (S/MIME)
             if (snapMode) return;
@@ -119,7 +121,8 @@ namespace HallowEmail
             if (!File.Exists(Path.Combine(MailSettings.Dir, "profile.bin"))) P.Save();   // the cache key exists from the first start
             E.Changed += () => { statusDirty = true; ui.BeginInvoke(new Action(() => { if (Main != null) Main.MailChanged(); })); };
             E.NewMail += l => ui.BeginInvoke(new Action(() => NewMail(l)));
-            E.Sent += (q, err) => ui.BeginInvoke(new Action(() => { if (err != null) Say("Couldn't send \"" + q.Subject + "\": " + err + (q.Tries < 5 ? " - it'll try again." : "")); else Say("Sent: " + q.Subject); }));
+            E.Sent += (q, err) => ui.BeginInvoke(new Action(() => { var mr = MailMerge.Track(P, q, err); if (mr != null) { if (mr.Done && !mr.Reported) { mr.Reported = true; P.Save(); Notify("Mail merge finished", MailMerge.Report(mr), false); Say(MailMerge.Report(mr)); } return; }   // 1.8: a mail merge reports once, at the end
+                if (err != null) Say("Couldn't send \"" + q.Subject + "\": " + err + (q.Tries < 5 ? " - it'll try again." : "")); else Say("Sent: " + q.Subject); }));
             E.SnoozeDue += l => ui.BeginInvoke(new Action(() => { foreach (var s in l) Notify("Snoozed mail is back", s.Subject ?? "(no subject)", false); }));
             E.FollowUpsDue += l => ui.BeginInvoke(new Action(() => { foreach (var f in l) { var hn = HeldNotes.For(f); FollowNotes.Add(hn[0], hn[1]); } FlushFollowNotes(); if (Main != null) Main.MailChanged(); }));   // 1.5
             Family.Serve("Email", Command);
@@ -353,6 +356,7 @@ namespace HallowEmail
             d["tasksDue"] = TaskStore.Current == null ? 0 : TaskStore.Current.DueBy(TaskStore.Today).Count; d["autoReplyOn"] = AutoReplies.Active(P, Cal.Now).Count > 0;   // 1.6
             d["offlineCopyDownloading"] = P.Accounts.Count(a => OfflineCopy.On(a) && OfflineCopy.IsRunning(a)); bool dm = false; try { dm = !SnapMode && DefaultApp.Registered(); } catch { } d["defaultMailApp"] = dm;   // 1.7
             d["screener"] = S.Screener; d["spamFilter"] = S.SpamFilter; d["look"] = Program.Light ? "light" : "dark"; d["startsWithWindows"] = StartsWithWindows();
+            d["mailMergePending"] = MailMerge.Pending(P); d["localFolderMessages"] = LocalFolders.Count(Store); lock (P) { d["sharedMailboxes"] = P.SharedBoxes.Count; d["categories"] = P.Categories.Count; }   // 1.8
             d["lastCrash"] = Crash.LastTime() == null ? null : Family.Time(Crash.LastTime().Value);
             if (MailSettings.TestDir != null) { lock (E.Log) d["log"] = E.Log.ToArray(); d["notifications"] = Notifications; }
             return d;

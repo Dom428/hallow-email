@@ -50,7 +50,7 @@ namespace HallowEmail.Tests
             Ok(GraphMail.Is(new Account { Kind = "graph" }) && !GraphMail.Is(new Account { Auth = "oauth-microsoft" }), "1.7 settings: only Microsoft 365 accounts use Graph for mail (Outlook.com sign-in stays IMAP)");
             var c = Snap160(p, new MailStore(Path.Combine(Out, "status170"))); DefaultApp.Reg = new MemoryRegistry();
             var sd = c.StatusData(true); Ok(sd.ContainsKey("offlineCopyDownloading") && sd.ContainsKey("defaultMailApp") && (bool)sd["defaultMailApp"] == false, "1.7 status: offlineCopyDownloading and defaultMailApp");
-            Eq("1.7", Program.Version, "1.7 version");
+            Ok(new Version(Program.Version) >= new Version("1.7"), "1.7 version (1.7 or later)");
         }
 
         // ---------------- S/MIME with self-made certificates (memory only - never a Windows certificate store)

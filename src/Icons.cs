@@ -55,6 +55,8 @@ namespace HallowEmail
             { "Certificate...", "shield-halved" }, { "Use this certificate", "check" }, { "Don't use a certificate", "xmark" }, { "Save labels", "tag" }, { "Gmail labels...", "tag" },
             { "Pause", "clock" }, { "Resume", "download" }, { "Make Hallow Email the default", "envelope-open" }, { "Open Default apps", "envelope-open" },
             { "Find a time", "clock" }, { "Find a time...", "clock" }, { "Look up", "magnifying-glass" },
+            // 1.8
+            { "Search options", "sliders" }, { "Search the server", "magnifying-glass" }, { "Categorize", "tag" }, { "Print / Save as PDF...", "print" },
         };
         // drawn here, not Font Awesome: three dots for the "More actions" button (same 512-high box as Icons.g.cs)
         static readonly Dictionary<string, string> Own = new Dictionary<string, string> {

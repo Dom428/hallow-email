@@ -8,6 +8,37 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 1.8: meetings you organise, shared mailboxes, server rules, colour categories, folders on this PC, better search, calendar print and mail merge.**
+- **Meetings you organise**: add people to an event (Required or Optional) and Hallow Email sends them a proper invitation - through
+  Google Calendar or Microsoft 365 where the calendar lives there, or as an iCalendar email from your own address on CalDAV / On this
+  PC. It always shows who it goes to and asks first. Their answers (Accepted, Maybe, Declined) appear on the event; moving it sends an
+  update and deleting it sends a cancellation (both ask first). **Add a room...** lists your organisation's meeting rooms with free / busy
+  on Microsoft 365.
+- **Shared and delegate mailboxes** (Settings > Accounts > **Shared mailboxes...**): a team inbox or someone you're a delegate for
+  shows under the account in the folder list - Microsoft 365 by address, IMAP from the server's "Other Users" / "Shared" folders.
+  Send **as** or **on behalf of** it from the From box (only if you've been given that right).
+- **Server rules**: **Run on the server...** on a rule hands it to Microsoft 365 (inbox rules), Gmail (filters) or Sieve, so it works
+  while this PC is off. It shows exactly what the server will do and what stays on this PC; **This PC only** takes it back.
+- **Colour categories**, like Outlook's: names and colours (Settings > Categories), Ctrl+F2..F12, **Categorize** on any message or
+  event, pills in the list, the reader and the calendar. Microsoft 365 keeps them on the message (and can sync the master list),
+  Gmail as labels, other IMAP servers as keywords.
+- **Folders On this PC**: folders that live only on this PC (encrypted, searchable, in backups). Move or copy mail into them, or
+  **Archive old mail to this PC** (asks first; the server's copy goes to its Trash, so it can be undone there).
+- **Better search**: the **search options** button (from, to, subject, words, dates, size, folder, category, attachment name, unread,
+  starred), recent searches, more search words (`category:`, `filename:`, `larger:`, `in:pc`...), and **Search the server** for mail
+  that isn't on this PC yet.
+- **Calendar extras**: a **second time zone** beside your own in the day and week views, **Print / Save as PDF** (day, week, month or
+  agenda), and a read-only **Birthdays** calendar made from your contacts (Google, Microsoft and CardDAV birthdays sync too).
+- **Mail merge** (Settings > Mail merge > **New mail merge...**): one personal email to each person in a contact group or CSV file,
+  with {first name} and any CSV column, a preview of each one, and a confirmation that lists who it goes to. It sends one at a time
+  at the pace you pick, with Pause, Resume and Cancel the rest, and a short report at the end.
+- Fixed: a repeating all-day event showed the first day's date on every repeat.
+
+| | |
+|---|---|
+| ![Colour categories in the list and reader (made-up mail)](docs/categories.png) | ![A rule running on the server, light mode](docs/rules-server-light.png) |
+| ![Week view with a second time zone and Birthdays](docs/calendar-second-zone.png) | ![Mail merge from a CSV file with a preview](docs/mail-merge.png) |
+
 **New in 1.7: Microsoft 365 work accounts, Find a time and shared calendars, S/MIME, default mail app, full offline copy, Gmail labels.**
 - **Microsoft 365 work or school accounts** (Add an account > Microsoft 365): mail through **Microsoft Graph**, so it works where
   your organisation has turned IMAP off - folders and sub-folders, quick sync with delta links, read / star / categories, moves,
@@ -234,7 +265,7 @@ Windows 11; without it mail is shown as plain text).
   `https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send offline_access`. Your organisation's admin may
   have to approve them ("Grant admin consent"). Paste the Application (client) ID into the wizard and **Sign in in my browser**.
   The calendar, tasks, contacts and automatic replies on that account ask for their own permissions when you turn them on, as
-  below. Backup (.mbox export / import) works with IMAP accounts only for now.
+  below. Backup (.mbox export / import) works with these accounts too (1.8).
 - **OAuth instead (optional)**: register your own app - Google Cloud console (OAuth client ID, type Desktop app, scope
   `https://mail.google.com/`) or Microsoft Entra (public client, redirect `http://localhost`, delegated IMAP.AccessAsUser.All,
   SMTP.Send, offline_access) - and paste the client ID into the wizard.
@@ -278,6 +309,23 @@ Windows 11; without it mail is shown as plain text).
   **Undo** (or uninstalling) removes them.
 - **Full offline copy (1.7, optional)**: Settings > Storage - pick how much each account keeps on this PC. "Everything" asks first;
   it can take a while and use a lot of disk space. Pause any time.
+- **1.8 features (all optional)** - each new permission is asked for only when you turn that feature on, in your browser, with its
+  own token (your mail sign-in isn't changed):
+  - **Meetings you organise**: nothing new - invitations go through the calendar access you already gave (Calendars.ReadWrite /
+    `https://www.googleapis.com/auth/calendar`) or, for CalDAV and On this PC calendars, as an email from your account.
+    **Meeting rooms** (Microsoft 365 only): add the delegated Graph permission **Place.Read.All** -
+    `https://graph.microsoft.com/Place.Read.All` (often needs admin consent).
+  - **Shared mailboxes**: Microsoft 365 - add **Mail.ReadWrite.Shared** and **Mail.Send.Shared** -
+    `https://graph.microsoft.com/Mail.ReadWrite.Shared https://graph.microsoft.com/Mail.Send.Shared`. The mailbox's owner or
+    your admin must give you access (Full access, and Send as / Send on behalf if you want to send). IMAP: nothing new - the
+    server must share the folders with you.
+  - **Server rules**: Microsoft 365 / Outlook - **MailboxSettings.ReadWrite** (`https://graph.microsoft.com/MailboxSettings.ReadWrite`);
+    Gmail - enable the **Gmail API** and add `https://www.googleapis.com/auth/gmail.settings.basic` (Gmail filters need a Google
+    sign-in account); other servers - **ManageSieve** with the app password.
+  - **Category list sync** (Microsoft 365, optional): **MailboxSettings.ReadWrite** (`https://graph.microsoft.com/MailboxSettings.ReadWrite`).
+    Categories on messages need nothing new.
+  - **Folders On this PC, search, second time zone, print / PDF, Birthdays and mail merge**: nothing new. Mail merge sends through
+    your normal account, one email at a time - keep the pace slow for big lists, providers limit how much you can send a day.
 - **Your own domain (optional)**: Cloudflare dashboard > your domain > Email > Email Routing > Enable, add and verify your inbox as
   a destination, add a rule (or catch-all). To reply from it, add it as a "Send as" address in your provider (e.g. Gmail >
   Settings > Accounts > Send mail as) and in Hallow Email (Settings > Accounts > Send as...). For **masked addresses**, create an
@@ -311,6 +359,9 @@ Windows 11; without it mail is shown as plain text).
   any account).
 - 1.7 adds `"offlineCopyDownloading"` (how many accounts are downloading their full offline copy right now - a number) and
   `"defaultMailApp"` (true when Hallow Email is registered as a mail app for mailto: links).
+- 1.8 adds `"mailMergePending"` (mail merge emails still waiting to go - a number), `"localFolderMessages"` (messages kept
+  only On this PC - a number), `"sharedMailboxes"` (how many shared mailboxes are shown - a number) and `"categories"` (how many
+  colour categories you have - a number). Just numbers: no names, subjects or addresses.
 - Per account (1.1): `id` is opaque (random when the account was added, never derived from the address); `label` is the label you
   typed, or a made-up one ("Gmail", "Account 2") when you left it empty or kept the wizard's default - `labelUserChosen` says which,
   and `labelHasAddress` says whether your own label looks like an email address, so Hallow Remote can decide whether to show it.

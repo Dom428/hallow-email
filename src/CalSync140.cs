@@ -392,6 +392,7 @@ namespace HallowEmail
                 e.Attendees.Add(new CalPerson { Email = (CalHttp.S(a, "email") ?? "").ToLowerInvariant(), Name = CalHttp.S(a, "displayName"), Status = rs ?? "NEEDS-ACTION" });
                 if (CalHttp.B(a, "self")) e.MyStatus = rs;
             }
+            if (e.Organizer == null && e.Attendees.Count > 0) e.Invite = true;   // 1.8: your own meeting (Google sends its updates)
             var rem = CalHttp.O(x, "reminders");
             if (rem != null) { if (CalHttp.B(rem, "useDefault")) e.Reminders.Add(10); foreach (var o in CalHttp.A(rem, "overrides")) { int mi; if (int.TryParse(CalHttp.S(o, "minutes"), out mi) && !e.Reminders.Contains(mi)) e.Reminders.Add(mi); } }
             return e;
@@ -407,6 +408,7 @@ namespace HallowEmail
                 { "status", (e.Status ?? "CONFIRMED").ToLowerInvariant() },
                 { "reminders", new Dictionary<string, object> { { "useDefault", false }, { "overrides", e.Reminders.Select(m => new Dictionary<string, object> { { "method", "popup" }, { "minutes", m } }).ToArray() } } } };
             if (insert) d["iCalUID"] = e.Uid;
+            Meetings.Decorate(d, e, "google");   // 1.8: attendees for meetings you organise
             if (series)
             {
                 var rec = new List<string>();
@@ -423,9 +425,9 @@ namespace HallowEmail
         }
         public override PushResult Put(CalCalendar c, CalEvent m, List<CalEvent> ex)
         {
-            CalResp r; var cal = "/calendars/" + E(c.RemoteId) + "/events";
-            if (m.RemoteId == null) r = G("POST", cal, To(m, true, true));
-            else r = G("PATCH", cal + "/" + E(m.RemoteId), To(m, true, false), m.ETag);
+            CalResp r; var cal = "/calendars/" + E(c.RemoteId) + "/events"; var su = Meetings.Organising(m) ? "?sendUpdates=all" : "";   // 1.8: Google emails the people
+            if (m.RemoteId == null) r = G("POST", cal + su, To(m, true, true));
+            else r = G("PATCH", cal + "/" + E(m.RemoteId) + su, To(m, true, false), m.ETag);
             if (r.Status == 412) return new PushResult { Conflict = true };
             if (!r.Ok) return new PushResult { Error = CalHttp.Err(r, Who) };
             var res = new PushResult { RemoteId = CalHttp.S(r.Json, "id") ?? m.RemoteId, ETag = CalHttp.S(r.Json, "etag") };
@@ -439,7 +441,7 @@ namespace HallowEmail
         }
         public override PushResult Remove(CalCalendar c, CalEvent m)
         {
-            var r = G("DELETE", "/calendars/" + E(c.RemoteId) + "/events/" + E(m.RemoteId), null, m.ETag);
+            var r = G("DELETE", "/calendars/" + E(c.RemoteId) + "/events/" + E(m.RemoteId) + (Meetings.Organising(m) ? "?sendUpdates=all" : ""), null, m.ETag);
             if (r.Status == 412) return new PushResult { Conflict = true };
             if (!r.Ok && r.Status != 404 && r.Status != 410) return new PushResult { Error = CalHttp.Err(r, Who) };
             return new PushResult();
@@ -528,6 +530,8 @@ namespace HallowEmail
                 var ea = CalHttp.O(a, "emailAddress"); string rs; Resp.TryGetValue(CalHttp.S(CalHttp.O(a, "status"), "response") ?? "", out rs);
                 e.Attendees.Add(new CalPerson { Email = (CalHttp.S(ea, "address") ?? "").ToLowerInvariant(), Name = CalHttp.S(ea, "name"), Status = rs ?? "NEEDS-ACTION" });
             }
+            if (CalHttp.B(x, "isOrganizer") && e.Attendees.Count > 0) e.Invite = true;   // 1.8: your own meeting (Microsoft sends its updates)
+            var cats = CalHttp.A(x, "categories").Select(o => Convert.ToString(o)).Where(t => !string.IsNullOrEmpty(t)).ToList(); if (cats.Count > 0) e.Categories = cats;
             if (!CalHttp.B(x, "isOrganizer")) { string my; if (Resp.TryGetValue(CalHttp.S(CalHttp.O(x, "responseStatus"), "response") ?? "", out my) && my != "NEEDS-ACTION") e.MyStatus = my; }
             int mins; if (CalHttp.B(x, "isReminderOn") && int.TryParse(CalHttp.S(x, "reminderMinutesBeforeStart"), out mins)) e.Reminders.Add(mins);
             var rec = CalHttp.O(x, "recurrence"); if (rec != null) e.Rrule = ToRrule(rec, e.StartWall);
@@ -594,6 +598,7 @@ namespace HallowEmail
                 { "location", new Dictionary<string, object> { { "displayName", e.Location ?? "" } } }, { "isAllDay", e.AllDay }, { "start", t(e.StartWall) }, { "end", t(e.EndWall) },
                 { "isReminderOn", e.Reminders.Count > 0 }, { "reminderMinutesBeforeStart", e.Reminders.Count > 0 ? e.Reminders.Min() : 15 } };
             if (series) d["recurrence"] = e.Repeats ? (object)FromRrule(e) : null;
+            Meetings.Decorate(d, e, "graph");   // 1.8: attendees (and categories)
             return d;
         }
         // one meeting of a series, found by its original start
@@ -638,6 +643,7 @@ namespace HallowEmail
         }
         public override PushResult Remove(CalCalendar c, CalEvent m)
         {
+            if (Meetings.Organising(m)) { var cr = G("POST", "/me/events/" + E(m.RemoteId) + "/cancel", new Dictionary<string, object> { { "comment", "This meeting has been cancelled." } }); if (cr.Ok || cr.Status == 404 || cr.Status == 410) return new PushResult(); }   // 1.8: Microsoft tells the attendees
             var r = G("DELETE", "/me/events/" + E(m.RemoteId), null, m.ETag);
             if (r.Status == 412) return new PushResult { Conflict = true };
             if (!r.Ok && r.Status != 404 && r.Status != 410) return new PushResult { Error = CalHttp.Err(r, Who) };

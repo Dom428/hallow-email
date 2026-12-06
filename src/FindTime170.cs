@@ -196,7 +196,7 @@ namespace HallowEmail
         public static List<Availability> SnapData;   // --snap: made-up answers
         public static string SnapPeople = "sam.lee@example.com, priya@example.com";
         public static Func<Window, bool> AutoPick;   // tests: drive the window
-        public class View { public TextBox People; public ComboBox Account, Length; public TextBox WeekOf; public TextBlock Status; public StackPanel Results; public List<Availability> Data; public List<SlotPick> Slots; public DateTime Day; }
+        public class View { public TextBox People; public ComboBox Account, Length; public TextBox WeekOf; public TextBlock Status; public StackPanel Results; public List<Availability> Data; public List<SlotPick> Slots; public DateTime Day; public Button Invite; }
         public static View Last;
 
         // pick: called with the chosen start and end (local) and the people
@@ -229,7 +229,10 @@ namespace HallowEmail
             v.Status = Ui.Muted("", 12, 6); sp.Children.Add(v.Status);
             v.Results = new StackPanel(); sp.Children.Add(v.Results);
             var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
-            row.Children.Add(Ui.Btn("Close", () => win.Close())); sp.Children.Add(row);
+            row.Children.Add(Ui.Btn("Close", () => win.Close()));
+            // 1.8: straight to an invitation at the best time (the event opens; saving it asks before anything is sent)
+            var inv = Ui.Btn("Send invite...", () => { if (v.Slots == null || v.Slots.Count == 0) return; var best = v.Slots[0]; var ppl = Who(v.People.Text); win.Close(); Meetings.InviteFrom(w, best.Start, best.End, ppl); }, false, "A meeting at the best time with these people - you check it before it's sent");
+            inv.IsEnabled = false; v.Invite = inv; row.Children.Add(inv); sp.Children.Add(row);
             Action<SlotPick> choose = s => { pick(s.Start, s.End, Who(v.People.Text)); win.Close(); };
             look.Click += (o, e) => Lookup(c, v, choose);
             return win;
@@ -257,7 +260,7 @@ namespace HallowEmail
                 if (err != null) { v.Status.Text = err; v.Status.Foreground = Ui.R("Red"); return; }
                 v.Data = data; v.Day = from; while (v.Day.DayOfWeek == DayOfWeek.Saturday || v.Day.DayOfWeek == DayOfWeek.Sunday) v.Day = v.Day.AddDays(1);
                 var notBefore = Snap.On ? DateTime.MinValue : Cal.Now;
-                v.Slots = FreeBusy.Suggest(data, from, 7, TimeSpan.FromMinutes(Minutes(v)), notBefore);
+                v.Slots = FreeBusy.Suggest(data, from, 7, TimeSpan.FromMinutes(Minutes(v)), notBefore); if (v.Invite != null) v.Invite.IsEnabled = v.Slots.Count > 0;   // 1.8
                 var unknown = data.Where(d => d.Error != null).Select(d => d.Who).ToList();
                 v.Status.Text = (v.Slots.Count == 0 ? "No time that week suits everyone - try another week or a shorter meeting." : v.Slots.All(s => s.BusyCount == 0) ? "Times when everyone's free:" : "Nobody's free at the same time - these suit the most people:")
                     + (unknown.Count > 0 ? "  (" + string.Join(", ", unknown) + (unknown.Count == 1 ? " doesn't" : " don't") + " share free/busy times with you.)" : "");
@@ -379,12 +382,14 @@ namespace HallowEmail
             var w = (owner as MainWindow) ?? (owner != null ? owner.Owner as MainWindow : null); if (w == null) return;
             DateTime d; DateTime? around = DateTime.TryParseExact((f.StartDate.Text ?? "").Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d) ? d : (DateTime?)null;
             var who = FindTime.Who(string.Join(",", (f.Notes.Text ?? "").Replace("\r\n", "\n").Split('\n').Where(l => l.StartsWith("With: ")).Select(l => l.Substring(6))));
+            if (f.People != null) who = f.People.Where(x => !x.Room).Select(x => x.Email).Concat(who).Distinct(StringComparer.OrdinalIgnoreCase).ToList();   // 1.8: the meeting's people
             FindTime.Open(w, string.Join(", ", who), around, (s, e, people) =>
             {
                 var ci = CultureInfo.InvariantCulture; f.AllDay.IsChecked = false;
                 f.StartDate.Text = s.ToString("yyyy-MM-dd", ci); f.StartTime.Text = s.ToString("HH:mm", ci); f.EndDate.Text = e.ToString("yyyy-MM-dd", ci); f.EndTime.Text = e.ToString("HH:mm", ci);
                 f.StartTime.Visibility = f.EndTime.Visibility = Visibility.Visible;
-                f.Notes.Text = FindTime.AddWith(f.Notes.Text, people);
+                if (f.People != null) { foreach (var pp in people) if (!f.People.Any(x => string.Equals(x.Email, pp, StringComparison.OrdinalIgnoreCase))) f.People.Add(new CalPerson { Email = pp.ToLowerInvariant(), Status = "NEEDS-ACTION" }); if (f.RedrawPeople != null) f.RedrawPeople(); }   // 1.8
+                else f.Notes.Text = FindTime.AddWith(f.Notes.Text, people);
             });
         }
     }

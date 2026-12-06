@@ -36,7 +36,7 @@ namespace HallowEmail
         {
             var m = new MimeMessage();
             var from = string.IsNullOrEmpty(From) ? a.Email : From;
-            m.From.Add(new MailboxAddress(a.Name ?? "", from));
+            m.From.Add(new MailboxAddress((Book == null ? null : SharedBoxes.NameFor(Book, a.Id, from)) ?? a.Name ?? "", from));   // 1.8: a shared mailbox's own name
             Add(m.To, Groups(To)); Add(m.Cc, Groups(Cc)); Add(m.Bcc, Groups(Bcc));
             if (ReadReceipt) m.Headers.Add("Disposition-Notification-To", new MailboxAddress(a.Name ?? "", from).ToString());   // 1.6
             m.Subject = Subject ?? "";
@@ -131,6 +131,7 @@ namespace HallowEmail
             };
             fromBox = new ComboBox { Style = Ui.S("Combo") };
             foreach (var a in c.P.Accounts) { foreach (var addr in new[] { a.Email }.Concat(a.SendAs ?? new List<string>())) fromBox.Items.Add(new ComboBoxItem { Content = (a.Name ?? "") + " <" + addr + ">" + (c.P.Accounts.Count > 1 ? "   (" + a.Display + ")" : ""), Tag = a.Id + "|" + addr, Style = Ui.S("ComboItem") }); }
+            foreach (var sb in SharedBoxes.Senders(c.P)) { var acc = c.P.Find(sb.Account); if (acc == null) continue; fromBox.Items.Add(new ComboBoxItem { Content = (string.IsNullOrEmpty(sb.Name) ? sb.Address : sb.Name) + " <" + sb.Address + ">   (" + (sb.Send == "behalf" ? "on behalf, through " : "shared, through ") + acc.Display + ")", Tag = acc.Id + "|" + sb.Address, Style = Ui.S("ComboItem") }); }   // 1.8
             foreach (ComboBoxItem it in fromBox.Items) if ((string)it.Tag == st.Account + "|" + (st.From ?? "")) fromBox.SelectedItem = it;
             if (fromBox.SelectedItem == null) foreach (ComboBoxItem it in fromBox.Items) if (((string)it.Tag).StartsWith(st.Account + "|")) { fromBox.SelectedItem = it; break; }
             if (fromBox.SelectedItem == null && fromBox.Items.Count > 0) fromBox.SelectedIndex = 0;
