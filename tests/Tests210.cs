@@ -41,11 +41,13 @@ namespace HallowEmail.Tests
             var keepClock = Cal.Clock; var keepSnap = Snap.On; var keepDns = Dkim.Dns;
             foreach (var t in new Action[] { CanonTests210, DkimTests210, DmarcTests210, MaskedTests210, DueTests210, ShareTests210, WorkTests210, BlockTests210, SyncTests210, SettingsTests210, UiTests210, DueRunTests210, StartupTests210 })
             {
+                if (Only.Count > 0 && !Only.Contains(t.Method.Name)) continue;
                 try { t(); } catch (Exception e) { Ok(false, "2.1 " + t.Method.Name + " threw " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace); }
                 finally { Cal.Clock = keepClock; Snap.On = keepSnap; Dkim.Dns = keepDns; Auth210.Forget(); }
             }
         }
         static readonly Encoding L1 = Encoding.GetEncoding(28591);
+        static bool loadedHooked210; static Action<Window> OnLoaded210;   // a window that loads while a masked-address request waits
 
         // ---------------- canonicalisation: RFC 6376 section 3.4.5's example, and the empty-body hashes
         static void CanonTests210()
@@ -250,11 +252,32 @@ namespace HallowEmail.Tests
                 Ok(r.StartsWith("ok {") && p.MaskedAddresses.Count == 1 && r.Contains(p.MaskedAddresses[0].Address) && r.Contains("\"site\":\"shop.example\"") && p.MaskedAddresses[0].Source == "keys" && p.MaskedAddresses[0].Site == "shop.example", "2.1 masked: pipe - after Yes it's made through Cloudflare and the address comes back: " + r);
                 Ok(Regex.IsMatch(p.MaskedAddresses[0].Address, @"^shop\.[0-9a-f]{8}@mydomain\.example$"), "2.1 masked: the address names the site");
                 // nobody answers: the window can't even open here (this thread is busy waiting) - an error, nothing made, and it never opens late
-                Dialogs.AutoAnswer = null; var keepT = Masks.TimeoutMs; Masks.TimeoutMs = 300; string tr;
-                try { tr = Masks.Request(c, System.Windows.Threading.Dispatcher.CurrentDispatcher, "late.example"); }
-                finally { Masks.TimeoutMs = keepT; Dialogs.AutoAnswer = keepAuto; }
-                var frame = new System.Windows.Threading.DispatcherFrame(); System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(new Action(() => frame.Continue = false), System.Windows.Threading.DispatcherPriority.Background); System.Windows.Threading.Dispatcher.PushFrame(frame);
-                Ok(tr == "error timeout" && p.MaskedAddresses.Count == 1 && (Application.Current == null || Application.Current.Windows.OfType<Window>().All(w => !w.IsVisible)), "2.1 masked: no answer in time - \"error timeout\", nothing made, and no window opened late");
+                // (whether a window can be shown is set here, never taken from the test exe's own HALLOW_EMAIL_HEADLESS)
+                EnsureApp200(); var disp = System.Windows.Threading.Dispatcher.CurrentDispatcher; var keepCan = Masks.CanShowWindow;
+                Func<List<Window>> shown = () => Application.Current == null ? new List<Window>() : Application.Current.Windows.OfType<Window>().Where(x => x.IsVisible).ToList();
+                Dialogs.AutoAnswer = null; var keepT = Masks.TimeoutMs; Masks.TimeoutMs = 300; string tr, tn, to = null;
+                var shownBefore = shown();
+                try
+                {
+                    Masks.CanShowWindow = () => false; tn = Masks.Request(c, disp, "nowin.example");
+                    Masks.CanShowWindow = () => true; tr = Masks.Request(c, disp, "late.example");
+                }
+                finally { Masks.TimeoutMs = keepT; Dialogs.AutoAnswer = keepAuto; Masks.CanShowWindow = keepCan; }
+                Eq("error no-window", tn, "2.1 masked: no window can be shown (headless) - \"error no-window\", nothing asked");
+                var frame = new System.Windows.Threading.DispatcherFrame(); disp.BeginInvoke(new Action(() => frame.Continue = false), System.Windows.Threading.DispatcherPriority.Background); System.Windows.Threading.Dispatcher.PushFrame(frame);
+                Ok(tr == "error timeout" && p.MaskedAddresses.Count == 1 && shown().Except(shownBefore).Count() == 0, "2.1 masked: no answer in time - \"error timeout\", nothing made, and no window opened late (" + tr + ")");
+                // the window did open, nobody answered: at the deadline it's closed again and nothing is made (the pipe thread waits, the UI runs)
+                Dialogs.AutoAnswer = null; Masks.TimeoutMs = 400; Masks.CanShowWindow = () => true; bool sawIt = false;
+                try
+                {
+                    var f2 = new System.Windows.Threading.DispatcherFrame();
+                    ThreadPool.QueueUserWorkItem(_ => { try { to = Masks.Request(c, disp, "open.example"); } finally { disp.BeginInvoke(new Action(() => f2.Continue = false)); } });
+                    if (!loadedHooked210) { loadedHooked210 = true; EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s2, e2) => { var lw = OnLoaded210; if (lw != null) lw((Window)s2); })); }
+                    OnLoaded210 = x => { if (!shownBefore.Contains(x)) sawIt = true; };
+                    System.Windows.Threading.Dispatcher.PushFrame(f2);
+                }
+                finally { Masks.TimeoutMs = keepT; Dialogs.AutoAnswer = keepAuto; Masks.CanShowWindow = keepCan; OnLoaded210 = null; }
+                Ok(to == "error timeout" && sawIt && shown().Except(shownBefore).Count() == 0 && p.MaskedAddresses.Count == 1, "2.1 masked: the question was shown, nobody answered - closed again at the deadline, \"error timeout\", nothing made (" + to + ", shown " + sawIt + ")");
                 Masks.Create = (pp, s, src) => "Cloudflare said no (made up)";
                 try { Eq("error cloudflare Cloudflare said no (made up)", Masks.Request(c, null, "other.example", t => true), "2.1 masked: Cloudflare fails - a plain error code with the reason"); } finally { Masks.Create = Masks.CreateFor; }
                 var k = p.MaskedAddresses[0];

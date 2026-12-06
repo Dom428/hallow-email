@@ -76,13 +76,16 @@ namespace HallowEmail
         public static int TimeoutMs = 90000;
         static int asking;
         public static Func<Profile, string, string, string> Create = CreateFor;   // tests can replace the Cloudflare step
+        // can the question window be shown? Not in headless test mode. Tests set it explicitly, so the result never depends on the
+        // environment the test exe happens to run in (HALLOW_EMAIL_HEADLESS)
+        public static Func<bool> CanShowWindow = () => !MailSettings.Headless;
         public static string Request(Controller c, Dispatcher ui, string site, Func<string, bool> askOverride = null)
         {
             var clean = CleanSite(site);
             if (clean == null) return "error bad-site";
             if (!SetUp(c.P)) return "error not-set-up";
             if (AppLock.Locked) return "error locked";
-            if (MailSettings.Headless && askOverride == null && Dialogs.AutoAnswer == null) return "error no-window";
+            if (askOverride == null && Dialogs.AutoAnswer == null && (ui == null || !CanShowWindow())) return "error no-window";
             if (Interlocked.CompareExchange(ref asking, 1, 0) != 0) return "error busy";
             try
             {
@@ -94,15 +97,26 @@ namespace HallowEmail
                 else if (Dialogs.AutoAnswer != null) answer = Dialogs.AutoAnswer(title);
                 else
                 {
-                    var done = new ManualResetEvent(false); Window win = null; bool expired = false;
+                    // open / expire under one lock: either the window opened before the deadline (then it's closed again) or it never opens,
+                    // and an answer that arrives after the deadline is ignored (nothing is made after "error timeout")
+                    var done = new ManualResetEvent(false); Window win = null; bool expired = false, failed = false; var gate = new object(); bool? picked = null;
                     ui.BeginInvoke(new Action(() =>
                     {
-                        if (expired) return;   // it timed out before the window could open: never show it late
-                        if (AppLock.Locked) { answer = false; done.Set(); return; }
-                        win = Dialogs.ConfirmWindow(title, text, "Make address", false, a => { answer = a; done.Set(); }, c.Main);
-                        win.Topmost = c.Main == null || !c.Main.IsVisible; win.Show(); win.Activate();
+                        lock (gate)
+                        {
+                            if (expired) return;   // it timed out before the window could open: never show it late
+                            if (AppLock.Locked) { picked = false; done.Set(); return; }
+                            try
+                            {
+                                win = Dialogs.ConfirmWindow(title, text, "Make address", false, a => { lock (gate) { if (expired) return; picked = a; } done.Set(); }, c.Main);
+                                win.Topmost = c.Main == null || !c.Main.IsVisible; win.Show(); win.Activate();
+                            }
+                            catch (Exception ex) { failed = true; win = null; c.Log("masked address question couldn't open: " + ex.Message); done.Set(); }
+                        }
                     }));
-                    if (!done.WaitOne(TimeoutMs)) { expired = true; ui.BeginInvoke(new Action(() => { if (win != null) { answer = null; try { win.Close(); } catch { } } })); return "error timeout"; }
+                    bool inTime = done.WaitOne(TimeoutMs);
+                    lock (gate) { if (!inTime) expired = true; answer = picked; if (failed) return "error no-window"; }
+                    if (!inTime) { ui.BeginInvoke(new Action(() => { Window open; lock (gate) open = win; if (open != null) { try { open.Close(); } catch { } } })); return "error timeout"; }
                 }
                 if (answer == null) return "error timeout";
                 if (answer == false) return "error declined";

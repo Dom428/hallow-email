@@ -20,6 +20,7 @@ namespace HallowEmail.Tests
         static void Eq<T>(T want, T got, string what) { Ok(Equals(want, got), what + (Equals(want, got) ? "" : " (want " + want + ", got " + got + ")")); }
         static bool Until(Func<bool> f, int ms) { var end = DateTime.Now.AddMilliseconds(ms); while (DateTime.Now < end) { try { if (f()) return true; } catch { } Thread.Sleep(50); } try { return f(); } catch { return false; } }
         static string Out; static readonly List<Process> Children = new List<Process>();
+        static List<string> Only = new List<string>();   // 2.1: "Group:Part" on the command line - only those parts of a group that supports it
 
         [STAThread]
         public static int Main(string[] args)
@@ -39,7 +40,8 @@ namespace HallowEmail.Tests
             foreach (var t in new Action[] { VaultTests, CacheTests, LookTests, PrivacyTests, ShieldListTests, PhishTests, AttachmentTests, DefenderTests, SortTests, ThreadSearchTests,
                 SpamTests, RuleTests, SuggestionTests, ScreenerTests, UnsubTests, CloudflareTests, OAuthTests, NoteTests, ImapTests, AttentionTests, Tests130, Tests140, Tests150, Tests160, Tests170, Tests180, Tests190, PipeTests, () => WebViewTests.Run(Ok, Out), Tests200, Tests210 })
             {
-                if (args.Length > 0 && !args.Contains(t.Method.Name)) continue;   // 1.7: EmailTests.exe Tests170 runs just that group (a quick check while building)
+                if (args.Length > 0 && !args.Contains(t.Method.Name) && !args.Any(a => a.StartsWith(t.Method.Name + ":"))) continue;   // 1.7: EmailTests.exe Tests170 runs just that group (a quick check while building); 2.1: Tests210:MaskedTests210 runs one part of it
+                Only = args.Where(a => a.StartsWith(t.Method.Name + ":")).Select(a => a.Substring(t.Method.Name.Length + 1)).ToList();
                 try { t(); } catch (Exception e) { Ok(false, t.Method.Name + " threw " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace); }
             }
             Ok(Updater.Ver(new Version(1, 4)) == "1.4" && Updater.Ver(new Version(1, 4, 1)) == "1.4.1" && Updater.Ver(new Version(1, 4, 0)) == "1.4", "1.2.2: update prompts show the full version number (1.4 -> 1.4, 1.4.1 -> 1.4.1, 1.4.0 -> 1.4)");
