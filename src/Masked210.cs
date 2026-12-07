@@ -142,24 +142,39 @@ namespace HallowEmail
             p.Save(); return null;
         }
         // Turn off keeps the rule (disabled) so Turn on can bring it back; a 2.0 address that was turned off had its rule deleted - Turn on makes a new one
+        // 2.1.1: an address learned from another PC (no rule id here) is found on the domain by address - only on this PC's own domain
         public static string SetOn(Profile p, Masked m, bool on)
         {
             var token = Secrets.Get("cf"); if (token == null || string.IsNullOrEmpty(p.CfZoneId)) return "Connect your domain first (Your addresses: domain + token).";
             string err;
+            if (string.IsNullOrEmpty(m.RuleId) && (m.FromSync || !m.Off))   // (a 2.0 address made here and turned off had its rule deleted: Turn on makes a new one)
+            {
+                if (!MaskedSync.OnZone(p, m)) return OtherZone(p, m);
+                var found = Cloudflare.FindRule(token, p.CfZoneId, m.Address, out err); if (err != null) return err;
+                m.RuleId = found; if (found == null) m.Kept = false;   // no rule on the domain: mail to it is refused already
+                if (found == null && !on) { m.Off = true; p.Save(); return null; }
+            }
             if (on && m.Off && !m.Kept)
             {
-                var id = Cloudflare.CreateRule(token, p.CfZoneId, m.Address, p.CfForwardTo, SiteOf(m), out err); if (id == null) return err;
+                var id = Cloudflare.CreateRule(token, p.CfZoneId, m.Address, MaskedSync.Dest(p, m), SiteOf(m), out err); if (id == null) return err;
                 m.RuleId = id;
             }
-            else { err = Cloudflare.UpdateRule(token, p.CfZoneId, m.RuleId, m.Address, p.CfForwardTo, SiteOf(m), on); if (err != null) return err; }
+            else { err = Cloudflare.UpdateRule(token, p.CfZoneId, m.RuleId, m.Address, MaskedSync.Dest(p, m), SiteOf(m), on); if (err != null) return err; }
             m.Off = !on; m.Kept = !on; p.Save(); return null;
         }
+        public static string OtherZone(Profile p, Masked m) { return m.Address + " is on " + (MaskedSync.Domain(m.Address) ?? "another domain") + ", but this PC is connected to " + p.CfZone + " - change it on the PC that made it."; }
         public static string Delete(Profile p, Masked m)
         {
             if (!m.Off || m.Kept)
             {
                 var token = Secrets.Get("cf"); if (token == null || string.IsNullOrEmpty(p.CfZoneId)) return "Connect your domain first (Your addresses: domain + token).";
-                var err = Cloudflare.DeleteRule(token, p.CfZoneId, m.RuleId); if (err != null && !err.Contains("404")) return err;
+                string err;
+                if (string.IsNullOrEmpty(m.RuleId))   // 2.1.1: learned from another PC - its rule is found by address, on this PC's own domain only
+                {
+                    if (!MaskedSync.OnZone(p, m)) return OtherZone(p, m);
+                    m.RuleId = Cloudflare.FindRule(token, p.CfZoneId, m.Address, out err); if (err != null) return err;
+                }
+                err = m.RuleId == null ? null : Cloudflare.DeleteRule(token, p.CfZoneId, m.RuleId); if (err != null && !err.Contains("404")) return err;
             }
             lock (p) p.MaskedAddresses.Remove(m); p.Save(); return null;
         }
@@ -187,29 +202,41 @@ namespace HallowEmail
                 name.Children.Add(Ui.T(SiteOf(m), 13, true, Ui.R(m.Off ? "Muted" : "Text")));
                 if (m.Off) { var off = Ui.Pill("Off", "Muted", "PanelHi"); off.Margin = new Thickness(8, 0, 0, 0); off.VerticalAlignment = VerticalAlignment.Center; name.Children.Add(off); }
                 if (m.Source == "keys") { var k = Ui.Pill("from Hallow Keys", "Lilac", "LilacBg"); k.Margin = new Thickness(6, 0, 0, 0); k.VerticalAlignment = VerticalAlignment.Center; name.Children.Add(k); }
+                if (m.FromSync) { var o = Ui.Pill("from your other PC", "Muted", "PanelHi"); o.Margin = new Thickness(6, 0, 0, 0); o.VerticalAlignment = VerticalAlignment.Center; o.ToolTip = "Learned through Hallow Email Sync - it was made on another PC"; name.Children.Add(o); }
                 info.Children.Add(name);
                 var n = Count(c.Store, m); DateTime made; var when = DateTime.TryParse(m.Created, out made) ? made.ToString("d MMM yyyy") : "";
                 var sub = Ui.Muted(m.Address + "  |  " + (n == 1 ? "1 email" : n + " emails") + (when.Length > 0 ? "  |  made " + when : ""), 11.5); sub.TextTrimming = TextTrimming.CharacterEllipsis; info.Children.Add(sub);
+                var want = MaskedSync.NormWant(m.Want);   // 2.1.1: the phone asked for a change that waits for a PC with the domain
+                if (want != null) { var wt = Ui.Muted("Your phone asked to " + MaskedSync.WantWords(want) + (MaskedSync.Refuse(P, m) == null ? " - it happens at the next sync." : " - the PC with your domain connected does it at its next sync."), 11.5); wt.TextWrapping = TextWrapping.Wrap; info.Children.Add(wt); }
                 row.Children.Add(info);
-                System.Windows.Automation.AutomationProperties.SetName(row, SiteOf(m) + ", " + m.Address + ", " + n + " emails" + (m.Off ? ", off" : ""));
+                System.Windows.Automation.AutomationProperties.SetName(row, SiteOf(m) + ", " + m.Address + ", " + n + " emails" + (m.Off ? ", off" : "") + (m.FromSync ? ", from your other PC" : ""));
                 list.Children.Add(row);
             }
             return list;
         }
         static void Toggle(MainWindow w, Masked m)
         {
-            var c = w.c; bool on = m.Off;
+            var c = w.c; bool on = m.Off; if (Elsewhere(w, m)) return;
             if (!on && !Dialogs.Confirm(w, "Turn off " + m.Address + "?", "Mail sent to it is refused from now on. You can turn it on again here later. Mail you already got stays.", "Turn off", false)) return;
             var err = SetOn(c.P, m, on); if (err != null) { w.Say(err); return; }
             w.Say(m.Address + (on ? " is on again." : " is off.")); c.WriteStatus(); w.Show("masked");
         }
         static void DeleteAsk(MainWindow w, Masked m)
         {
-            var c = w.c;
+            var c = w.c; if (Elsewhere(w, m)) return;
             if (!Dialogs.Confirm(w, "Delete " + m.Address + " for good?", "Its forwarding rule is deleted from your domain and it can't be turned on again - mail to it is refused. Mail you already got stays in your inbox.", "Delete", true)) return;
             var err = Delete(c.P, m); if (err != null) { w.Say(err); return; }
             w.Say("Deleted " + m.Address + "."); c.WriteStatus(); w.Show("masked");
         }
+        // 2.1.1: an address from your other PC can only be changed here with this PC's own Cloudflare setup for its domain - otherwise say where
+        public static string ElsewhereText(Profile p, Masked m)
+        {
+            if (!m.FromSync) return null;
+            if (!SetUp(p)) return m.Address + " was made on your other PC. To turn it off or on or delete it here, connect your domain on this PC first (Your addresses, above: domain, where mail goes and the API token) - or do it on the PC that made it.";
+            if (!MaskedSync.OnZone(p, m)) return OtherZone(p, m);
+            return null;
+        }
+        static bool Elsewhere(MainWindow w, Masked m) { var t = ElsewhereText(w.c.P, m); if (t == null) return false; w.Say(t); return true; }
         // what the page says about Hallow Keys
         public static FrameworkElement KeysNote()
         {

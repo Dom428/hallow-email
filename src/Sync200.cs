@@ -198,6 +198,7 @@ namespace HallowEmail
     public class SyncCtx
     {
         public Profile P; public MailSettings S; public MailStore Store;
+        public Action<string> Log;   // 2.1.1: the app's log (masked-address requests carried out or refused)
         public string Email(string accId) { if (accId == null) return null; var a = P.Find(accId); return a == null || string.IsNullOrEmpty(a.Email) ? null : a.Email.ToLowerInvariant(); }
         public string AccountId(string email, out bool missing) { missing = false; if (email == null) return null; var a = P.Accounts.FirstOrDefault(x => string.Equals(x.Email, email, StringComparison.OrdinalIgnoreCase)); if (a == null) missing = true; return a == null ? null : a.Id; }
     }
@@ -356,6 +357,7 @@ namespace HallowEmail
                 },
                 Delete = (c, id) => { var k = id.Split(new[] { '|' }, 2); if (k.Length < 2) return; bool m; var acc = c.AccountId(k[0], out m); c.P.Ignored.RemoveAll(x => x.Account == acc && x.Thread == k[1]); } },
             Blocking.SyncType(),   // 2.1: blocked senders (Block210.cs) - a new type, older versions skip it
+            MaskedSync.SyncType(),   // 2.1.1: masked addresses (MaskedSync211.cs) - a new type, older versions skip it
             new SyncType { Name = "look", Enabled = c => c.S != null && c.S.SyncLook,
                 Extract = c => new[] { R("settings", F("look", c.S.Look, "accent", c.S.UseHallowAccent, "density", c.S.Density, "readingPane", c.S.ReadingPane, "conversations", c.S.Conversations, "textSize", c.S.TextSize)) },
                 Apply = (c, id, f) =>
@@ -540,15 +542,28 @@ namespace HallowEmail
                 if (mine.Count > 0) WriteFile("changes", mine);
                 changed = ReadAll();
                 if (RemovedDevices().Contains(St.DeviceId)) { St.Removed = true; St.On = false; return "This PC was removed from Hallow Email Sync on another device."; }
+                // 2.1.1: a type new here may already be in the shared state (an older version kept it without knowing it): that comes first
+                // too, or the late join below would take this device's empty list for deletions
+                if (newly.Count > 0) foreach (var f in St.Fields) if (newly.Contains(f.T)) changed.Add(f.T + "\n" + f.I);
                 ApplyToLocal(changed);
                 if (newly.Count > 0) { var late = LocalChanges(true, newly); if (late.Count > 0) WriteFile("changes", late); }
             }
+            Requests();
             St.Joined = true; St.TypesOn = EnabledTypes();
             Compact();
             St.LastSync = DateTime.Now.ToString("s"); St.LastError = null;
             return null;
         }
 
+        // 2.1.1: the phone's requests for masked addresses (turn off / on / delete) are carried out here on Cloudflare by a PC that has the
+        // domain (MaskedSync211.cs), and what changed goes out in the same run, so the phone stops showing "Waiting for your PC"
+        void Requests()
+        {
+            int n; try { n = MaskedSync.ApplyRequests(Ctx); } catch (Exception e) { n = 0; MaskedSync.Log(Ctx, "masked-address requests: " + e.Message); }
+            if (n <= 0) return;
+            Applied += n;
+            var done = LocalChanges(false, new[] { MaskedSync.Type }); if (done.Count > 0) WriteFile("changes", done);
+        }
         List<string> EnabledTypes() { return SyncTypes.All.Where(t => t.Enabled(Ctx)).Select(t => t.Name).ToList(); }
         // files of this device under an older key (after a rotation, or new words typed here)
         public void DropOldEpochs()

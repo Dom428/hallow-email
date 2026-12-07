@@ -8,6 +8,21 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 2.1.1: masked addresses on all your devices.**
+- **Masked addresses sync** through Hallow Email Sync (a new record type, `masked`), so your other PCs and the Hallow Email phone app
+  know them: the site, who made it (you or Hallow Keys), on / off, where its mail is forwarded and when it was made. **Never the
+  Cloudflare token**, the zone or the rule ids.
+- On another PC, Your addresses lists them as **from your other PC**, and mail sent to one shows **via <site>** with replies going out
+  from it. Turning one off or on, or deleting it, there needs that PC's own Cloudflare setup for the same domain (its rule is found by
+  address, and only Hallow Email's own rules are touched); otherwise the page says to connect the domain or use the PC that made it.
+- The phone app has no Cloudflare token, so its **Turn off / Turn on / Delete are requests**: a PC with the domain connected carries
+  one out at its next sync - only for an address it already knows, on its own domain - and writes it in the log. The page shows a
+  request that is still waiting. A request for an address nobody shared is ignored and logged.
+- Older versions ignore the new record, so nothing changes for them; the sync format stays the same (v1).
+- **Fix for upgrades with sync on:** a record type that is new to a device (`masked` now, `blocked` in 2.1) is read from what the
+  older version already kept before this device writes anything for it. Before, the first sync after the upgrade could write
+  deletions for the other devices' entries of that type.
+
 **New in 2.1: Block sender and Report phishing, DKIM and DMARC checked by the app, Send later while it's closed, calendar sharing, working hours and timeboxing, and masked addresses for Hallow Keys.**
 - **Block sender** (right-click an email, or the reader's More menu): mail from that address - or everyone at its domain - goes
   straight to Junk, saying why. The mail already in your inbox from them moves to Junk too.
@@ -501,6 +516,7 @@ Windows 11; without it mail is shown as plain text).
   Worked out from the error type and a few well-known server phrases; the server's own text and any mail content are never passed on.
   The same reason shows on Settings > Accounts.
 - Hallow Hub hosts the tray icon (`tray-host`) and shows the new-mail notes (`notify`).
+- 2.1.1 adds no status fields; `"maskedAddresses"` counts addresses learned from another PC too.
 - 2.1 adds `"maskedAddresses"` (masked addresses turned on - a number), `"blockedSenders"` (a number) and `"dueTaskArmed"` (true
   while the scheduled task for Send later / snooze is set). Just numbers and a flag: no addresses. 2.1 also adds the pipe command
   `due-now` (the scheduled task uses it to hand over to a running copy).

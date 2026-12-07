@@ -39,7 +39,7 @@ namespace HallowEmail
             foreach (var n in new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" }) { var v = Env(n); if (!string.IsNullOrWhiteSpace(v)) return Path.Combine(v.Trim(), "Hallow Email Sync"); }
             return null;
         }
-        public SyncCtx Ctx() { return new SyncCtx { P = c.P, S = c.S, Store = c.Store }; }
+        public SyncCtx Ctx() { return new SyncCtx { P = c.P, S = c.S, Store = c.Store, Log = c.Log }; }
         public SyncEngine Engine() { return new SyncEngine(St, seed, Ctx()); }
 
         public void Tick(int secs) { if (On && !SafeStart.On && !busy && secs % Every == 15) Now(); }

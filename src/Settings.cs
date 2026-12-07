@@ -177,7 +177,10 @@ namespace HallowEmail
     }
     [DataContract] public class MoveNote { [DataMember] public string Sender; [DataMember] public string Folder; [DataMember] public string When; }
     [DataContract] public class Masked { [DataMember] public string Address; [DataMember] public string RuleId; [DataMember] public string Note; [DataMember] public string Created; [DataMember] public bool Off;
-        [DataMember] public string Site; [DataMember] public string Source; [DataMember] public bool Kept; }   // 2.1: the site it's for, "keys" / "app", and Off with its rule kept (disabled) so it can be turned on again
+        [DataMember] public string Site; [DataMember] public string Source; [DataMember] public bool Kept;   // 2.1: the site it's for, "keys" / "app", and Off with its rule kept (disabled) so it can be turned on again
+        // 2.1.1 (MaskedSync211.cs): learned through Hallow Email Sync from another PC (no rule id here), where its mail is forwarded to, and a
+        // request from the phone ("on" / "off" / "delete") that waits for a PC with the domain set up. Missing in 2.1 files: false / null.
+        [DataMember] public bool FromSync; [DataMember] public string To; [DataMember] public string Want; }
 
     // ---- everything personal, encrypted (Vault)
     [DataContract]

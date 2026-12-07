@@ -568,7 +568,7 @@ namespace HallowEmail.Tests
                 Ok(p.Outbox[0].OkLate, "2.1 due: Send it now - marked to go");
                 p.Outbox.Clear(); w.Rebuild();
                 c.S.WhatsNewSeen = "pending:" + Program.Version; w.Rebuild(); texts = TextsIn((DependencyObject)w.Content);
-                Ok(texts.Contains("What's new in Hallow Email 2.1") && texts.Any(t => t != null && t.StartsWith("Block sender")), "2.1 what's new: the card lists 2.1's features");
+                Ok(texts.Contains("What's new in Hallow Email " + Program.Version) && texts.Any(t => t != null && t.StartsWith("Block sender")), "2.1 what's new: the card lists 2.1's features");
                 Welcome.Dismiss(c.S); w.Rebuild();
                 w.Show("settings"); texts = TextsIn((DependencyObject)w.Content);
                 Ok(new[] { "WORKING HOURS", "BLOCKED SENDERS" }.All(x => texts.Any(t => t != null && t.Replace(" ", "").ToUpperInvariant() == x.Replace(" ", ""))) && texts.Any(t => t != null && t.StartsWith("Send later, snooze and follow-ups also work while")), "2.1 settings: Working hours, Blocked senders and the Send later switch");
@@ -681,7 +681,7 @@ namespace HallowEmail.Tests
                 {
                     Ok(Until(() => Cmd(exe, env, "ping").StartsWith("0 ok"), 20000) && !app.HasExited, "2.1 start-up: " + v + " files start");
                     var st = Cmd(exe, env, "status");
-                    Ok(st.Contains("\"version\":\"2.1\"") && st.Contains("\"blockedSenders\":0") && st.Contains("\"maskedAddresses\":" + (v == "1.9" ? "1" : "0")) && st.Contains("\"dueTaskArmed\":false"), "2.1 start-up: " + v + " status - the new fields (no task armed until the explanation is seen)");
+                    Ok(st.Contains("\"version\":\"" + Program.Version + "\"") && st.Contains("\"blockedSenders\":0") && st.Contains("\"maskedAddresses\":" + (v == "1.9" ? "1" : "0")) && st.Contains("\"dueTaskArmed\":false"), "2.1 start-up: " + v + " status - the new fields (no task armed until the explanation is seen)");
                     Ok(Cmd(exe, env, "quit").StartsWith("0 ok") && app.WaitForExit(10000), "2.1 start-up: " + v + " quits cleanly");
                 }
                 finally { try { if (!app.HasExited) app.Kill(); } catch { } }
@@ -689,7 +689,7 @@ namespace HallowEmail.Tests
                 try
                 {
                     var p = Profile.Load(); var s = MailSettings.Load();
-                    Ok(p.Accounts.Count == 1 && p.Blocked != null && s.DueTaskOn && !s.DueExplained && s.WorkDays.Count == 7 && s.LastVersion == "2.1" && Welcome.Showing(s), "2.1 start-up: " + v + " files saved and loaded again - new fields filled in, What's new for 2.1 waiting");
+                    Ok(p.Accounts.Count == 1 && p.Blocked != null && s.DueTaskOn && !s.DueExplained && s.WorkDays.Count == 7 && s.LastVersion == Program.Version && Welcome.Showing(s), "2.1 start-up: " + v + " files saved and loaded again - new fields filled in, What's new for " + Program.Version + " waiting");
                     if (v == "1.9") Ok(Masks.SiteOf(p.MaskedAddresses[0]) == "forum" && !p.MaskedAddresses[0].Off, "2.1 start-up: 1.9 masked address kept (its note is the site)");
                     if (v == "2.0") Ok(p.Outbox.Count == 1 && !p.Outbox[0].OkLate, "2.1 start-up: 2.0 Send later mail kept, not marked to send late");
                 }

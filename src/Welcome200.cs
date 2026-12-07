@@ -46,7 +46,12 @@ namespace HallowEmail
             new[] { "Share your calendar", "Give someone View or Edit access to a Google or Microsoft calendar, and see who has it." },
             new[] { "Masked addresses with Hallow Keys", "Hallow Keys can ask for a new masked address while you sign up - you confirm it here. Replies go out from the masked address." },
         };
-        public static string[][] New { get { return New21; } }
+        // 2.1.1: the one new thing first, then 2.1's (the card shows the first four)
+        public static readonly string[][] New211 =
+        {
+            new[] { "Masked addresses on all your devices", "Your masked addresses now go to your other PCs and the phone app through Hallow Email Sync - the phone can ask this PC to turn one off. Never the Cloudflare token." },
+        };
+        public static string[][] New { get { return New211.Concat(New21).ToArray(); } }
         public static readonly string[][] New20 =
         {
             new[] { "Hallow Email Sync", "VIPs, rules, signatures, templates, snoozes and more follow you between PCs and the phone app - end-to-end encrypted." },
@@ -85,6 +90,7 @@ namespace HallowEmail
         // ---- version history
         public static readonly string[][] History =
         {
+            new[] { "2.1.1", "Masked addresses go to your other PCs and the phone app through Hallow Email Sync; the phone's Turn off / Turn on / Delete are done by the PC with your domain connected." },
             new[] { "2.1", "Block sender and Report phishing; DKIM and DMARC checked by the app; Send later, snooze and repeating email while it's closed; share your calendar; working hours, focus time and timeboxing; masked addresses for Hallow Keys." },
             new[] { "2.0", "Hallow Email Sync between your PCs and the phone app (end-to-end encrypted, through a folder you pick); the Today page; Safe start and Settings > Diagnostics; quick 100,000-message mailboxes; screen readers, keyboard, high contrast and text size; moving in from Outlook, Thunderbird, Windows Live Mail and Google contacts." },
             new[] { "1.9", "Smart cards for deliveries, trips and bills; VIPs and Focused / Other; sweeps; Send later and repeating mail; signatures with pictures; ignore a conversation; read aloud; the lock screen." },

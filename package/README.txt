@@ -1,7 +1,13 @@
-HALLOW EMAIL 2.1 - a private desktop email client, Hallow style
+HALLOW EMAIL 2.1.1 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 2.1.1
+- Masked addresses go to your other PCs and the Hallow Email phone app through Hallow Email Sync (never the Cloudflare
+  token). Another PC shows them as "from your other PC"; changing one there needs that PC's own Cloudflare setup.
+- The phone's Turn off / Turn on / Delete for a masked address are requests: the PC with your domain connected does
+  them at its next sync (only for addresses it knows) and logs it.
 
 WHAT'S NEW IN 2.1
 - Block sender (right-click an email or the reader's More menu): mail from that address or domain goes straight to Junk -
