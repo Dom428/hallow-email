@@ -15,12 +15,12 @@ others). Every one is under a permissive licence; the texts are in this folder.
 | System.Numerics.Vectors | 4.6.1 | System.Numerics.Vectors.dll | MIT (.NET Foundation) | 2bc500a86dcb02f2032d6d877f9e2d6e9e4a79080e57239b4198679d4031f2c7 |
 | System.Runtime.CompilerServices.Unsafe | 6.1.2 | System.Runtime.CompilerServices.Unsafe.dll | MIT (.NET Foundation) | 5f6a7f53af3465f92beb6da873ebe0e496206c313313b98badee4355a6b25937 |
 | System.ValueTuple | 4.6.1 | System.ValueTuple.dll | MIT (.NET Foundation) | 1dbf3b30f70d747411951103cc510a53c66ab4a376e9b8f20228a62669ba2d62 |
+| BouncyCastle.Cryptography (The Legion of the Bouncy Castle Inc.) - OpenPGP, 2.2 | 2.7.0 (lib/net461, FileVersion 2.7.0.16391, Authenticode signed) | BouncyCastle.Cryptography.dll (DLL SHA-256 4f96977e9c67334742c683410b3a361258219f0d3084a5e0bc10fba96cf23a0d) | MIT (BouncyCastle-LICENSE.txt) | f091ffccab4d03993e660bace277659a79dee0972f54d7f1f4bd46d680966241 |
 | Microsoft.Web.WebView2 (SDK, reused from Hallow Browser) | 1.0.4314.35 | Microsoft.Web.WebView2.Core.dll, .Wpf.dll, WebView2Loader.dll (x64) | Microsoft's BSD-style licence (WebView2-LICENSE.txt, WebView2-NOTICE.txt) | 90778deb1b77e36292828b4b5833c9255c27533f40e0ddd55891ae718944edc4 |
 
-Not shipped: MimeKit's S/MIME / PGP part (MimeKit.Cryptography) and BouncyCastle.Cryptography - MailKit 5 doesn't need them, and
-Hallow Email reads your provider's SPF / DKIM / DMARC verdicts from the Authentication-Results header instead of checking signatures
-itself. The Microsoft Edge WebView2 Runtime is part of Windows 11 and is not shipped.
+Not shipped: MimeKit's S/MIME / PGP part (MimeKit.Cryptography) - MailKit 5 doesn't need it. Since 2.2 Hallow Email ships
+BouncyCastle.Cryptography itself and does OpenPGP with its own code on top of it (S/MIME still uses Windows' System.Security). The Microsoft Edge WebView2 Runtime is part of Windows 11 and is not shipped.
 
 Licence files: MailKit-MimeKit-LICENSE.txt (MailKit, MimeKit.Core), dotnet-packages-LICENSE.txt (the System.* / Microsoft.Bcl
 packages), dotnet-THIRD-PARTY-NOTICES.txt (the .NET runtime's third-party notices, shipped inside those packages), WebView2-LICENSE.txt
-and WebView2-NOTICE.txt. Font Awesome Free icons: CC BY 4.0 (FontAwesome-LICENSE.txt).
+and WebView2-NOTICE.txt, BouncyCastle-LICENSE.txt (BouncyCastle.Cryptography). Font Awesome Free icons: CC BY 4.0 (FontAwesome-LICENSE.txt).

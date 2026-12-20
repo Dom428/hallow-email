@@ -51,7 +51,14 @@ namespace HallowEmail
         {
             new[] { "Masked addresses on all your devices", "Your masked addresses now go to your other PCs and the phone app through Hallow Email Sync - the phone can ask this PC to turn one off. Never the Cloudflare token." },
         };
-        public static string[][] New { get { return New211.Concat(New21).ToArray(); } }
+        // 2.2: PGP and Proton Mail first (the card shows the first four)
+        public static readonly string[][] New22 =
+        {
+            new[] { "PGP encryption", "Make or import a PGP key (Settings > Encryption), then Encrypt (PGP) and Sign (PGP) when you write - it works with Proton Mail, GnuPG and Thunderbird." },
+            new[] { "Proton Mail", "Add your Proton account through Proton Mail Bridge: Add account > Proton Mail (via Bridge), with the Bridge password." },
+            new[] { "Encrypted mail you get", "PGP mail opens here with your key, signatures are checked, and keys that come with mail can be added in one click." },
+        };
+        public static string[][] New { get { return New22.Concat(New211).Concat(New21).ToArray(); } }
         public static readonly string[][] New20 =
         {
             new[] { "Hallow Email Sync", "VIPs, rules, signatures, templates, snoozes and more follow you between PCs and the phone app - end-to-end encrypted." },
@@ -78,7 +85,7 @@ namespace HallowEmail
             }
             sp.Children.Add(grid);
             var acts = new WrapPanel { Margin = new Thickness(-10, 2, 0, 0) };
-            acts.Children.Add(Ui.Ghost("Settings", () => { Dismiss(S); w.Show("settings"); }, "Blocked senders, working hours and sending while closed"));
+            acts.Children.Add(Ui.Ghost("Settings", () => { Dismiss(S); w.Show("settings"); }, "Encryption: your PGP keys, and other people's"));
             acts.Children.Add(Ui.Ghost("Calendar", () => { Dismiss(S); w.Show("calendar"); }, "Working hours, focus time and sharing"));
             acts.Children.Add(Ui.Ghost("What's new", () => HistoryWindow(w).ShowDialog(), "Everything in " + Program.Version + " and before"));
             sp.Children.Add(acts);
@@ -90,6 +97,7 @@ namespace HallowEmail
         // ---- version history
         public static readonly string[][] History =
         {
+            new[] { "2.2", "PGP (OpenPGP): your own keys, Encrypt (PGP) and Sign (PGP), reading encrypted and signed PGP mail, keys from Autocrypt, attachments and WKD; Proton Mail through Proton Mail Bridge." },
             new[] { "2.1.1", "Masked addresses go to your other PCs and the phone app through Hallow Email Sync; the phone's Turn off / Turn on / Delete are done by the PC with your domain connected." },
             new[] { "2.1", "Block sender and Report phishing; DKIM and DMARC checked by the app; Send later, snooze and repeating email while it's closed; share your calendar; working hours, focus time and timeboxing; masked addresses for Hallow Keys." },
             new[] { "2.0", "Hallow Email Sync between your PCs and the phone app (end-to-end encrypted, through a folder you pick); the Today page; Safe start and Settings > Diagnostics; quick 100,000-message mailboxes; screen readers, keyboard, high contrast and text size; moving in from Outlook, Thunderbird, Windows Live Mail and Google contacts." },

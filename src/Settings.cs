@@ -58,8 +58,11 @@ namespace HallowEmail
         // (null = this PC's) and where they came from ("graph:<account id>" = Outlook's mailbox settings, null = kept on this PC) (WorkHours210.cs)
         [DataMember] public bool DueTaskOn = true; [DataMember] public bool DueExplained;
         [DataMember] public List<string> WorkDays; [DataMember] public string WorkZone; [DataMember] public string WorkFrom;
+        // 2.2: PGP (Pgp220.cs) - how long an unlocked key is remembered (minutes; 0 = only for what you're doing), WKD lookups of recipients'
+        // keys, and your public key in an Autocrypt header on mail you send
+        [DataMember] public int PgpRememberMinutes = 15; [DataMember] public bool PgpWkd = true; [DataMember] public bool PgpAutocrypt = true;
 
-        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "hallow"; NotifyPeople = true; UndoSeconds = 10; SpamFilter = true; ReadingPane = "right"; Density = "comfortable"; Conversations = true; SpellCheck = true; ReadReceipts = "ask"; ReplyNotes = true; BirthdaysOn = true; MergeSeconds = 5; ServerSearch = true; Focused = true; LockOn = true; LockMinutes = 15; LockWithWindows = true; StartPage = "inbox"; TextSize = 100; DueTaskOn = true; }
+        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "hallow"; NotifyPeople = true; UndoSeconds = 10; SpamFilter = true; ReadingPane = "right"; Density = "comfortable"; Conversations = true; SpellCheck = true; ReadReceipts = "ask"; ReplyNotes = true; BirthdaysOn = true; MergeSeconds = 5; ServerSearch = true; Focused = true; LockOn = true; LockMinutes = 15; LockWithWindows = true; StartPage = "inbox"; TextSize = 100; DueTaskOn = true; PgpRememberMinutes = 15; PgpWkd = true; PgpAutocrypt = true; }
 
         public static MailSettings Load()
         {
@@ -86,6 +89,7 @@ namespace HallowEmail
             if (LockMinutes != 0 && LockMinutes != 1 && LockMinutes != 5 && LockMinutes != 30) LockMinutes = 15; ReadRate = Math.Max(-10, Math.Min(10, ReadRate));   // 1.9
             if (StartPage != "today") StartPage = "inbox"; TextSize = TextSize <= 0 ? 100 : Math.Max(90, Math.Min(150, TextSize));   // 2.0
             WorkDays = WorkHours.Fix(WorkDays); WorkZone = WorkHours.FixZone(WorkZone);   // 2.1
+            if (PgpRememberMinutes != 0 && PgpRememberMinutes != 5 && PgpRememberMinutes != 60) PgpRememberMinutes = 15;   // 2.2
         }
         static readonly object saveLock = new object();
         public void Save()
@@ -140,6 +144,7 @@ namespace HallowEmail
         // the offline copy (Offline170.cs): newest400 (default), 3months, 1year, all - and whether its download is paused
         [DataMember] public string Kind; [DataMember] public string SmimeCert; [DataMember] public bool SmimeSign, SmimeEncrypt;
         [DataMember] public string OfflineScope; [DataMember] public bool OfflinePaused;
+        [DataMember] public string BridgeCert;   // 2.2: Proton Mail Bridge - the SHA-256 of the certificate you trusted for it on this PC (Proton220.cs)
         [DataMember] public string SigNew, SigReply;   // 1.9: the signatures (Profile.Signatures ids) for new mail and for replies / forwards; null = none (Signatures190.cs)
         public string Display { get { return string.IsNullOrEmpty(Label) ? Email : Label; } }
     }
@@ -240,6 +245,7 @@ namespace HallowEmail
         [DataMember] public List<SigDef> Signatures = new List<SigDef>(); [DataMember] public bool SignaturesMoved;
         [DataMember] public Dictionary<string, List<SmartCard>> Cards = new Dictionary<string, List<SmartCard>>(); [DataMember] public List<string> CardsDismissed = new List<string>();
         [DataMember] public List<BlockedSender> Blocked = new List<BlockedSender>();   // 2.1: blocked senders and domains (Block210.cs)
+        [DataMember] public List<PgpPeer> PgpPeers = new List<PgpPeer>();   // 2.2: other people's PGP public keys (Pgp220.cs) - this PC only, not in Sync
 
         public void Fix()
         {
@@ -269,6 +275,7 @@ namespace HallowEmail
             foreach (var m in Ignored) if (m.Ids == null) m.Ids = new List<string>(); foreach (var r in SweepRuns) { if (r.Moves == null) r.Moves = new List<SweepMove>(); if (r.Lines == null) r.Lines = new List<string>(); } foreach (var r in Repeats) if (r.Every < 1) r.Every = 1; foreach (var g in Signatures) if (g.Images == null) g.Images = new List<string[]>();
             Signatures190.Migrate(this);
             if (Blocked == null) Blocked = new List<BlockedSender>(); Blocked.RemoveAll(b => b == null || string.IsNullOrWhiteSpace(b.Value)); foreach (var b in Blocked) { if (b.Server == null) b.Server = new List<string>(); b.Value = b.Value.Trim().ToLowerInvariant(); }   // 2.1
+            if (PgpPeers == null) PgpPeers = new List<PgpPeer>(); PgpPeers.RemoveAll(x => x == null || string.IsNullOrEmpty(x.Email) || string.IsNullOrEmpty(x.Key));   // 2.2
             foreach (var q in QuickSteps) if (q.Actions == null) q.Actions = new List<QuickAction>();
             foreach (var g in Groups) if (g.Members == null) g.Members = new List<string>();
             foreach (var m in Pinned.Concat(Muted)) if (m.Ids == null) m.Ids = new List<string>();

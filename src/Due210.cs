@@ -155,7 +155,7 @@ namespace HallowEmail
             if (!S.DueTaskOn) { Scheduler.Disarm(); return 0; }
             var store = new MailStore(Path.Combine(MailSettings.Dir, "cache"));
             foreach (var a in P.Accounts) store.Index(a.Id);
-            ServerRules.StoreForNames = store; Smime.Book = P; ComposeState.Book = P; A11y.Settings = S;
+            ServerRules.StoreForNames = store; Smime.Book = P; Pgp.Book = P; Pgp.S = S; ProtonBridge.Book = P; ComposeState.Book = P; A11y.Settings = S;
             var E = new Engine(P, S, store);
             var before = Counts(P);
             Repeats.AskOverdue = (r, due) => "wait";   // more than one copy missed: the app asks at the next start

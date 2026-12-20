@@ -28,6 +28,7 @@ namespace HallowEmail
                 Help = "Yahoo Mail needs an app password:\n1. Open login.yahoo.com/account/security (Account security).\n2. Click \"Generate app password\" (or \"Manage app passwords\"), name it \"Hallow Email\" and click Generate.\n3. Copy the password and paste it below." },
             new Preset { Id = "icloud", Name = "iCloud Mail", Icon = "apple", Imap = "imap.mail.me.com", Smtp = "smtp.mail.me.com", SmtpPort = 587, SmtpSec = "starttls", HelpUrl = "https://account.apple.com",
                 Help = "iCloud Mail needs an app-specific password (two-factor authentication must be on):\n1. Sign in at account.apple.com > Sign-In and Security > App-Specific Passwords.\n2. Click +, name it \"Hallow Email\", and copy the password (xxxx-xxxx-xxxx-xxxx).\n3. Use your full iCloud address (name@icloud.com) as the email below." },
+            ProtonBridge.Preset,   // 2.2: Proton Mail through Proton Mail Bridge (Proton220.cs)
             new Preset { Id = "custom", Name = "Other (IMAP / SMTP)", Icon = "at", Imap = "", Smtp = "", SmtpPort = 587, SmtpSec = "starttls",
                 Help = "Any provider with IMAP and SMTP: your provider's help pages list the server names and ports (IMAP usually 993 with SSL, SMTP 465 SSL or 587 STARTTLS). If it offers app passwords, use one." } };
         public static Preset Get(string id) { return All.FirstOrDefault(p => p.Id == id) ?? All.Last(); }
@@ -44,7 +45,7 @@ namespace HallowEmail
             {
                 using (var c = new ImapClient())
                 {
-                    c.Timeout = 30000;
+                    c.Timeout = 30000; ProtonBridge.Secure(c, a, a.ImapHost);   // 2.2: Bridge's own certificate, pinned
                     c.Connect(a.ImapHost, a.ImapPort, Engine.Sec(a.ImapSecurity, a.ImapHost));
                     if (a.Auth != "password") { if (refreshToken == null) return "Sign in with " + (a.Auth == "oauth-google" ? "Google" : "Microsoft") + " first."; c.Authenticate(e.Mechanism(a)); }
                     else c.Authenticate(a.UserName ?? a.Email, password ?? "");
@@ -53,7 +54,7 @@ namespace HallowEmail
                 stage = "SMTP";
                 using (var s = new SmtpClient())
                 {
-                    s.Timeout = 30000;
+                    s.Timeout = 30000; ProtonBridge.Secure(s, a, a.SmtpHost);
                     s.Connect(a.SmtpHost, a.SmtpPort, Engine.Sec(a.SmtpSecurity, a.SmtpHost));
                     if (a.Auth != "password") s.Authenticate(e.Mechanism(a)); else s.Authenticate(a.UserName ?? a.Email, password ?? "");
                     s.Disconnect(true);
@@ -62,6 +63,7 @@ namespace HallowEmail
             }
             catch (Exception x)
             {
+                var pb = ProtonBridge.Explain(a, x); if (pb != null) return pb;   // 2.2
                 var m = x.Message ?? ""; if (!string.IsNullOrEmpty(password) && password.Length >= 4) m = m.Replace(password, "<secret>");
                 if (x is MailKit.Security.AuthenticationException) return stage + ": the server didn't accept the sign-in. Check the address and the app password. (" + m + ")";
                 return stage + ": " + m;
@@ -121,14 +123,14 @@ namespace HallowEmail
             email = Ui.Field(e != null ? e.Email : V(email)); line("Email address", email);
             name = Ui.Field(e != null ? e.Name : V(name)); name.FontFamily = (System.Windows.Media.FontFamily)Application.Current.FindResource("BodyFont"); line("Your name", name);
             label = Ui.Field(e != null ? e.Label : V(label) ?? (preset.Id == "custom" ? "" : preset.Name.Split(' ')[0])); line("Label in the list", label);
-            if (auth == "password") { pass = new PasswordBox { Style = Ui.S("Pass") }; if (passKeep != null) pass.Password = passKeep; line(preset.Id == "custom" ? "Password / app password" : "App password", pass); }
+            if (auth == "password") { pass = new PasswordBox { Style = Ui.S("Pass") }; if (passKeep != null) pass.Password = passKeep; line(preset.Id == "custom" ? "Password / app password" : preset.Id == ProtonBridge.Id ? "Bridge password" : "App password", pass); if (preset.Id == ProtonBridge.Id) { pass.ToolTip = "The password Proton Mail Bridge shows for this account - not your Proton password"; line("", Ui.Muted("Not your Proton password: in Bridge, click your account, then IMAP/SMTP - the password is there.", 11.5)); } }
             else
             {
                 clientId = Ui.Field(e != null ? e.OAuthClientId : V(clientId)); line("Client ID", clientId);
                 if (auth == "oauth-google") { clientSecret = Ui.Field(V(clientSecret)); line("Client secret", clientSecret); }
                 var si = Ui.Btn(refresh != null || (e != null && Secrets.Has("rt:" + e.Id)) ? "Signed in - sign in again" : "Sign in in my browser", SignIn, true); si.HorizontalAlignment = HorizontalAlignment.Left; line("", si);
             }
-            bool custom = (preset.Id == "custom" || e != null) && !preset.Graph;
+            bool custom = (preset.Id == "custom" || preset.Id == ProtonBridge.Id || e != null) && !preset.Graph;   // 2.2: Bridge's ports can change
             if (custom)
             {
                 imapHost = Ui.Field(e != null ? e.ImapHost : V(imapHost) ?? preset.Imap); line("IMAP server", imapHost);
@@ -137,7 +139,7 @@ namespace HallowEmail
                 smtpHost = Ui.Field(e != null ? e.SmtpHost : V(smtpHost) ?? preset.Smtp); line("SMTP server", smtpHost);
                 smtpPort = Ui.Field((e != null ? e.SmtpPort : preset.SmtpPort).ToString(), 90); smtpSec = Sec(e != null ? e.SmtpSecurity : preset.SmtpSec);
                 line("SMTP port, security", new StackPanel { Orientation = Orientation.Horizontal, Children = { smtpPort, smtpSec } });
-                user = Ui.Field(e != null ? e.UserName : V(user)); user.ToolTip = "Leave empty to use the email address"; line("User name (if different)", user);
+                user = Ui.Field(e != null ? e.UserName : V(user)); user.ToolTip = preset.Id == ProtonBridge.Id ? "Bridge's user name - your Proton address (leave empty to use the email address above)" : "Leave empty to use the email address"; line(preset.Id == ProtonBridge.Id ? "User name (Bridge)" : "User name (if different)", user);
             }
             sp.Children.Add(g);
             msg = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), FontSize = 12.5 }; sp.Children.Add(msg);
@@ -196,7 +198,7 @@ namespace HallowEmail
             var a = Build();
             if (!System.Text.RegularExpressions.Regex.IsMatch(a.Email ?? "", @"^[^@\s]+@[^@\s]+\.[^@\s]+$")) { Say("That email address doesn't look right.", "Red"); return; }
             if (string.IsNullOrEmpty(a.ImapHost) || string.IsNullOrEmpty(a.SmtpHost)) { Say("Fill in the IMAP and SMTP servers.", "Red"); return; }
-            var pw = pass != null ? pass.Password.Replace(" ", "") : null; if (preset.Id == "custom" && pass != null) pw = pass.Password;
+            var pw = pass != null ? pass.Password.Replace(" ", "") : null; if ((preset.Id == "custom" || preset.Id == ProtonBridge.Id) && pass != null) pw = pass.Password;
             if (auth == "password" && string.IsNullOrEmpty(pw) && (editing == null || !Secrets.Has("pw:" + editing.Id))) { Say("Paste the app password.", "Red"); return; }
             if (auth == "password" && string.IsNullOrEmpty(pw)) pw = Secrets.Get("pw:" + a.Id);
             var secret = clientSecret == null ? null : clientSecret.Text.Trim();

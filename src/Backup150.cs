@@ -98,7 +98,7 @@ namespace HallowEmail
         public static ImapClient Connect(Engine e, Account a, CancellationToken ct)
         {
             if (GraphMail.Is(a)) throw new InvalidOperationException("Backup works with IMAP accounts - Microsoft 365 work accounts aren't backed up yet (your mail stays safe on Microsoft's servers).");   // 1.7
-            var c = new ImapClient { Timeout = 60000 };
+            var c = new ImapClient { Timeout = 60000 }; ProtonBridge.Secure(c, a, a.ImapHost);   // 2.2
             c.Connect(a.ImapHost, a.ImapPort, Engine.Sec(a.ImapSecurity, a.ImapHost), ct);
             var mech = e.Mechanism(a); if (mech != null) c.Authenticate(mech, ct); else c.Authenticate(a.UserName ?? a.Email, Secrets.Get("pw:" + a.Id) ?? "", ct);
             return c;

@@ -142,6 +142,7 @@ namespace HallowEmail
         public static void Lock(string why)
         {
             if (C == null || !C.S.LockOn) return;
+            Pgp.Forget();   // 2.2: unlocked PGP keys are forgotten too
             if (!Locked) { Locked = true; Message = null; C.Log("locked" + (why == null ? "" : ": " + why)); }
             var app = Application.Current;
             if (app != null)

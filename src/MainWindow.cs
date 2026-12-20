@@ -181,10 +181,10 @@ namespace HallowEmail
                 List<FolderInfo> folders; Dictionary<string, int> unread; lock (c.Store.Lock) { folders = idx.Folders.ToList(); unread = UnreadByFolder(idx); }   // 2.0: one pass, not one per folder
                 foreach (var f in folders.OrderBy(f => RoleOrder(f.Role)).ThenBy(f => f.Name))
                 {
-                    if (f.Role == "all") continue;
+                    if (f.Role == "all" || ProtonBridge.IsContainer(a, f)) continue;   // 2.2: Bridge's "Folders" / "Labels" holders
                     if (SharedBoxes.IsShared(c.P, a.Id, f.Name)) continue;   // 1.8: shared mailboxes are listed under their own caption below
                     var key = "folder:" + a.Id + "|" + f.Name; int n; unread.TryGetValue(f.Name ?? "", out n);
-                    var b = NavBtn(key, f.Short, RoleIcon(f.Role), f.Role == "sent" || f.Role == "drafts" || f.Role == "trash" ? 0 : n); b.Padding = new Thickness(22, 6, 12, 6);
+                    var b = NavBtn(key, ProtonBridge.Name(a, f), ProtonBridge.IsLabel(a, f) ? "tag" : RoleIcon(f.Role), f.Role == "sent" || f.Role == "drafts" || f.Role == "trash" ? 0 : n); b.Padding = new Thickness(22, 6, 12, 6);
                     sp.Children.Add(b);
                 }
             }

@@ -568,7 +568,7 @@ namespace HallowEmail.Tests
                 Ok(p.Outbox[0].OkLate, "2.1 due: Send it now - marked to go");
                 p.Outbox.Clear(); w.Rebuild();
                 c.S.WhatsNewSeen = "pending:" + Program.Version; w.Rebuild(); texts = TextsIn((DependencyObject)w.Content);
-                Ok(texts.Contains("What's new in Hallow Email " + Program.Version) && texts.Any(t => t != null && t.StartsWith("Block sender")), "2.1 what's new: the card lists 2.1's features");
+                Ok(texts.Contains("What's new in Hallow Email " + Program.Version) && Welcome.New.Any(t => t[0].StartsWith("Block sender")), "2.1 what's new: the card shows, and What's new still lists 2.1's features (newer versions lead)");
                 Welcome.Dismiss(c.S); w.Rebuild();
                 w.Show("settings"); texts = TextsIn((DependencyObject)w.Content);
                 Ok(new[] { "WORKING HOURS", "BLOCKED SENDERS" }.All(x => texts.Any(t => t != null && t.Replace(" ", "").ToUpperInvariant() == x.Replace(" ", ""))) && texts.Any(t => t != null && t.StartsWith("Send later, snooze and follow-ups also work while")), "2.1 settings: Working hours, Blocked senders and the Send later switch");

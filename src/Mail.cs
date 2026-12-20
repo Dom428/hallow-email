@@ -27,6 +27,8 @@ namespace HallowEmail
         public MimeMessage Message;
         public string Calendar;   // 1.3: the iCalendar text of an invite (text/calendar part or an .ics attachment), see Invites130.cs
         public SmimeInfo Security;   // 1.7: signed and / or encrypted (S/MIME, Smime170.cs), null = neither
+        public PgpInfo Pgp;   // 2.2: signed and / or encrypted with PGP (Pgp220.cs), null = neither
+        public List<PgpOffer> PgpOffers = new List<PgpOffer>();   // 2.2: public keys that came with it (Autocrypt, attached) - offered, never added by themselves
     }
     public class AttachPart { public string Name; public string Type; public byte[] Data; public AttachInfo Info; }
 
@@ -37,6 +39,7 @@ namespace HallowEmail
             var v = new BodyView();
             using (var ms = new MemoryStream(raw)) v.Message = MimeMessage.Load(ms);
             v.Security = Smime.Open(v.Message);   // 1.7: decrypts / checks the signature, leaving the readable content as the body
+            try { v.Pgp = HallowEmail.Pgp.Open(v.Message); } catch (Exception e) { v.Pgp = new PgpInfo { Damaged = true, Error = "The PGP part couldn't be read (" + e.Message + ")." }; }   // 2.2: the same for PGP
             var m = v.Message;
             try { v.Html = m.HtmlBody; } catch { }
             try { v.Text = m.TextBody; } catch { }
@@ -56,6 +59,7 @@ namespace HallowEmail
                     a.Info = Attachments.Inspect(a.Name, data); v.Attachments.Add(a);
                 }
             }
+            try { v.PgpOffers = HallowEmail.Pgp.Offers(v.Message, v.Attachments); } catch { }   // 2.2
             return v;
         }
         // 1.5: the attachments the server's BODYSTRUCTURE lists (the same choice as Body() above: real attachments and named parts,
@@ -336,7 +340,7 @@ namespace HallowEmail
             if (GraphMail.Is(a)) return new GraphMailClient(a).Send(msg);   // 1.7: sendMail (big attachments through upload sessions)
             using (var smtp = new SmtpClient())
             {
-                smtp.Timeout = 60000;
+                smtp.Timeout = 60000; ProtonBridge.Secure(smtp, a, a.SmtpHost);   // 2.2
                 smtp.Connect(a.SmtpHost, a.SmtpPort, Sec(a.SmtpSecurity, a.SmtpHost));
                 var mech = Mechanism(a); if (mech != null) smtp.Authenticate(mech); else smtp.Authenticate(a.UserName ?? a.Email, Secrets.Get("pw:" + a.Id) ?? "");
                 smtp.Send(msg); smtp.Disconnect(true);
@@ -463,7 +467,7 @@ namespace HallowEmail
                 {
                     using (var c = new ImapClient())
                     {
-                        c.Timeout = 60000; State = "connecting";
+                        c.Timeout = 60000; State = "connecting"; ProtonBridge.Secure(c, A, A.ImapHost);   // 2.2: Proton Mail Bridge's pinned certificate
                         c.Connect(A.ImapHost, A.ImapPort, Engine.Sec(A.ImapSecurity, A.ImapHost), stop.Token);
                         var mech = E.Mechanism(A);
                         if (mech != null) c.Authenticate(mech, stop.Token); else c.Authenticate(A.UserName ?? A.Email, Secrets.Get("pw:" + A.Id) ?? "", stop.Token);
@@ -484,7 +488,7 @@ namespace HallowEmail
                 catch (OperationCanceledException) { }
                 catch (Exception e)
                 {
-                    fails++; AttentionCode = Attention.Classify(e); State = "error: " + Clean(e is AuthenticationException ? "the server didn't accept the sign-in (" + e.Message + ")" : e.Message);
+                    fails++; AttentionCode = Attention.Classify(e); State = "error: " + (ProtonBridge.Explain(A, e) ?? Clean(e is AuthenticationException ? "the server didn't accept the sign-in (" + e.Message + ")" : e.Message));
                     E.Note(A.Id + ": " + State); E.Fire();
                     // anything that was waiting gets an answer (the error)
                     Action<ImapClient> a; while (q.TryTake(out a)) { try { a(null); } catch { } }

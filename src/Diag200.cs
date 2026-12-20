@@ -68,9 +68,9 @@ namespace HallowEmail
                 ImapClient ic = null;
                 try
                 {
-                    ic = new ImapClient { Timeout = TimeoutMs };
+                    ic = new ImapClient { Timeout = TimeoutMs }; ProtonBridge.Secure(ic, a, a.ImapHost);   // 2.2
                     try { ic.Connect(a.ImapHost, a.ImapPort, Engine.Sec(a.ImapSecurity, a.ImapHost), ct); l.Add(new DiagStep { Name = "Secure connection", Ok = true, Warn = !ic.IsSecure, Words = ic.IsSecure ? "Connected securely to " + a.ImapHost + "." : "Connected, but without encryption (only for test servers)." }); }
-                    catch (Exception x) { l.Add(new DiagStep { Name = "Secure connection", Words = Plain(x, a.ImapHost, a.ImapPort) }); ic = null; }
+                    catch (Exception x) { l.Add(new DiagStep { Name = "Secure connection", Words = ProtonBridge.Explain(a, x) ?? Plain(x, a.ImapHost, a.ImapPort) }); ic = null; }
                     if (ic != null)
                     {
                         try { var mech = e.Mechanism(a); if (mech != null) ic.Authenticate(mech, ct); else ic.Authenticate(a.UserName ?? a.Email, Secrets.Get("pw:" + a.Id) ?? "", ct); l.Add(new DiagStep { Name = "Signing in", Ok = true, Words = "Signed in." }); }
@@ -93,6 +93,7 @@ namespace HallowEmail
                     {
                         try
                         {
+                            ProtonBridge.Secure(sc, a, a.SmtpHost);   // 2.2
                             sc.Connect(a.SmtpHost, a.SmtpPort, Engine.Sec(a.SmtpSecurity, a.SmtpHost), ct);
                             var mech = e.Mechanism(a); if (mech != null) sc.Authenticate(mech, ct); else sc.Authenticate(a.UserName ?? a.Email, Secrets.Get("pw:" + a.Id) ?? "", ct);
                             l.Add(new DiagStep { Name = "Sending", Ok = true, Words = "Ready to send through " + a.SmtpHost + "." });

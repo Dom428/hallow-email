@@ -214,8 +214,8 @@ namespace HallowEmail.Tests
                 var un = A11y.Unnamed(w.Content); Ok(un.Count == 0, "2.1.1 accessibility: the page - every control named" + (un.Count == 0 ? "" : ": " + string.Join(", ", un.Take(4))));
                 var dir = Path.Combine(Out, "ui211"); Directory.CreateDirectory(dir); Snap.Save(w, Path.Combine(dir, "masked-learned.png"), 1360, 0);
                 c.S.WhatsNewSeen = "pending:" + Program.Version; w.Show("inbox"); w.Rebuild(); texts = TextsIn((DependencyObject)w.Content);
-                Ok(texts.Contains("What's new in Hallow Email " + Program.Version) && texts.Any(x => x != null && x.StartsWith("Masked addresses on all your devices")), "2.1.1 what's new: the card leads with masked addresses on all your devices");
-                Ok(Welcome.History[0][0] == "2.1.1", "2.1.1 what's new: the version history has 2.1.1 on top");
+                Ok(Welcome.New211.Any(x => x[0] == "Masked addresses on all your devices") && Welcome.New.Any(x => x[0] == "Masked addresses on all your devices"), "2.1.1 what's new: masked addresses on all your devices is still in What's new (2.2 leads with its own)");
+                Ok(Welcome.History.Any(h => h[0] == "2.1.1") && new Version(Welcome.History[0][0]) >= new Version("2.1.1"), "2.1.1 what's new: the version history has 2.1.1 (2.2 is on top now)");
                 Welcome.Dismiss(c.S);
             }
             finally { Cal.Clock = keepClock; }
@@ -224,9 +224,9 @@ namespace HallowEmail.Tests
         // ---------------- start-up with 2.1 files (profile with 2.1 masked addresses, settings, and a 2.1 sync state)
         static void StartupTests211()
         {
-            Ok(Program.Version == "2.1.1", "2.1.1 version");
+            Ok(new Version(Program.Version) >= new Version("2.1.1"), "2.1.1 version (or later)");
             var exe = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(Run).Assembly.Location), "..", "HallowEmail.exe"));
-            var fv = FileVersionInfo.GetVersionInfo(exe).FileVersion; Eq("2.1.1.0", fv, "2.1.1 version: HallowEmail.exe's FileVersion");
+            var fv = FileVersionInfo.GetVersionInfo(exe).FileVersion; Eq(Program.Version + ".0.0".Substring(0, Program.Version.Count(ch => ch == '.') == 1 ? 4 : 2), fv, "2.1.1 version: HallowEmail.exe's FileVersion matches the version");
             var acc = "{\"Id\":\"o1\",\"Email\":\"alex@example.test\",\"Name\":\"Alex Rivera\",\"Label\":\"Home\",\"Preset\":\"custom\",\"ImapHost\":\"127.0.0.1\",\"ImapPort\":1,\"ImapSecurity\":\"none\",\"SmtpHost\":\"127.0.0.1\",\"SmtpPort\":1,\"SmtpSecurity\":\"none\",\"UserName\":\"alex@example.test\",\"Auth\":\"password\",\"Off\":true}";
             var prof = "{\"Accounts\":[" + acc + "],\"CfZone\":\"mydomain.example\",\"CfZoneId\":\"zone123\",\"CfForwardTo\":\"alex@example.test\",\"MaskedAddresses\":[{\"Address\":\"shop.1a2b@mydomain.example\",\"RuleId\":\"r1\",\"Note\":\"shop.example\",\"Created\":\"2026-12-01T10:00:00\",\"Off\":false,\"Site\":\"shop.example\",\"Source\":\"keys\",\"Kept\":false},{\"Address\":\"old.2@mydomain.example\",\"RuleId\":\"r2\",\"Note\":\"forum\",\"Created\":\"2026-11-01T10:00:00\",\"Off\":true,\"Site\":null,\"Source\":\"app\",\"Kept\":true}],\"Blocked\":[{\"Value\":\"@spam.example\",\"Added\":\"2026-12-01T09:00:00Z\",\"Note\":\"this PC\",\"Server\":[]}],\"SignaturesMoved\":true,\"ContactsBuilt\":true}";
             var sets = "{\"StartPage\":\"inbox\",\"WhatsNewSeen\":\"2.1\",\"LastVersion\":\"2.1\",\"DueExplained\":true,\"DueTaskOn\":false}";
@@ -242,7 +242,7 @@ namespace HallowEmail.Tests
             {
                 Ok(Until(() => Cmd(exe, env, "ping").StartsWith("0 ok"), 20000) && !app.HasExited, "2.1.1 start-up: 2.1 files start");
                 var st = Cmd(exe, env, "status");
-                Ok(st.Contains("\"version\":\"2.1.1\"") && st.Contains("\"maskedAddresses\":1") && st.Contains("\"blockedSenders\":1"), "2.1.1 start-up: status - version 2.1.1, the masked address that's on, the blocked sender: " + (st.Length > 300 ? st.Substring(0, 300) : st));
+                Ok(st.Contains("\"version\":\"" + Program.Version + "\"") && st.Contains("\"maskedAddresses\":1") && st.Contains("\"blockedSenders\":1"), "2.1.1 start-up: status - version 2.1.1, the masked address that's on, the blocked sender: " + (st.Length > 300 ? st.Substring(0, 300) : st));
                 Ok(Cmd(exe, env, "quit").StartsWith("0 ok") && app.WaitForExit(10000), "2.1.1 start-up: quits cleanly");
             }
             finally { try { if (!app.HasExited) app.Kill(); } catch { } }
@@ -251,7 +251,7 @@ namespace HallowEmail.Tests
             {
                 var p = Profile.Load(); var s = MailSettings.Load(); var ss = SyncState.Load();
                 Ok(p.MaskedAddresses.Count == 2 && p.MaskedAddresses.All(m => !m.FromSync && m.To == null && m.Want == null) && p.MaskedAddresses[0].RuleId == "r1" && p.MaskedAddresses[1].Off && p.MaskedAddresses[1].Kept, "2.1.1 start-up: 2.1 masked addresses kept - made here, no request waiting, rule ids and Off / Kept as they were");
-                Ok(s.LastVersion == "2.1.1" && Welcome.Showing(s), "2.1.1 start-up: settings saved as 2.1.1, What's new waiting");
+                Ok(s.LastVersion == Program.Version && Welcome.Showing(s), "2.1.1 start-up: settings saved as 2.1.1, What's new waiting");
                 Ok(ss.DeviceId == "d2100000aaa" && ss.Fields.Count == 1 && ss.TypesOn.Contains("blocked") && !ss.TypesOn.Contains("masked") && ss.Seq == 4, "2.1.1 start-up: the 2.1 sync state loads as it was (masked will join like a newly switched-on type)");
                 var recs = SyncTypes.Find("masked").Extract(new SyncCtx { P = p }).ToList();
                 Ok(recs.Count == 2 && (string)recs[1].Value["site"] == "forum" && (string)recs[0].Value["to"] == "alex@example.test", "2.1.1 start-up: 2.1 addresses go into sync with their site and destination");

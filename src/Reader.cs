@@ -134,6 +134,7 @@ namespace HallowEmail
             if (labels.Count > 0 || tpill != null || via != null) { var lp = new WrapPanel { Margin = new Thickness(48, 0, 0, 4) }; if (via != null) { var vp = Ui.Pill("via " + via, "Lilac", "LilacBg"); vp.ToolTip = "Sent to your masked address for " + via + " - replies go from that address"; lp.Children.Add(vp); } foreach (var l in labels) lp.Children.Add(CategoryList.Find(c.P, l) != null ? (UIElement)CategoryList.Pill(c.P, l, false) : Ui.Pill(l, "Lilac", "LilacBg"));   /* 1.8: colour categories */ if (tpill != null) lp.Children.Add(Ui.Pill(tpill.Item1, tpill.Item2, tpill.Item3)); top.Children.Add(lp); }
             var rcp = Receipts.Bar(w, m, () => Build(m, conv, firstTime)); if (rcp != null) top.Children.Add(rcp);   // 1.6: they asked for a read receipt
             var sec = SmimeUi.Card(w, m, body); if (sec != null) top.Children.Add(sec);   // 1.7: signed / encrypted (S/MIME)
+            var pgc = PgpUi.Card(w, m, body, () => Build(m, conv, firstTime)); if (pgc != null) top.Children.Add(pgc);   // 2.2: PGP
             // 1.5: waiting for a reply / came back with no reply / a reminder; pinned or muted
             var fb = FollowUpUi.Banner(w, m, () => Build(m, conv, firstTime)); if (fb != null) top.Children.Add(fb);
             var convList = conv ?? new List<MailItem> { m };

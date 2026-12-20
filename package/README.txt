@@ -1,7 +1,19 @@
-HALLOW EMAIL 2.1.1 - a private desktop email client, Hallow style
+HALLOW EMAIL 2.2 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 2.2
+- PGP (OpenPGP): Settings > Encryption - create a key (Curve25519, or RSA 4096) with a passphrase, import or export
+  .asc keys. Your secret keys stay on this PC (DPAPI, and locked by your passphrase) and never go through Sync.
+- Encrypt (PGP) and Sign (PGP) when you write (PGP/MIME, attachments included). Encrypting needs everyone's key - it
+  says who's missing. PGP doesn't hide the subject or who the email is to.
+- PGP mail you get is decrypted and its signature checked: "Encrypted with PGP", "Signed by ...", and a red warning
+  when an email was changed after it was signed. Keys from Autocrypt, attachments or WKD (asks only the recipient's
+  own mail domain; a setting) - always shown with their fingerprint, and a changed key is a warning.
+- Proton Mail through Proton Mail Bridge: Add account > Proton Mail (via Bridge), with the Bridge password that Bridge
+  shows (not your Proton password). Bridge's certificate is pinned on this PC after you confirm its fingerprint.
+- Ships BouncyCastle.Cryptography.dll 2.7.0 (MIT) for PGP. The phone app doesn't do PGP yet.
 
 WHAT'S NEW IN 2.1.1
 - Masked addresses go to your other PCs and the Hallow Email phone app through Hallow Email Sync (never the Cloudflare
@@ -176,4 +188,4 @@ YOU NEED TO
 - Make an app password for each account (the wizard explains it), or register your own OAuth client ID.
 - For your own domain: turn on Cloudflare Email Routing and verify your inbox there (the "Your addresses" page explains it).
 
-Licences: MailKit / MimeKit (MIT), Microsoft WebView2 SDK, .NET packages (MIT), Font Awesome Free (CC BY 4.0) - see licenses\.
+Licences: MailKit / MimeKit (MIT), BouncyCastle (MIT), Microsoft WebView2 SDK, .NET packages (MIT), Font Awesome Free (CC BY 4.0) - see licenses\.

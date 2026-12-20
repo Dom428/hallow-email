@@ -95,9 +95,10 @@ namespace HallowEmail
                 sens.VerticalAlignment = VerticalAlignment.Center; sens.Margin = new Thickness(6, 0, 8, 0);
                 var info = new StackPanel();
                 info.Children.Add(Icons.WithText(Preset.Get(a.Preset).Icon, a.Display + "  -  " + a.Email, 13, Ui.R("Text")));
-                info.Children.Add(Ui.Muted((GraphMail.Is(a) ? "Microsoft 365 work or school account" : a.Auth == "password" ? "App password" : "OAuth (" + (a.Auth == "oauth-google" ? "Google" : "Microsoft") + ")") + "  |  " + MainWindow.StateText(Snap.On ? "idle" : c.E.State(a.Id)), 11.5));
+                info.Children.Add(Ui.Muted((GraphMail.Is(a) ? "Microsoft 365 work or school account" : ProtonBridge.Is(a) ? "Bridge password" : a.Auth == "password" ? "App password" : "OAuth (" + (a.Auth == "oauth-google" ? "Google" : "Microsoft") + ")") + "  |  " + MainWindow.StateText(Snap.On ? "idle" : c.E.State(a.Id)), 11.5));
                 var wk = c.E.W(a.Id); var att = Snap.On || wk == null ? null : wk.AttentionCode;
-                if (att != null) { var at = Ui.Muted("Needs attention: " + Attention.Text(att), 11.5); at.Foreground = Ui.R("Amber"); info.Children.Add(at); }
+                if (ProtonBridge.Is(a)) { var pd = Ui.Muted("Proton Mail through Proton Mail Bridge. " + ProtonBridge.Details, 11.5); pd.TextWrapping = TextWrapping.Wrap; info.Children.Add(pd); }   // 2.2
+                if (att != null) { var at = Ui.Muted("Needs attention: " + (ProtonBridge.Is(a) && att == Attention.Unreachable ? ProtonBridge.NotRunning : Attention.Text(att)), 11.5); at.Foreground = Ui.R("Amber"); info.Children.Add(at); }
                 row.Children.Add(info); row.Children.Add(b); acc.Children.Add(row);
             }
             if (c.P.Accounts.Count == 0) acc.Children.Add(Ui.Muted("No accounts yet.", 12.5, 8));
@@ -124,6 +125,7 @@ namespace HallowEmail
                 ReceiptChoice(w),   // 1.6
                 SenderList(w, "Senders allowed to show images", c.P.ImageSenders)));
             // 1.6: writing
+            sp.Children.Add(Section("Encryption", PgpUi.Items(w)));   // 2.2: PGP keys (PgpUi220.cs), next to S/MIME
             sp.Children.Add(Section("Writing",
                 Ui.Switch("Check spelling as I type (in the Windows language)", S.SpellCheck, on => { S.SpellCheck = on; S.Save(); }),
                 Ui.Muted("Right-click a word with a red line for suggestions, Ignore or Add to dictionary. Your own words: " + Spelling.Words().Count + " (custom.lex in the data folder). Paste or drag pictures straight into the text; type @ and a name to add someone to To.", 11.5, 0)));
@@ -189,6 +191,7 @@ namespace HallowEmail
                 AboutRow(w),   // 2.0: what's new and the version history, the keyboard shortcuts
                 Ui.Muted("What powers it:", 12, 4),
                 Ui.Muted("- MailKit and MimeKit (MIT, .NET Foundation and Contributors): talking to your mail servers and reading messages", 11.5, 2),
+                Ui.Muted("- BouncyCastle.Cryptography 2.7.0 (MIT, The Legion of the Bouncy Castle Inc.): PGP (OpenPGP)", 11.5, 2),
                 Ui.Muted("- Microsoft Edge WebView2 (Microsoft's licence): the locked-down formatted mail view", 11.5, 2),
                 Ui.Muted("- Microsoft Defender (part of Windows): the virus scan before an attachment opens", 11.5, 2),
                 Ui.Muted("- Windows data protection (DPAPI): the encryption key for your mail cache and passwords", 11.5, 2),

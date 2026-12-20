@@ -18,14 +18,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Email")]
 [assembly: AssemblyProduct("Hallow Email")]
 [assembly: AssemblyDescription("A private desktop email client, Hallow style")]
-[assembly: AssemblyVersion("2.1.1.0")]
-[assembly: AssemblyFileVersion("2.1.1.0")]
+[assembly: AssemblyVersion("2.2.0.0")]
+[assembly: AssemblyFileVersion("2.2.0.0")]
 
 namespace HallowEmail
 {
     public static class Program
     {
-        public const string Version = "2.1.1";
+        public const string Version = "2.2";
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 
         // MailKit / MimeKit and their helpers sit next to the exe; older references (System.Memory 4.0.1.x etc.) are answered with the copy we ship
@@ -126,6 +126,7 @@ namespace HallowEmail
             WorkHours.S = S; FreeBusy.Work = WorkHours.WorkOn;   // 2.1: working hours (WorkHours210.cs)
             ComposeState.Book = P;   // 1.6: contact groups in To / Cc / Bcc
             Smime.Book = P;   // 1.7: senders' certificates (S/MIME)
+            Pgp.Book = P; Pgp.S = S; ProtonBridge.Book = P;   // 2.2: PGP keys (Pgp220.cs), Proton Mail Bridge's trusted certificate (Proton220.cs)
             A11y.Settings = S;   // 2.0: text size for dialogs
             if (snapMode) return;
             Store.Words = new SearchIndex(); SearchIndex.Current = Store.Words; Store.Words.AddAll(Store.All());   // 2.0: the search index fills in the background (Speed200.cs)

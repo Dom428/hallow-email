@@ -218,6 +218,7 @@ namespace HallowEmail
             rr.Click += (o, e) => { st.ReadReceipt = rr.IsChecked == true; dirty = true; };
             tl.Children.Add(rr);
             SmimePills(tl);   // 1.7
+            PgpPills(tl);   // 2.2
         }
 
         // ---------------- contact groups as chips under the address fields

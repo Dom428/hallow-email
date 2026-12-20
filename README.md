@@ -8,6 +8,37 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 2.2: PGP (OpenPGP) encryption, and Proton Mail through Proton Mail Bridge.**
+- **Your PGP keys** (Settings > Encryption): **Create a key** (Curve25519 - Ed25519 for signing, X25519 for encryption - or RSA
+  4096 for older PGP apps) with a passphrase, **Import** an armored `.asc` (your secret key or someone's public key), **Export
+  public key**, **Export secret key** (asks first, with a warning), **Delete** (asks first). Your secret keys stay on this PC only
+  (see Privacy below) and never go through Sync. After you unlock a key it's remembered for this session only - 15 minutes by
+  default (Never / 5 / 15 / 60 minutes); locking Hallow Email forgets it at once.
+- **Other people's keys** come from their mail (an **Autocrypt** header, or an attached `.asc` / `application/pgp-keys` key - shown
+  with **Add key**, never trusted silently), from **Import a key...**, or from **WKD** (Web Key Directory). Every key shows its
+  fingerprint. If someone's key changes, Hallow Email warns you and keeps the old one until you choose **Use the new key** - it
+  won't encrypt to them meanwhile. They stay on this PC (not in Sync yet) - import them on your other PCs too.
+- **Writing**: **Encrypt (PGP)** and **Sign (PGP)** in the composer (shown when you have a key for the From address). Encrypting
+  needs a key for every recipient - it says who's missing - and also encrypts to you, so the Sent copy opens. The email is PGP/MIME
+  (RFC 3156) with the whole body inside, attachments included. **Attach my key** adds your public key; an Autocrypt header with
+  your key goes on every email from that address (a setting, on). S/MIME and PGP can't be used on the same email.
+- **Reading**: PGP/MIME and inline PGP (`-----BEGIN PGP MESSAGE-----`) are decrypted, and detached and cleartext signatures checked.
+  The reader says **Encrypted with PGP**, **Signed by <name> <address> - key <short fingerprint>**, **Signature doesn't match - the
+  email was changed after it was signed** (red), **Signed with a key you don't have** (with Look up their key / Add key), or
+  **Unlock your key to read this** (asks for your passphrase). Like S/MIME, decrypted text is kept in the encrypted cache so search
+  finds it.
+- **What PGP doesn't hide**: the subject, who it's from and to, and when - only the text and attachments are encrypted.
+- **WKD** ("Look up recipients' keys (WKD)", on by default): asks only the recipient's own mail domain - `openpgpkey.<domain>`
+  then `<domain>` - over HTTPS. That server learns that someone looked up that address (and your IP address). No key servers.
+- **Proton Mail (via Bridge)**: a new Add account choice. Proton Mail Bridge (Proton's app, paid plans) runs on this PC: Hallow
+  Email talks to it at **127.0.0.1:1143 (IMAP) and 127.0.0.1:1025 (SMTP)**, STARTTLS - the ports stay editable. Use the **Bridge
+  password** that Bridge shows, not your Proton password. Bridge's own certificate is shown with its SHA-256 fingerprint the first
+  time ("Trust Proton Mail Bridge's certificate on this PC?") and then pinned: only that exact certificate is accepted, and you're
+  asked again if it changes. This only ever applies to a Bridge account on 127.0.0.1 / ::1 / localhost - certificate checks are
+  never turned off otherwise. If Bridge isn't running, it says so. Proton folders and labels show with their own names.
+  Proton mail is already end-to-end encrypted on Proton's servers; Bridge decrypts it on this PC and hands it to Hallow Email.
+- Hallow Email ships **BouncyCastle.Cryptography 2.7.0** (MIT) next to the exe for PGP. The phone app doesn't do PGP yet.
+
 **New in 2.1.1: masked addresses on all your devices.**
 - **Masked addresses sync** through Hallow Email Sync (a new record type, `masked`), so your other PCs and the Hallow Email phone app
   know them: the site, who made it (you or Hallow Keys), on / off, where its mail is forwarded and when it was made. **Never the
@@ -406,6 +437,12 @@ Windows 11; without it mail is shown as plain text).
   permission > Microsoft Graph > Delegated: **Mail.ReadWrite**, **Mail.Send** and **offline_access** - scopes
   `https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send offline_access`. Your organisation's admin may
   have to approve them ("Grant admin consent"). Paste the Application (client) ID into the wizard and **Sign in in my browser**.
+- **Proton Mail (2.2)**: install **Proton Mail Bridge** from proton.me/mail/bridge (it needs a paid Proton plan), open it and sign in
+  with your Proton account. In Bridge, pick your account and open **IMAP/SMTP** (Mailbox details / configuration): it shows the
+  user name (your Proton address), the **Bridge password** and the ports. In Hallow Email: Add an account > **Proton Mail (via
+  Bridge)**, enter your Proton address and paste the Bridge password (not your Proton password). If Bridge shows other ports than
+  1143 / 1025, change them on the form. The first time, Hallow Email shows Bridge's certificate fingerprint and asks whether to
+  trust it on this PC. Bridge has to be running for mail to come in.
   The calendar, tasks, contacts and automatic replies on that account ask for their own permissions when you turn them on, as
   below. Backup (.mbox export / import) works with these accounts too (1.8).
 - **OAuth instead (optional)**: register your own app - Google Cloud console (OAuth client ID, type Desktop app, scope
@@ -444,7 +481,11 @@ Windows 11; without it mail is shown as plain text).
 - **S/MIME (1.7, optional)**: get an email (S/MIME) certificate from your organisation or a certificate provider and install it for
   your Windows user (Current user > Personal, with its private key). Then Settings > Accounts > **Certificate...**. Hallow Email only
   reads that certificate store - it never adds, changes or exports certificates. To encrypt to someone you need one signed email
-  from them first (their certificate is remembered, encrypted). PGP isn't supported.
+  from them first (their certificate is remembered, encrypted). For PGP see below.
+- **PGP (2.2, optional)**: Settings > Encryption > **Create a key...** (or **Import a key...** to bring a key from GnuPG, Thunderbird,
+  Proton - in Proton: Settings > Encryption and keys > Export). Pick a passphrase you won't forget: nobody can recover it. **Export
+  secret key...** for a backup, and keep that file safe. To encrypt to someone you need their public key: from an email of theirs
+  (**Add key**), a file they sent (**Import a key...**), or found by WKD.
 - **Default mail app (1.7, optional)**: Settings > Apps > **Make Hallow Email the default**, then choose Hallow Email for "Email" /
   MAILTO on the Windows page that opens. It writes only to your own user's part of the registry
   (`HKCU\Software\Clients\Mail\Hallow Email`, `HKCU\Software\Classes\HallowEmail.mailto`, `HKCU\Software\RegisteredApplications`);
@@ -479,11 +520,13 @@ Windows 11; without it mail is shown as plain text).
 - Data: `%APPDATA%\HallowEmail` - `settings.json` (look and switches only), `profile.bin` (accounts' server settings, rules, sender
   lists, the spam filter, snoozes, the Outbox, contacts, templates, 1.5's follow-ups, pins and mutes, 1.6's saved searches, Quick Steps, contact groups, synced address books and automatic replies - encrypted), `calendar.bin` (1.4: your calendars and events, encrypted the same way), `tasks.bin` (1.6: your tasks, encrypted the same way), `custom.lex` (1.6: words you added to the spelling dictionary), `invites\` (.ics files you chose to add
   to your calendar), `secrets.dat` (app passwords, refresh tokens, the Cloudflare token -
-  DPAPI), `cache.key` (the cache key, DPAPI), `cache\<account>\` (the encrypted mail cache), `status.json`, `crashes\`. WebView2's
+  DPAPI), `pgp-keys.dat` (2.2: your PGP secret keys - DPAPI for your Windows user, and each key also locked by its own passphrase
+  inside; other people's public keys are in `profile.bin`), `cache.key` (the cache key, DPAPI), `cache\<account>\` (the encrypted mail cache), `status.json`, `crashes\`. WebView2's
   own scratch folder: `%LOCALAPPDATA%\HallowEmail\WebView2` (no mail is kept there - mail is loaded from memory).
 - Passwords and tokens are never logged, never in status or over the pipe, and scrubbed from crash reports.
 - Network: only your IMAP / SMTP servers (or Microsoft Graph for a Microsoft 365 work account); your calendar servers when the calendar is on for an account (CalDAV, Google Calendar
-  or Microsoft Graph); Cloudflare's API when you create or turn off a masked address; one-click unsubscribe
+  or Microsoft Graph); Cloudflare's API when you create or turn off a masked address; a recipient's own mail domain (WKD, HTTPS) when you look up their PGP key
+  and "Look up recipients' keys (WKD)" is on; one-click unsubscribe
   requests when you confirm one; GitHub for update checks; images you chose to load.
 - "Forget this account" (Settings > Accounts > Remove) deletes its password and its cache on this PC; the mail on the server stays.
 
@@ -588,6 +631,17 @@ archive keeping them). `EmailTests.exe Tests170` runs just one group.
 - Start-up with **1.8, 1.9 and 2.0 profile / settings / sync files** in the real exe.
 - Speed with 50,000 made-up messages, with budgets in `testsTests200Ui.cs`: `SpeedBudgetMs` = 3000 for the inbox drawn and usable after loading the cache (measured about 1.1 s), and `ExeStartBudgetMs` = 15000 for the real exe starting with them headless (measured about 1.5 s).
 
+2.2 adds 136 checks (`EmailTests.exe Tests220`), with keys made in the test only (and RFC 9580's published sample key and signature):
+- Curve25519 and RSA 4096 keys, the key file on disk (no key readable without DPAPI, still passphrase-locked inside), unlocking and
+  forgetting, armored import / export.
+- PGP/MIME encrypt + sign round trips with an attachment, sign only, a changed email (red), no key, a locked key, a signer you don't
+  have, inline PGP and cleartext signatures, Attach my key, missing recipients, a changed recipient key.
+- WKD hashes and URLs (the draft's own example) and answers from a stand-in (never the network), Autocrypt headers, and RFC 9580's
+  sample Ed25519 signature checked.
+- Proton Mail Bridge: the preset, certificate pinning with made-up certificates (pinned, changed, declined, never for a server that
+  isn't this PC), "Bridge isn't running" on a closed port of 127.0.0.1, folder and label names.
+
 `HallowEmail.exe --snap <folder>` renders every window in dark and light with made-up mailboxes.
 
-Font Awesome Free icons (CC BY 4.0). MailKit and MimeKit by Jeffrey Stedfast / .NET Foundation (MIT).
+Font Awesome Free icons (CC BY 4.0). MailKit and MimeKit by Jeffrey Stedfast / .NET Foundation (MIT). PGP by
+BouncyCastle.Cryptography 2.7.0, The Legion of the Bouncy Castle Inc. (MIT, `licenses\BouncyCastle-LICENSE.txt`).
