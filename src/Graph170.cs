@@ -300,7 +300,7 @@ namespace HallowEmail
                 if (have.TryGetValue(id, out cur))
                 {
                     cur.Seen = CalHttp.B(x, "isRead"); if (x.ContainsKey("flag")) cur.Flagged = CalHttp.S(CalHttp.O(x, "flag"), "flagStatus") == "flagged";
-                    if (x.ContainsKey("subject")) cur.Subject = CalHttp.S(x, "subject");
+                    if (x.ContainsKey("subject")) { var ns = CalHttp.S(x, "subject"); if (cur.OuterSubject == null || ns != cur.OuterSubject) { cur.Subject = ns; cur.OuterSubject = null; } }   // 2.3: "..." outside keeps the real subject from inside
                     Labels(cur, x); E.Store.Put(cur); continue;
                 }
                 uint uid; lock (E.Store.Lock) { if (info.UidNext == 0) info.UidNext = 1; uid = info.UidNext++; }

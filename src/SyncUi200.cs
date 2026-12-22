@@ -162,7 +162,7 @@ namespace HallowEmail
                 else row.Children.Add(Ui.Ghost("Sync now", () => { h.Now(() => { if (w.Page == "settings") w.Show("settings"); w.Say(h.LastResult ?? "Synced."); }); w.Say("Syncing..."); }));
             }
             l.Add(row);
-            l.Add(Ui.Muted("Syncs what mail servers don't keep - VIPs, Focused / Other, categories, rules and sweeps, Quick Steps, saved searches, signatures, templates, learned contacts and groups, snoozes, follow-ups, ignored conversations - between your PCs and the Hallow Email phone app, end-to-end encrypted, through a folder you pick. Never passwords, never mail.", 11.5, 0));
+            l.Add(Ui.Muted("Syncs what mail servers don't keep - VIPs, Focused / Other, categories, rules and sweeps, Quick Steps, saved searches, signatures, templates, learned contacts and groups, other people's PGP public keys, snoozes, follow-ups, ignored conversations - between your PCs and the Hallow Email phone app, end-to-end encrypted, through a folder you pick. Never passwords, never mail, never your own PGP secret keys.", 11.5, 0));
             return l.ToArray();
         }
         static StackPanel Body(Window w) { var sp = new StackPanel { Margin = new Thickness(22, 18, 22, 18) }; w.Content = sp; return sp; }

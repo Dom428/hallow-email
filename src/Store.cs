@@ -50,6 +50,7 @@ namespace HallowEmail
         [DataMember] public string RemoteId;      // 1.7: the Microsoft Graph message id (Graph accounts)
         [DataMember] public ulong GmId; [DataMember] public List<string> GmLabels;   // 1.7: Gmail's X-GM-MSGID and X-GM-LABELS (the same message in several label folders)
         [DataMember] public string Dnt;           // 1.6: the sender asked for a read receipt (Disposition-Notification-To), to this address
+        [DataMember] public string OuterSubject;  // 2.3: the subject on the outside ("...") when Subject is the real one from inside a PGP email (PgpHeaders230.cs)
         public DateTime Sort { get { var s = Back; if (s == null) return When; if (!ReferenceEquals(s, backOf)) { DateTime d; backVal = DateTime.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d) ? d : DateTime.MinValue; backOf = s; } return backVal > When ? backVal : When; } }
         string backOf; DateTime backVal;   // 2.0: Back read once too (not saved)
         public string Key { get { return Account + "|" + Folder + "|" + UidValidity + "|" + Uid; } }
@@ -230,7 +231,7 @@ namespace HallowEmail
             var bySubject = new Dictionary<string, KeyValuePair<MailItem, DateTime>>();
             foreach (var it in items.OrderBy(x => x.When))
             {
-                var ns = Norm(it.Subject); if (ns.Length == 0) continue;
+                var ns = Norm(it.Subject); if (ns.Length == 0 || ProtectedHeaders.IsPlaceholder(it.Subject)) continue;   // 2.3: "..." (an encrypted subject) joins nothing
                 bool reply = !string.IsNullOrEmpty(it.InReplyTo) || (it.References != null && it.References.Count > 0) || !string.Equals(ns, Regex.Replace((it.Subject ?? "").Trim().ToLowerInvariant(), @"\s+", " "), StringComparison.Ordinal);
                 KeyValuePair<MailItem, DateTime> s;
                 if (reply && bySubject.TryGetValue(ns, out s) && (it.When - s.Value).TotalDays <= 30) { var a = root(it); var b = root(s.Key); if (a != b) parent[a] = b; }

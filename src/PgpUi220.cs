@@ -48,14 +48,33 @@ namespace HallowEmail
             l.Add(Ui.Switch("Look up recipients' keys (WKD) when I turn on Encrypt (PGP)", S.PgpWkd, on => { S.PgpWkd = on; S.Save(); }));
             l.Add(Ui.Muted("Asks the recipient's own mail domain (for example proton.me) for their published key - the way Proton shares keys. That domain learns that someone looked up that address's key, nothing more. No keyservers.", 11.5, 6));
             l.Add(Ui.Switch("Put my public key in mail I send (Autocrypt), so other PGP apps can write back encrypted", S.PgpAutocrypt, on => { S.PgpAutocrypt = on; S.Save(); }));
-            l.Add(Ui.Muted("PGP protects what an email says and its attachments - not its subject, who it's from and to, or when it was sent.", 11.5, 10));
+            l.Add(Ui.Switch("Hide the subject of encrypted mail (it shows as \"...\" outside; PGP apps show the real one)", S.PgpHideSubject, on => { S.PgpHideSubject = on; S.Save(); }));   // 2.3
+            l.Add(Ui.Muted("PGP protects what an email says, its attachments and - since 2.3 - its subject (protected headers, the way Thunderbird and Proton do it). Not who it's from and to, or when it was sent.", 11.5, 10));
             // other people's keys
             l.Add(Sub("Other people's keys"));
             List<PgpPeer> peers; lock (c.P) peers = c.P.PgpPeers.OrderBy(x => x.Email).ToList();
             foreach (var x in peers) l.Add(PeerRow(w, x));
             if (peers.Count == 0) l.Add(Ui.Muted("None yet. They come from mail people send you (Add key), from a key file you import, or from their mail domain (WKD) when you encrypt to them.", 12, 4));
-            l.Add(Ui.Muted("Other people's keys stay on this PC - they don't go through Hallow Email Sync.", 11.5, 0));
+            l.Add(SyncLine(w, peers));   // 2.3
             return l.ToArray();
+        }
+        // 2.3: which of these came from Sync, and what goes there (public keys only)
+        public static string SyncText(Controller c, List<PgpPeer> peers)
+        {
+            var on = c != null && c.Sync != null && c.Sync.On;
+            int from = peers.Count(x => PgpKeySync.FromSync(x) || x.NewSource == "sync"), idle = PgpKeySync.NotUsedHere(c.P);
+            var s = from == 0 ? "" : from == 1 ? "1 of these came from your other PC through Hallow Email Sync (marked \"from your other PC\"). " : from + " of these came from your other PCs through Hallow Email Sync (marked \"from your other PC\"). ";
+            if (idle > 0) s += (idle == 1 ? "1 more key from your other PCs isn't used here" : idle + " more keys from your other PCs aren't used here") + " - you kept the key you had for that address. ";
+            s += on ? "Other people's public keys go to your other PCs and stay in step - never your own secret keys or passphrases. Removing one here removes it there too."
+                    : "With Hallow Email Sync on (Settings > Sync), other people's public keys go to your other PCs too - never your own secret keys or passphrases.";
+            return s;
+        }
+        static FrameworkElement SyncLine(MainWindow w, List<PgpPeer> peers)
+        {
+            var d = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
+            var ic = Icons.Make("arrows-rotate", 11, Ui.R("Muted")); ic.Margin = new Thickness(0, 2, 8, 0); ic.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(ic, Dock.Left); d.Children.Add(ic);
+            var t = Ui.Muted(SyncText(w.c, peers), 11.5); t.TextWrapping = TextWrapping.Wrap; d.Children.Add(t);
+            return d;
         }
         static TextBlock Sub(string s) { var t = Ui.T(s, 13, true, Ui.R("Text"), 6); t.Margin = new Thickness(0, 6, 0, 6); return t; }
         static FrameworkElement MyRow(MainWindow w, MyPgpKey k)
@@ -77,7 +96,7 @@ namespace HallowEmail
             }));
             sp.Children.Add(b); return sp;
         }
-        static string SourceText(string s) { return s == "autocrypt" ? "from their email (Autocrypt)" : s == "attached" ? "attached to their email" : s == "wkd" ? "from their mail domain (WKD)" : "imported"; }
+        static string SourceText(string s) { return s == "autocrypt" ? "from their email (Autocrypt)" : s == "attached" ? "attached to their email" : s == "wkd" ? "from their mail domain (WKD)" : s == "sync" ? "from your other PC (Hallow Email Sync)" : "imported"; }
         static FrameworkElement PeerRow(MainWindow w, PgpPeer x)
         {
             var c = w.c; var sp = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
@@ -90,14 +109,14 @@ namespace HallowEmail
                 var warn = new StackPanel();
                 var wt = Ui.T("A different key arrived for " + x.Email + " (" + SourceText(x.NewSource) + ").", 12, true, Ui.R("Text")); wt.TextWrapping = TextWrapping.Wrap; warn.Children.Add(wt);
                 var wf = Ui.Num("New fingerprint " + Pgp.Pretty(x.NewFp), 11.5, Ui.R("Muted")); wf.TextWrapping = TextWrapping.Wrap; warn.Children.Add(wf);
-                var wm = Ui.Muted("Hallow Email keeps using the old key until you choose. If they didn't tell you they made a new key, keep the old one - someone may be pretending to be them.", 11.5); wm.TextWrapping = TextWrapping.Wrap; warn.Children.Add(wm);
+                var wm = Ui.Muted(x.NewSource == "sync" ? "Your other PC uses this key for them, and this PC uses the one above. Hallow Email keeps using the one above until you choose - check with them which key is theirs." : "Hallow Email keeps using the old key until you choose. If they didn't tell you they made a new key, keep the old one - someone may be pretending to be them.", 11.5); wm.TextWrapping = TextWrapping.Wrap; warn.Children.Add(wm);
                 var wb = new WrapPanel { Margin = new Thickness(-10, 4, 0, 0) };
                 wb.Children.Add(Ui.Ghost("Use the new key", () => { PgpPeers.UseNew(c.P, x.Email); w.Show("settings"); }));
                 wb.Children.Add(Ui.Ghost("Keep the old one", () => { PgpPeers.KeepOld(c.P, x.Email); w.Show("settings"); }));
                 warn.Children.Add(wb);
                 sp.Children.Add(new Border { Child = warn, Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(21, 6, 0, 4) });
             }
-            b.Children.Add(Ui.Ghost("Remove", () => { if (!Dialogs.Confirm(w, "Remove the PGP key for " + x.Email + "?", "You won't be able to send them encrypted mail until you add a key again.", "Remove", true)) return; PgpPeers.Remove(c.P, x.Email); w.Show("settings"); }, "Forget this key"));
+            b.Children.Add(Ui.Ghost("Remove", () => { if (!Dialogs.Confirm(w, "Remove the PGP key for " + x.Email + "?", "You won't be able to send them encrypted mail until you add a key again." + (c.Sync != null && c.Sync.On ? " It's removed on your other PCs too (Hallow Email Sync)." : ""), "Remove", true)) return; PgpPeers.Remove(c.P, x.Email); w.Show("settings"); }, "Forget this key"));
             sp.Children.Add(b); return sp;
         }
 
@@ -241,7 +260,7 @@ namespace HallowEmail
         {
             if (s == null) return null;
             if (s.Damaged || (s.Signed && s.Known && !s.Valid)) return "Red";
-            if (s.Locked || s.NoKey || (s.Signed && !s.Known) || Mismatch(s, from)) return "Amber";
+            if (s.Locked || s.NoKey || (s.Signed && !s.Known) || Mismatch(s, from) || ProtectedHeaders.SubjectChanged(s)) return "Amber";   // 2.3: and a subject changed on the way
             return "Green";
         }
         static bool Mismatch(PgpInfo s, string from) { return s.Signed && s.Valid && s.SignerEmail != null && from != null && !string.Equals(s.SignerEmail, from, StringComparison.OrdinalIgnoreCase); }
@@ -261,7 +280,10 @@ namespace HallowEmail
             if (s.Signed && s.Known && !s.Valid) l.Add("Signature doesn't match - the email was changed after it was signed. Don't trust what it says.");
             if (s.Signed && !s.Known) l.Add("Signed with a key you don't have" + (s.SignerKeyId != 0 ? " (key id " + Pgp.Short(Pgp.KeyIdHex(s.SignerKeyId)) + ")" : "") + ", so Hallow Email can't check it yet.");
             if (Mismatch(s, from)) l.Add("The key belongs to " + s.SignerEmail + ", not " + from + " - be careful.");
-            if (s.Encrypted && s.Decrypted) l.Add("Only the people it was encrypted for could read it on the way" + (s.Inline ? " (inline PGP)" : "") + ". PGP doesn't hide the subject or who it's to.");
+            var inner = ProtectedHeaders.TrustedSubject(s);   // 2.3: protected headers
+            if (s.Encrypted && s.Decrypted) l.Add("Only the people it was encrypted for could read it on the way" + (s.Inline ? " (inline PGP)" : "") + "." + (inner != null && s.Protected.Encrypted && ProtectedHeaders.IsPlaceholder(s.Protected.OuterSubject) ? " The subject was encrypted too - only who it's from and to, and when, showed on the way." : " Its subject wasn't hidden on the way, nor who it's to."));
+            if (ProtectedHeaders.SubjectChanged(s))
+                l.Add("The subject outside said \"" + s.Protected.OuterSubject + "\" - the one shown is the " + (s.Protected.Encrypted ? "encrypted" : "signed") + " one from inside.");
             if (s.Error != null && !(s.Signed && !s.Known)) l.Add(s.Error);
             return l;
         }
@@ -315,7 +337,7 @@ namespace HallowEmail
         // after an unlock: the text kept for search (in the encrypted cache) is the readable one, like S/MIME mail
         public static void Recache(Controller c, MailItem m)
         {
-            try { var raw = c.Store.Body(m); if (raw == null) return; var v = Parse.Body(raw); if (v.Pgp != null && v.Pgp.Decrypted) { m.Text = Parse.Clip(v.Text ?? "", 4000); m.Preview = Parse.Preview(v.Text ?? ""); c.Store.Put(m); } } catch { }
+            try { var raw = c.Store.Body(m); if (raw == null) return; var v = Parse.Body(raw); if (v.Pgp != null && v.Pgp.Decrypted) { m.Text = Parse.Clip(v.Text ?? "", 4000); m.Preview = Parse.Preview(v.Text ?? ""); ProtectedHeaders.Adopt(m, v); c.Store.Put(m); } } catch { }   // 2.3: and the real subject
         }
         // WKD lookups in the background, then asks before adding what was found
         public static void LookUp(Controller c, Window owner, List<string> who, Action after)
@@ -347,7 +369,7 @@ namespace HallowEmail
         {
             var a = c.P.Find(st.Account); if (a == null) return;
             var from = string.IsNullOrEmpty(st.From) ? a.Email : st.From; if (PgpStore.For(from) == null) return;
-            var x = new ToggleButton { Style = Ui.S("Pill"), Content = "Encrypt (PGP)", IsChecked = st.PgpEncrypt, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Encrypt it with PGP - only the people it's to (and you) can read it. Needs each person's PGP key. The subject isn't hidden.", VerticalAlignment = VerticalAlignment.Center };
+            var x = new ToggleButton { Style = Ui.S("Pill"), Content = "Encrypt (PGP)", IsChecked = st.PgpEncrypt, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Encrypt it with PGP - only the people it's to (and you) can read it. Needs each person's PGP key. The subject is hidden too (\"...\" outside) unless you turned that off in Settings > Encryption.", VerticalAlignment = VerticalAlignment.Center };
             var s = new ToggleButton { Style = Ui.S("Pill"), Content = "Sign (PGP)", IsChecked = st.PgpSign, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Sign it with your PGP key - they can see it's really from you and unchanged", VerticalAlignment = VerticalAlignment.Center };
             var k = new ToggleButton { Style = Ui.S("Pill"), Content = "Attach my key", IsChecked = st.PgpAttach, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Attach your PGP public key, so they can write back encrypted", VerticalAlignment = VerticalAlignment.Center };
             Action noSmime = () =>

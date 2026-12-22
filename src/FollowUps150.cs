@@ -213,7 +213,7 @@ namespace HallowEmail
         {
             var due = DueFor(st, sendAt); if (due == null || msg == null || string.IsNullOrEmpty(msg.MessageId)) return null;
             var refs = msg.References.ToList(); if (!string.IsNullOrEmpty(msg.InReplyTo)) refs.Add(msg.InReplyTo);
-            return c.E.AddFollowUp("reply", a.Id, msg.MessageId, null, msg.Subject, msg.To.ToString(), sendAt, due.Value, refs, q == null ? null : q.Id);
+            return c.E.AddFollowUp("reply", a.Id, msg.MessageId, null, ProtectedHeaders.SubjectOf(msg), msg.To.ToString(), sendAt, due.Value, refs, q == null ? null : q.Id);
         }
         // the reader: waiting / came back, with Done / Change / Stop
         public static FrameworkElement Banner(MainWindow w, MailItem m, Action rebuild)

@@ -12,7 +12,8 @@
 //   - reading: PGP/MIME, inline PGP (-----BEGIN PGP MESSAGE-----) and cleartext-signed mail. The decrypted text is handled exactly
 //     like S/MIME's: the reader shows it, and the text kept for search goes into the encrypted cache (Vault.cs); the raw mail stays
 //     encrypted as it came.
-// What PGP does NOT hide: the subject, who it's from and to, and when - protected headers aren't made in this version.
+// What PGP does NOT hide: who it's from and to, and when. Since 2.3 the subject is protected (PgpHeaders230.cs), and other people's
+// public keys go through Hallow Email Sync (PgpSync230.cs) - never your secret keys or passphrases.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -38,6 +39,7 @@ namespace HallowEmail
     {
         [DataMember] public string Email, Fp, Key, Source, Added;   // Key = the armored public key; Source: autocrypt, attached, wkd, import
         [DataMember] public string NewFp, NewKey, NewSource, NewAdded;
+        [DataMember] public List<string> KeptOld = new List<string>();   // 2.3: keys from your other PCs you chose not to use for this address (not asked again)
     }
     // one of your own keys (pgp-keys.dat, DPAPI). Secret = the armored secret key ring, still passphrase-protected inside.
     [DataContract] public class MyPgpKey
@@ -56,6 +58,7 @@ namespace HallowEmail
         public bool Encrypted, Decrypted, Signed, Valid, Known, Locked, Inline, NoKey, Damaged;
         public string SignerName, SignerEmail, SignerFp, LockedFp, LockedEmail, Error;
         public long SignerKeyId;
+        public InnerHeaders Protected;   // 2.3: protected headers inside it (PgpHeaders230.cs), null = none
     }
 
     // ---------------- your own keys: only on this PC, DPAPI around a passphrase-protected key ring
@@ -120,19 +123,32 @@ namespace HallowEmail
             {
                 var cur = p.PgpPeers.FirstOrDefault(x => x.Email == e);
                 if (cur == null) { p.PgpPeers.Add(new PgpPeer { Email = e, Fp = fp, Key = arm, Source = source, Added = now }); r = "added"; }
-                else if (cur.Fp == fp) { cur.Key = arm; if (cur.NewFp == fp) { cur.NewFp = null; cur.NewKey = null; cur.NewSource = null; cur.NewAdded = null; } r = "same"; }   // a refreshed copy (new expiry) of the same key
+                else if (cur.Fp == fp) { if (PgpKeySync.Newer(arm, cur.Key)) cur.Key = arm; if (cur.Source == "sync" && source != "sync") cur.Source = source; if (cur.NewFp == fp) { cur.NewFp = null; cur.NewKey = null; cur.NewSource = null; cur.NewAdded = null; } r = "same"; }   // a refreshed copy (new expiry) of the same key; 2.3: only a newer copy replaces it
                 else { cur.NewFp = fp; cur.NewKey = arm; cur.NewSource = source; cur.NewAdded = now; r = "changed"; }
+                if (r != "changed") PgpKeySync.Undrop(p, fp, e);   // 2.3: added again here - not removed on your other PCs any more
             }
             p.Save(); return r;
         }
         public static void UseNew(Profile p, string email)
         {
             var x = Find(p, email); if (x == null || x.NewKey == null) return;
-            lock (p) { x.Fp = x.NewFp; x.Key = x.NewKey; x.Source = x.NewSource; x.Added = x.NewAdded; x.NewFp = null; x.NewKey = null; x.NewSource = null; x.NewAdded = null; }
+            // 2.3: the old key isn't removed from your other PCs - it just isn't used for this address here any more
+            lock (p) { if (x.KeptOld != null) x.KeptOld.Remove(x.NewFp); PgpKeySync.Undrop(p, x.NewFp, x.Email); x.Fp = x.NewFp; x.Key = x.NewKey; x.Source = x.NewSource; x.Added = x.NewAdded; x.NewFp = null; x.NewKey = null; x.NewSource = null; x.NewAdded = null; }
             p.Save();
         }
-        public static void KeepOld(Profile p, string email) { var x = Find(p, email); if (x == null) return; lock (p) { x.NewFp = null; x.NewKey = null; x.NewSource = null; x.NewAdded = null; } p.Save(); }
-        public static void Remove(Profile p, string email) { var e = (email ?? "").ToLowerInvariant(); lock (p) p.PgpPeers.RemoveAll(x => x.Email == e); p.Save(); }
+        public static void KeepOld(Profile p, string email)
+        {
+            var x = Find(p, email); if (x == null) return;
+            lock (p) { if (x.NewFp != null) { if (x.KeptOld == null) x.KeptOld = new List<string>(); if (!x.KeptOld.Contains(x.NewFp)) x.KeptOld.Add(x.NewFp); } x.NewFp = null; x.NewKey = null; x.NewSource = null; x.NewAdded = null; }   // 2.3: a key from Sync isn't offered again
+            p.Save();
+        }
+        // you removed it: 2.3 - removed on your other PCs too (Hallow Email Sync), for this address or, if nothing else uses the key, entirely
+        public static void Remove(Profile p, string email)
+        {
+            var e = (email ?? "").ToLowerInvariant();
+            lock (p) { foreach (var x in p.PgpPeers.Where(x => x.Email == e).ToList()) PgpKeySync.NoteRemoved(p, e, x.Fp); p.PgpPeers.RemoveAll(x => x.Email == e); }
+            p.Save();
+        }
         public static PgpPublicKeyRing Ring(Profile p, string email)
         {
             var x = Find(p, email); if (x == null) return null;
@@ -243,9 +259,9 @@ namespace HallowEmail
         public static string PublicArmor(MyPgpKey k) { return Armor(PublicRing(SecretRing(k)).GetEncoded()); }
 
         // ---- making a key: Curve25519 (Ed25519 primary for signing, X25519 subkey for encryption) or RSA (4096 by default)
-        public static PgpSecretKeyRing Generate(string name, string email, string pass, bool rsa, int rsaBits = 4096)
+        public static PgpSecretKeyRing Generate(string name, string email, string pass, bool rsa, int rsaBits = 4096, DateTime? at = null)   // 2.3: at = its creation time (tests)
         {
-            var rnd = new BcRandom(); var now = DateTime.UtcNow;
+            var rnd = new BcRandom(); var now = at ?? DateTime.UtcNow;
             PgpKeyPair master, sub;
             if (rsa)
             {
@@ -600,6 +616,7 @@ namespace HallowEmail
                     var r = OpenMessage(Decoded((MimePart)mp[1]));
                     if (!Took(info, r)) { m.Body = Placeholder(info); return info; }
                     try { using (var ms = new MemoryStream(r.Data)) m.Body = MimeEntity.Load(ms); } catch { m.Body = new TextPart("plain") { Text = Encoding.UTF8.GetString(r.Data) }; }
+                    Inner(info, m);   // 2.3: protected headers
                     continue;
                 }
                 if (mp != null && mp.ContentType.MediaSubtype.Equals("signed", StringComparison.OrdinalIgnoreCase) && Param(mp.ContentType, "protocol") == "application/pgp-signature" && mp.Count == 2 && mp[1] is MimePart)
@@ -608,10 +625,12 @@ namespace HallowEmail
                     var content = mp[0];
                     Signed(info, VerifyDetached(Bytes(content), Decoded((MimePart)mp[1])));
                     m.Body = content;
+                    Inner(info, m);   // 2.3: protected headers under the signature
                     continue;
                 }
                 break;
             }
+            if (info != null && info.Protected != null) ProtectedHeaders.StripLegacy(m.Body);   // 2.3: the "Subject: ..." part meant for older apps
             // inline PGP: the plain-text part (on its own, or the first part of multipart/mixed)
             TextPart tp = m.Body as TextPart; var mixed = m.Body as Multipart;
             if (tp == null && mixed != null && mixed.Count > 0) tp = mixed[0] as TextPart;
@@ -634,6 +653,12 @@ namespace HallowEmail
                 }
             }
             return info;
+        }
+        // 2.3: the innermost protected headers win (encrypted, then signed inside: the signed part's); Encrypted = inside an encrypted layer
+        static void Inner(PgpInfo info, MimeMessage m)
+        {
+            var ph = ProtectedHeaders.Read(m.Body, m.Subject); if (ph == null) return;
+            ph.Encrypted = info.Encrypted && info.Decrypted; info.Protected = ph;
         }
         static bool Took(PgpInfo info, Opened r)
         {
@@ -722,8 +747,10 @@ namespace HallowEmail
                 var k = new MimePart("application", "pgp-keys") { Content = new MimeContent(new MemoryStream(Encoding.ASCII.GetBytes(PublicArmor(my)))), ContentTransferEncoding = ContentEncoding.SevenBit, ContentDisposition = new ContentDisposition(ContentDisposition.Attachment), FileName = "OpenPGP_0x" + my.Fp.Substring(my.Fp.Length - 16) + ".asc" };
                 k.ContentDescription = "OpenPGP public key"; mixed.Add(k); body = mixed;
             }
+            if (sign || encrypt) ProtectedHeaders.Add(body, msg);   // 2.3: the real headers inside what's signed / encrypted
             try { msg.Body = Protect(body, signer, to); }
             catch (Exception e) { return "PGP didn't work: " + e.Message.Trim(); }
+            if (encrypt && (s == null || s.PgpHideSubject)) ProtectedHeaders.Hide(msg);   // 2.3: "..." outside; signed-only mail keeps its subject
             return null;
         }
         public static PgpPublicKey KeyFor(Profile p, string email)

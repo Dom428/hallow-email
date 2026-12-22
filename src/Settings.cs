@@ -61,8 +61,9 @@ namespace HallowEmail
         // 2.2: PGP (Pgp220.cs) - how long an unlocked key is remembered (minutes; 0 = only for what you're doing), WKD lookups of recipients'
         // keys, and your public key in an Autocrypt header on mail you send
         [DataMember] public int PgpRememberMinutes = 15; [DataMember] public bool PgpWkd = true; [DataMember] public bool PgpAutocrypt = true;
+        [DataMember] public bool PgpHideSubject = true;   // 2.3: encrypted PGP mail goes out with "..." as its subject, the real one inside (protected headers, PgpHeaders230.cs)
 
-        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "hallow"; NotifyPeople = true; UndoSeconds = 10; SpamFilter = true; ReadingPane = "right"; Density = "comfortable"; Conversations = true; SpellCheck = true; ReadReceipts = "ask"; ReplyNotes = true; BirthdaysOn = true; MergeSeconds = 5; ServerSearch = true; Focused = true; LockOn = true; LockMinutes = 15; LockWithWindows = true; StartPage = "inbox"; TextSize = 100; DueTaskOn = true; PgpRememberMinutes = 15; PgpWkd = true; PgpAutocrypt = true; }
+        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "hallow"; NotifyPeople = true; UndoSeconds = 10; SpamFilter = true; ReadingPane = "right"; Density = "comfortable"; Conversations = true; SpellCheck = true; ReadReceipts = "ask"; ReplyNotes = true; BirthdaysOn = true; MergeSeconds = 5; ServerSearch = true; Focused = true; LockOn = true; LockMinutes = 15; LockWithWindows = true; StartPage = "inbox"; TextSize = 100; DueTaskOn = true; PgpRememberMinutes = 15; PgpWkd = true; PgpAutocrypt = true; PgpHideSubject = true; }
 
         public static MailSettings Load()
         {
@@ -245,7 +246,10 @@ namespace HallowEmail
         [DataMember] public List<SigDef> Signatures = new List<SigDef>(); [DataMember] public bool SignaturesMoved;
         [DataMember] public Dictionary<string, List<SmartCard>> Cards = new Dictionary<string, List<SmartCard>>(); [DataMember] public List<string> CardsDismissed = new List<string>();
         [DataMember] public List<BlockedSender> Blocked = new List<BlockedSender>();   // 2.1: blocked senders and domains (Block210.cs)
-        [DataMember] public List<PgpPeer> PgpPeers = new List<PgpPeer>();   // 2.2: other people's PGP public keys (Pgp220.cs) - this PC only, not in Sync
+        [DataMember] public List<PgpPeer> PgpPeers = new List<PgpPeer>();   // 2.2: other people's PGP public keys (Pgp220.cs); 2.3: in Hallow Email Sync too (PgpSync230.cs)
+        [DataMember] public List<PgpSyncKey> PgpSyncKeys = new List<PgpSyncKey>();   // 2.3: every public key that came through Sync (this PC's copy of what's shared)
+        [DataMember] public List<string> PgpRemoved = new List<string>();   // 2.3: fingerprints you removed here, until the removal is in Sync
+        [DataMember] public List<string> PgpDropped = new List<string>();   // 2.3: "FINGERPRINT|address" - an address taken off a key that other addresses still use
 
         public void Fix()
         {
@@ -276,6 +280,8 @@ namespace HallowEmail
             Signatures190.Migrate(this);
             if (Blocked == null) Blocked = new List<BlockedSender>(); Blocked.RemoveAll(b => b == null || string.IsNullOrWhiteSpace(b.Value)); foreach (var b in Blocked) { if (b.Server == null) b.Server = new List<string>(); b.Value = b.Value.Trim().ToLowerInvariant(); }   // 2.1
             if (PgpPeers == null) PgpPeers = new List<PgpPeer>(); PgpPeers.RemoveAll(x => x == null || string.IsNullOrEmpty(x.Email) || string.IsNullOrEmpty(x.Key));   // 2.2
+            if (PgpSyncKeys == null) PgpSyncKeys = new List<PgpSyncKey>(); PgpSyncKeys.RemoveAll(x => x == null || string.IsNullOrEmpty(x.Fp) || string.IsNullOrEmpty(x.Key)); foreach (var k in PgpSyncKeys) if (k.Emails == null) k.Emails = new List<string>();   // 2.3
+            if (PgpRemoved == null) PgpRemoved = new List<string>(); if (PgpDropped == null) PgpDropped = new List<string>(); foreach (var x in PgpPeers) if (x.KeptOld == null) x.KeptOld = new List<string>();
             foreach (var q in QuickSteps) if (q.Actions == null) q.Actions = new List<QuickAction>();
             foreach (var g in Groups) if (g.Members == null) g.Members = new List<string>();
             foreach (var m in Pinned.Concat(Muted)) if (m.Ids == null) m.Ids = new List<string>();

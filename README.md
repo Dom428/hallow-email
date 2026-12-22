@@ -8,6 +8,32 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 2.3: encrypted subjects (PGP protected headers), and other people's PGP keys on all your PCs.**
+- **The subject is encrypted too.** Encrypted PGP mail now carries the real From, To, Cc, Reply-To, Subject, Date, Message-ID,
+  In-Reply-To and References inside the encrypted part (`protected-headers="v1"`, the way Thunderbird, Proton, K-9 and Enigmail
+  write it - never Bcc), and goes out with **"..."** as its subject. A switch in Settings > Encryption (**Hide the subject of
+  encrypted mail**, on) keeps the subject outside if you need it. Signed-only mail carries the same headers under its signature and
+  keeps its subject. The outbox, Undo send, follow-ups and Waiting for reply show the real subject.
+- **Reading**: when the decrypted part (or a signature that checks out) has protected headers - `protected-headers="v1"` or RFC 9788's
+  `hp="cipher"` / `hp="clear"` - its subject is the one in the list, the reader, search and replies ("Re: Cabin keys", not "Re: ...").
+  Locked mail shows "..." until you unlock your key. The "Subject: ..." part Thunderbird and Enigmail add for older apps, and RFC
+  9788's legacy display lines, are hidden. If a signed email's outer subject was changed on the way, the signed one is shown and the
+  card (amber) says what the outside said. Mail from apps without protected headers is shown as before, and the card says its
+  subject wasn't hidden. "..." subjects no longer join unrelated encrypted mail into one conversation.
+- **Undo send** on a PGP email opens it again as you wrote it - decrypted with your key (asks to unlock if needed), the real subject,
+  Encrypt / Sign (PGP) back on, your attached key not doubled. (Before, it reopened the encrypted blob.)
+- **Other people's PGP public keys in Hallow Email Sync** (a new record type, `pgpkey`): the keys you added for your contacts go to your
+  other PCs - **public keys only, never your own secret keys or passphrases**, never a changed key you haven't accepted. They're merged
+  by fingerprint: of two copies of the same key the newer one wins (a renewed expiry or a revocation spreads). A key from Sync for an
+  address that has none is used; if this PC's key for that address also came from Sync, a newer key replaces it; if you added a
+  different key here yourself, it's shown as **"A different key arrived ... (from your other PC)"** and you choose - never switched
+  silently, and a key you decline isn't offered again. Settings > Encryption marks keys **from your other PC (Hallow Email Sync)**
+  and says how many came from Sync.
+- **Nothing another PC still has is deleted** unless you removed it: a key that's merely not used here (you kept your own, or chose
+  Use the new key) stays in Sync. **Remove** takes the address off that key on all your PCs, or - when no other address uses the key -
+  writes a tombstone and removes it everywhere. Adding it again brings it back.
+- Older versions ignore the new record type and keep it, so the sync format stays v1. The phone app doesn't read PGP keys yet.
+
 **New in 2.2: PGP (OpenPGP) encryption, and Proton Mail through Proton Mail Bridge.**
 - **Your PGP keys** (Settings > Encryption): **Create a key** (Curve25519 - Ed25519 for signing, X25519 for encryption - or RSA
   4096 for older PGP apps) with a passphrase, **Import** an armored `.asc` (your secret key or someone's public key), **Export
@@ -17,7 +43,7 @@ own mail servers (and Cloudflare, if you set up masked addresses). Light and dar
 - **Other people's keys** come from their mail (an **Autocrypt** header, or an attached `.asc` / `application/pgp-keys` key - shown
   with **Add key**, never trusted silently), from **Import a key...**, or from **WKD** (Web Key Directory). Every key shows its
   fingerprint. If someone's key changes, Hallow Email warns you and keeps the old one until you choose **Use the new key** - it
-  won't encrypt to them meanwhile. They stay on this PC (not in Sync yet) - import them on your other PCs too.
+  won't encrypt to them meanwhile. (2.3: they go to your other PCs through Hallow Email Sync.)
 - **Writing**: **Encrypt (PGP)** and **Sign (PGP)** in the composer (shown when you have a key for the From address). Encrypting
   needs a key for every recipient - it says who's missing - and also encrypts to you, so the Sent copy opens. The email is PGP/MIME
   (RFC 3156) with the whole body inside, attachments included. **Attach my key** adds your public key; an Autocrypt header with
@@ -27,7 +53,7 @@ own mail servers (and Cloudflare, if you set up masked addresses). Light and dar
   email was changed after it was signed** (red), **Signed with a key you don't have** (with Look up their key / Add key), or
   **Unlock your key to read this** (asks for your passphrase). Like S/MIME, decrypted text is kept in the encrypted cache so search
   finds it.
-- **What PGP doesn't hide**: the subject, who it's from and to, and when - only the text and attachments are encrypted.
+- **What PGP doesn't hide**: who it's from and to, and when (2.2 didn't hide the subject either; 2.3 does).
 - **WKD** ("Look up recipients' keys (WKD)", on by default): asks only the recipient's own mail domain - `openpgpkey.<domain>`
   then `<domain>` - over HTTPS. That server learns that someone looked up that address (and your IP address). No key servers.
 - **Proton Mail (via Bridge)**: a new Add account choice. Proton Mail Bridge (Proton's app, paid plans) runs on this PC: Hallow
@@ -93,6 +119,7 @@ own mail servers (and Cloudflare, if you set up masked addresses). Light and dar
   - VIPs and Focused / Other teaching
   - colour categories, rules, sweeps, Quick Steps and saved searches
   - signatures, templates, learned contacts and groups
+  - other people's PGP public keys (2.3 - never your own secret keys or passphrases)
   - snoozes, follow-ups and ignored conversations
   - card dismissals, image permissions and trusted senders
   - the look, if you want it too
@@ -521,7 +548,7 @@ Windows 11; without it mail is shown as plain text).
   lists, the spam filter, snoozes, the Outbox, contacts, templates, 1.5's follow-ups, pins and mutes, 1.6's saved searches, Quick Steps, contact groups, synced address books and automatic replies - encrypted), `calendar.bin` (1.4: your calendars and events, encrypted the same way), `tasks.bin` (1.6: your tasks, encrypted the same way), `custom.lex` (1.6: words you added to the spelling dictionary), `invites\` (.ics files you chose to add
   to your calendar), `secrets.dat` (app passwords, refresh tokens, the Cloudflare token -
   DPAPI), `pgp-keys.dat` (2.2: your PGP secret keys - DPAPI for your Windows user, and each key also locked by its own passphrase
-  inside; other people's public keys are in `profile.bin`), `cache.key` (the cache key, DPAPI), `cache\<account>\` (the encrypted mail cache), `status.json`, `crashes\`. WebView2's
+  inside; other people's public keys are in `profile.bin`, and since 2.3 in Hallow Email Sync - public keys only), `cache.key` (the cache key, DPAPI), `cache\<account>\` (the encrypted mail cache), `status.json`, `crashes\`. WebView2's
   own scratch folder: `%LOCALAPPDATA%\HallowEmail\WebView2` (no mail is kept there - mail is loaded from memory).
 - Passwords and tokens are never logged, never in status or over the pipe, and scrubbed from crash reports.
 - Network: only your IMAP / SMTP servers (or Microsoft Graph for a Microsoft 365 work account); your calendar servers when the calendar is on for an account (CalDAV, Google Calendar

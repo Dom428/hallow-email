@@ -155,6 +155,7 @@ namespace HallowEmail
             }
             BodyView v;
             try { v = Parse.Body(raw); } catch (Exception e) { error = "The message couldn't be read: " + e.Message; return null; }
+            if (ProtectedHeaders.Adopt(it, v)) Store.Put(it);   // 2.3: opened (perhaps just unlocked): the real subject from inside
             if (!it.Seen) { it.Seen = true; Store.Put(it); Suggestions.NoteOpened(P, it); FocusSort.NoteOpen(P, it); Do(it.Account, c => { var w = W(it.Account); w.Flag(c, it, MessageFlags.Seen, true); }); }
             return v;
         }
@@ -268,7 +269,7 @@ namespace HallowEmail
         {
             byte[] raw; using (var ms = new MemoryStream()) { msg.WriteTo(ms); raw = ms.ToArray(); }
             var q = new Queued { Id = Guid.NewGuid().ToString("N").Substring(0, 12), Account = a.Id, SendAt = sendAt.ToString("o"), Mime = Convert.ToBase64String(raw), Undoable = undoable,
-                To = string.Join(", ", msg.To.Mailboxes.Select(x => x.Address)), Subject = msg.Subject };
+                To = string.Join(", ", msg.To.Mailboxes.Select(x => x.Address)), Subject = ProtectedHeaders.SubjectOf(msg) };   // 2.3: the real subject, not "..."
             lock (P) P.Outbox.Add(q);
             P.Save(); Note("queued mail for " + sendAt.ToString("HH:mm:ss")); Fire();
             return q;
@@ -662,6 +663,7 @@ namespace HallowEmail
         public static void Fill(MailItem it, BodyView v)
         {
             it.Text = Parse.Clip(v.Text, 4000); it.Preview = Parse.Preview(v.Text); it.HasAttachments = v.Attachments.Count > 0; it.BodyCached = true;
+            ProtectedHeaders.Adopt(it, v);   // 2.3: the subject from inside a PGP email
             it.Parts = v.Attachments.Select(a => new AttMeta { Name = a.Name, Type = a.Type, Size = a.Data.LongLength }).ToList(); it.PartsFromBody = true;   // 1.5
             it.HasInvite = v.Calendar != null && v.Calendar.IndexOf("BEGIN:VEVENT", StringComparison.OrdinalIgnoreCase) >= 0;
             if (it.HasInvite) CalInvites.Seen(v.Calendar);   // 1.4: an organiser's update or cancellation changes the event on your calendar

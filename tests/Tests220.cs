@@ -126,7 +126,7 @@ namespace HallowEmail.Tests
             var raw = Raw220(m); var rawText = Encoding.ASCII.GetString(raw);
             var mp = m.Body as Multipart;
             Ok(mp != null && mp.ContentType.MimeType == "multipart/encrypted" && mp.ContentType.Parameters["protocol"] == "application/pgp-encrypted" && mp.Count == 2 && mp[0].ContentType.MimeType == "application/pgp-encrypted" && mp[1].ContentType.MimeType == "application/octet-stream", "2.2 mime: RFC 3156 multipart/encrypted (application/pgp-encrypted + application/octet-stream)");
-            Ok(rawText.Contains("Version: 1") && rawText.Contains("-----BEGIN PGP MESSAGE-----") && !rawText.Contains("4711") && !rawText.Contains("map-route.gpx") && rawText.Contains("Subject: Cabin"), "2.2 mime: the text and the attachment (even its name) are encrypted - the subject isn't");
+            Ok(rawText.Contains("Version: 1") && rawText.Contains("-----BEGIN PGP MESSAGE-----") && !rawText.Contains("4711") && !rawText.Contains("map-route.gpx") && rawText.Contains("Subject: ...") && !rawText.Contains("Cabin"), "2.2 mime: the text and the attachment (even its name) are encrypted - and since 2.3 the subject (\"...\" outside)");
             Ok(rawText.Contains("Autocrypt: addr=alex@example.test; keydata="), "2.2 mime: the Autocrypt header carries Alex's key");
             // Sam reads it: only Sam's key on that PC (and Alex's public key, to check the signature)
             var pSam = PgpLab("mime-sam"); var sam = PgpStore.Add(samRing); PgpPeers.Offer(pSam, "alex@example.test", Pgp.Armor(Pgp.PublicRing(alexRing).GetEncoded()), "import");
@@ -226,7 +226,7 @@ namespace HallowEmail.Tests
             Ok(PgpPeers.Offer(p, "sam@example.org", "not a key", "import") == "That isn't a PGP public key.", "2.2 peers: rubbish isn't a key");
             PgpPeers.Remove(p, "sam@example.org"); Ok(PgpPeers.Find(p, "sam@example.org") == null, "2.2 peers: Remove");
             // in the profile file, not in Sync
-            Ok(!SyncTypes.All.Any(t => t.Name.IndexOf("pgp", StringComparison.OrdinalIgnoreCase) >= 0), "2.2 peers: no PGP record type in Hallow Email Sync (keys stay on this PC)");
+            Ok(SyncTypes.All.Count(t => t.Name.IndexOf("pgp", StringComparison.OrdinalIgnoreCase) >= 0) == 1 && SyncTypes.Find("pgpkey") != null, "2.2 peers: one PGP record type in Hallow Email Sync - 2.3's public keys (your secret keys stay on this PC)");
         }
 
         // ---------------- WKD: z-base-32 of SHA-1 of the lower-cased local part; advanced then direct; only the recipient's domain
@@ -367,7 +367,7 @@ namespace HallowEmail.Tests
                 Ok(texts.Any(t => t != null && t.Contains("Fingerprint " + Pgp.Pretty(k.Fp))) && texts.Any(t => t != null && t.StartsWith("Curve25519")), "2.2 ui: your key with its fingerprint and kind");
                 var all = texts.Concat(AllContent220(w.Content)).ToList(); Ok(all.Any(t => t == "Export public key...") && all.Any(t => t == "Export secret key...") && all.Any(t => t == "Delete") && all.Any(t => t == "Create a key...") && all.Any(t => t == "Import a key..."), "2.2 ui: Create, Import, Export public / secret, Delete");
                 Ok(texts.Any(t => t != null && t.StartsWith("Look up recipients' keys (WKD)")) && texts.Any(t => t != null && t.Contains("learns that someone looked up")), "2.2 ui: the WKD switch says what it reveals");
-                Ok(texts.Any(t => t != null && t.StartsWith("Other people's keys stay on this PC")) && texts.Any(t => t != null && t.Contains("not its subject")), "2.2 ui: says keys stay on this PC, and what PGP doesn't hide");
+                Ok(texts.Any(t => t != null && t.Contains("never your own secret keys or passphrases")) && texts.Any(t => t != null && t.Contains("Not who it's from and to")), "2.2 ui: says what goes through Sync (2.3: public keys only), and what PGP doesn't hide");
                 var un = A11y.Unnamed(w.Content); Ok(un.Count == 0, "2.2 accessibility: Settings with PGP keys - every control named" + (un.Count == 0 ? "" : ": " + string.Join(", ", un.Take(4))));
                 Snap.Save(w, Path.Combine(dir, "settings-encryption.png"), 1360, 0);
                 // the composer
@@ -390,7 +390,7 @@ namespace HallowEmail.Tests
                 // What's new
                 c.S.WhatsNewSeen = "pending:" + Program.Version; w.Show("inbox"); w.Rebuild(); texts = TextsIn((DependencyObject)w.Content);
                 Ok(texts.Contains("What's new in Hallow Email " + Program.Version) && texts.Any(x => x != null && x.StartsWith("PGP")) && texts.Any(x => x != null && x.StartsWith("Proton Mail")), "2.2 what's new: the card leads with PGP and Proton Mail");
-                Ok(Welcome.History[0][0] == "2.2" && Welcome.History.Any(h => h[0] == "2.1.1"), "2.2 what's new: the version history has 2.2 on top, 2.1.1 below");
+                Ok(Welcome.History.Any(h => h[0] == "2.2") && Welcome.History.Any(h => h[0] == "2.1.1"), "2.2 what's new: the version history has 2.2 and 2.1.1");
                 Welcome.Dismiss(c.S);
             }
             finally { Cal.Clock = keepClock; }
@@ -411,9 +411,9 @@ namespace HallowEmail.Tests
         // ---------------- the version, the DLL next to the exe
         static void VersionTests220()
         {
-            Ok(Program.Version == "2.2", "2.2 version");
+            Ok(new Version(Program.Version) >= new Version("2.2"), "2.2 version (or later)");
             var exeDir = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(Run).Assembly.Location), ".."));
-            var fv = FileVersionInfo.GetVersionInfo(Path.Combine(exeDir, "HallowEmail.exe")).FileVersion; Eq("2.2.0.0", fv, "2.2 version: HallowEmail.exe's FileVersion");
+            var fv = FileVersionInfo.GetVersionInfo(Path.Combine(exeDir, "HallowEmail.exe")).FileVersion; Eq(Program.Version + ".0.0", fv, "2.2 version: HallowEmail.exe's FileVersion matches");
             var bc = Path.Combine(exeDir, "BouncyCastle.Cryptography.dll");
             Ok(File.Exists(bc) && FileVersionInfo.GetVersionInfo(bc).FileVersion.StartsWith("2.7.0"), "2.2 version: BouncyCastle.Cryptography.dll 2.7.0 sits next to the exe");
             Ok(typeof(PgpSecretKeyRing).Assembly.GetName().Version.Major == 2, "2.2 version: the BouncyCastle 2.x assembly loads");

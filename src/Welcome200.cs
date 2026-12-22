@@ -51,6 +51,12 @@ namespace HallowEmail
         {
             new[] { "Masked addresses on all your devices", "Your masked addresses now go to your other PCs and the phone app through Hallow Email Sync - the phone can ask this PC to turn one off. Never the Cloudflare token." },
         };
+        // 2.3: the two new things first, then 2.2's (the card shows the first four)
+        public static readonly string[][] New23 =
+        {
+            new[] { "Encrypted subjects", "Encrypted PGP mail now hides its subject too (\"...\" outside), the way Thunderbird and Proton do - and their encrypted subjects show here." },
+            new[] { "PGP keys on all your PCs", "Other people's public keys go to your other PCs through Hallow Email Sync - never your own secret keys or passphrases." },
+        };
         // 2.2: PGP and Proton Mail first (the card shows the first four)
         public static readonly string[][] New22 =
         {
@@ -58,7 +64,7 @@ namespace HallowEmail
             new[] { "Proton Mail", "Add your Proton account through Proton Mail Bridge: Add account > Proton Mail (via Bridge), with the Bridge password." },
             new[] { "Encrypted mail you get", "PGP mail opens here with your key, signatures are checked, and keys that come with mail can be added in one click." },
         };
-        public static string[][] New { get { return New22.Concat(New211).Concat(New21).ToArray(); } }
+        public static string[][] New { get { return New23.Concat(New22).Concat(New211).Concat(New21).ToArray(); } }
         public static readonly string[][] New20 =
         {
             new[] { "Hallow Email Sync", "VIPs, rules, signatures, templates, snoozes and more follow you between PCs and the phone app - end-to-end encrypted." },
@@ -97,6 +103,7 @@ namespace HallowEmail
         // ---- version history
         public static readonly string[][] History =
         {
+            new[] { "2.3", "PGP subjects are encrypted too (protected headers), and other people's PGP public keys go to your other PCs through Hallow Email Sync." },
             new[] { "2.2", "PGP (OpenPGP): your own keys, Encrypt (PGP) and Sign (PGP), reading encrypted and signed PGP mail, keys from Autocrypt, attachments and WKD; Proton Mail through Proton Mail Bridge." },
             new[] { "2.1.1", "Masked addresses go to your other PCs and the phone app through Hallow Email Sync; the phone's Turn off / Turn on / Delete are done by the PC with your domain connected." },
             new[] { "2.1", "Block sender and Report phishing; DKIM and DMARC checked by the app; Send later, snooze and repeating email while it's closed; share your calendar; working hours, focus time and timeboxing; masked addresses for Hallow Keys." },

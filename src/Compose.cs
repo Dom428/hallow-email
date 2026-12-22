@@ -367,7 +367,30 @@ namespace HallowEmail
         }
         public static void Reopen(Controller c, Queued q)
         {
-            using (var ms = new MemoryStream(Convert.FromBase64String(q.Mime))) { var m = MimeMessage.Load(ms); new ComposeWindow(c, ComposeState.FromMime(q.Account, m)).Show(); }
+            new ComposeWindow(c, ReopenState(q, null)).Show();
+        }
+        // 2.3: a PGP email brought back by Undo opens as you wrote it - decrypted with your own key (asks to unlock if it has to), the real
+        // subject instead of "...", Encrypt / Sign (PGP) on again, and your attached key not doubled
+        public static ComposeState ReopenState(Queued q, Func<MyPgpKey, string> askPass)
+        {
+            Func<MimeMessage> load = () => { using (var ms = new MemoryStream(Convert.FromBase64String(q.Mime))) return MimeMessage.Load(ms); };
+            var m = load(); PgpInfo pi = null; try { pi = Pgp.Open(m); } catch { }
+            if (pi != null && pi.Locked)
+            {
+                var k = PgpStore.ByFp(pi.LockedFp);
+                if (k != null && (askPass == null ? PgpUi.UnlockFlow(null, k, "to open your email again") : Pgp.Unlock(k, askPass(k) ?? ""))) { m = load(); try { pi = Pgp.Open(m); } catch { } }
+            }
+            bool hadKey = false;
+            var root = m.Body as Multipart;
+            if (pi != null && root != null) foreach (var kp in root.OfType<MimePart>().Where(x => x.IsAttachment && x.ContentType.MimeType.Equals("application/pgp-keys", StringComparison.OrdinalIgnoreCase)).ToList()) { root.Remove(kp); hadKey = true; }
+            var s = ComposeState.FromMime(q.Account, m);
+            if (pi != null)
+            {
+                s.PgpEncrypt = pi.Encrypted; s.PgpSign = pi.Signed; s.PgpAttach = hadKey;
+                var inner = ProtectedHeaders.TrustedSubject(pi);
+                if (inner != null) s.Subject = inner; else if (ProtectedHeaders.IsPlaceholder(s.Subject) && !string.IsNullOrEmpty(q.Subject)) s.Subject = q.Subject;
+            }
+            return s;
         }
 
         // ---- rich text <-> simple HTML (paragraphs, bold, italic, underline, bullet lists, links)

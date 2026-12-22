@@ -211,6 +211,8 @@ namespace HallowEmail
         public Action<SyncCtx, string> Delete;
         public Func<SyncCtx, string, IDictionary<string, object>, HashSet<string>, string> Twin;   // a local, not yet synced copy of the same thing (seeded templates...): its id
         public Action<SyncCtx, string, string> Rename;   // local id -> synced id
+        // 2.3: set = only these ids are deletions (something missing here is not - another device may still have it); Forget = done with one
+        public Func<SyncCtx, ICollection<string>> Removed; public Action<SyncCtx, string> Forget;
     }
 
     public static class SyncTypes
@@ -358,6 +360,7 @@ namespace HallowEmail
                 Delete = (c, id) => { var k = id.Split(new[] { '|' }, 2); if (k.Length < 2) return; bool m; var acc = c.AccountId(k[0], out m); c.P.Ignored.RemoveAll(x => x.Account == acc && x.Thread == k[1]); } },
             Blocking.SyncType(),   // 2.1: blocked senders (Block210.cs) - a new type, older versions skip it
             MaskedSync.SyncType(),   // 2.1.1: masked addresses (MaskedSync211.cs) - a new type, older versions skip it
+            PgpKeySync.SyncType(),   // 2.3: other people's PGP public keys (PgpSync230.cs) - a new type, older versions skip it
             new SyncType { Name = "look", Enabled = c => c.S != null && c.S.SyncLook,
                 Extract = c => new[] { R("settings", F("look", c.S.Look, "accent", c.S.UseHallowAccent, "density", c.S.Density, "readingPane", c.S.ReadingPane, "conversations", c.S.Conversations, "textSize", c.S.TextSize)) },
                 Apply = (c, id, f) =>
@@ -417,6 +420,16 @@ namespace HallowEmail
                             var v = SJson.Val(kv.Value); SyncField f;
                             if (!Index().TryGetValue(K(type.Name, rec.Key, kv.Key), out f) || f.V != v) outRecs.Add(Set(type.Name, rec.Key, kv.Key, v));
                         }
+                    }
+                    // 2.3: a type that deletes only what you removed (PGP public keys): a tombstone for each of those, nothing for the rest
+                    if (type.Removed != null)
+                    {
+                        foreach (var id in type.Removed(Ctx).ToList())
+                        {
+                            if (!seen.Contains(type.Name + "\n" + id) && Known(type.Name, id) && Live(type.Name, id)) outRecs.Add(Set(type.Name, id, Del, "true"));
+                            if (type.Forget != null) type.Forget(Ctx, id);
+                        }
+                        continue;
                     }
                     // gone here: a tombstone (unless it never reached this device - parked - or the type is off here)
                     foreach (var id in St.Fields.Where(f => f.T == type.Name).Select(f => f.I).Distinct().ToList())

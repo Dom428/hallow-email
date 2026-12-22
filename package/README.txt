@@ -1,7 +1,19 @@
-HALLOW EMAIL 2.2 - a private desktop email client, Hallow style
+HALLOW EMAIL 2.3 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 2.3
+- Encrypted PGP mail hides its subject too: the real subject (and From, To, Cc, Date, Message-ID) goes inside the
+  encrypted part as protected headers, the way Thunderbird and Proton do it, and "..." goes outside. A switch in
+  Settings > Encryption keeps the subject outside if you need to. Signed-only mail keeps its subject.
+- Encrypted subjects from Thunderbird, Proton and other PGP apps show in the list, the reader, search and replies once
+  the email is decrypted. A signed email whose outer subject was changed on the way shows the signed one (in amber).
+- Undo send on a PGP email reopens it decrypted, with its real subject.
+- Other people's PGP public keys go to your other PCs through Hallow Email Sync - public keys only, never your secret
+  keys or passphrases. The same key is merged (the newer copy wins); a different key for someone is a warning you
+  choose on, never a silent switch. Removing a key removes it on your other PCs; a key one PC just doesn't use stays.
+  Settings > Encryption shows which keys came from Sync. The phone app doesn't read PGP keys yet.
 
 WHAT'S NEW IN 2.2
 - PGP (OpenPGP): Settings > Encryption - create a key (Curve25519, or RSA 4096) with a passphrase, import or export

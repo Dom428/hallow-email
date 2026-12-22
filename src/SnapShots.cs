@@ -91,6 +91,7 @@ namespace HallowEmail
             Snap210.Shots(c, w, F, dir);   // 2.1
             Snap211.Shots(c, w, F);   // 2.1.1
             Snap220.Shots(c, w, F);   // 2.2
+            Snap230.Shots(c, w, F);   // 2.3
         }
         static string Key(MainWindow w, string sender) { var cv = w.Conversations().FirstOrDefault(x => x.Items.Any(i => (i.FromName ?? "").StartsWith(sender))); return cv == null ? null : cv.Key; }
         static void Open(MainWindow w, string sender)
