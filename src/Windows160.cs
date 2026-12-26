@@ -59,7 +59,7 @@ namespace HallowEmail
                 var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
                 var t = Ui.Muted(label, 12.5); t.Width = 130; t.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(t);
                 var wp = new WrapPanel();
-                foreach (var o in opts) { var v = o[0]; var b = new ToggleButton { Style = Ui.S("Chip"), Content = o[1], IsChecked = cur == v, Margin = new Thickness(0, 0, 6, 0) }; b.Click += (s, e) => { set(v); S.Save(); w.Show("settings"); }; wp.Children.Add(b); }
+                foreach (var o in opts) { var v = o[0]; var b = new SwitchToggle { Style = Ui.S("Chip"), Content = o[1], IsChecked = cur == v, Margin = new Thickness(0, 0, 6, 0) }; b.Click += (s, e) => { set(v); S.Save(); w.Show("settings"); }; wp.Children.Add(b); }
                 row.Children.Add(wp); return row;
             };
             sp.Children.Add(chips("Reading pane", Panes, S.ReadingPane, v => S.ReadingPane = v));

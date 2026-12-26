@@ -121,7 +121,7 @@ namespace HallowEmail
             foreach (var t in new[] { new[] { "focused", "Focused" }, new[] { "other", "Other" } })
             {
                 var id = t[0]; int n = id == "focused" ? fu : ou;
-                var b = new ToggleButton { Style = Ui.S("Chip"), Content = t[1] + (n > 0 ? "  " + n : ""), IsChecked = (w.FocusTab ?? "focused") == id, Margin = new Thickness(0, 0, 6, 2), Padding = new Thickness(10, 3, 10, 3), FontSize = 11.5,
+                var b = new SwitchToggle { Style = Ui.S("Chip"), Content = t[1] + (n > 0 ? "  " + n : ""), IsChecked = (w.FocusTab ?? "focused") == id, Margin = new Thickness(0, 0, 6, 2), Padding = new Thickness(10, 3, 10, 3), FontSize = 11.5,
                     ToolTip = id == "focused" ? "People you reply to, open, star, your VIPs and favourites" : "Everyone else in People - move someone to Focused to teach it" };
                 b.Click += (s, e) => { w.FocusTab = id; w.Selected.Clear(); w.BuildPage(); };
                 wp.Children.Add(b);

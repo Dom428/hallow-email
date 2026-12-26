@@ -331,7 +331,7 @@ namespace HallowEmail
                 foreach (var t in Sorter.Categories.Concat(new[] { "all" }))
                 {
                     var tt = t; int n = t == "all" ? Unread(all) : Unread(all.Where(i => (i.Category ?? "people") == t));
-                    var chip = new ToggleButton { Style = Ui.S("Pill"), Content = (t == "all" ? "All" : Sorter.Title(t)) + (n > 0 ? "  " + n : ""), IsChecked = Tab == t, Margin = new Thickness(0, 0, 2, 4), ToolTip = n > 0 ? n + " unread" : null };
+                    var chip = new SwitchToggle { Style = Ui.S("Pill"), Content = (t == "all" ? "All" : Sorter.Title(t)) + (n > 0 ? "  " + n : ""), IsChecked = Tab == t, Margin = new Thickness(0, 0, 2, 4), ToolTip = n > 0 ? n + " unread" : null };
                     chip.Click += (s, e) => { Tab = tt; Selected.Clear(); BuildPage(); };
                     tabs.Children.Add(chip);
                 }

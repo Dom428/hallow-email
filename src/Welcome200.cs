@@ -103,6 +103,7 @@ namespace HallowEmail
         // ---- version history
         public static readonly string[][] History =
         {
+            new[] { "2.4", "Switches, tabs and option buttons work for screen readers and other accessibility tools" },
             new[] { "2.3", "PGP subjects are encrypted too (protected headers), and other people's PGP public keys go to your other PCs through Hallow Email Sync." },
             new[] { "2.2", "PGP (OpenPGP): your own keys, Encrypt (PGP) and Sign (PGP), reading encrypted and signed PGP mail, keys from Autocrypt, attachments and WKD; Proton Mail through Proton Mail Bridge." },
             new[] { "2.1.1", "Masked addresses go to your other PCs and the phone app through Hallow Email Sync; the phone's Turn off / Turn on / Delete are done by the PC with your domain connected." },

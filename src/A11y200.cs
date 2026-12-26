@@ -249,7 +249,7 @@ namespace HallowEmail
         {
             var c = w.c; var S = c.S;
             var row = new WrapPanel();
-            foreach (var n in Sizes) { var nn = n; var t = new ToggleButton { Style = Ui.S("Chip"), Content = n + " %", IsChecked = S.TextSize == n, Margin = new Thickness(0, 0, 6, 0) }; AutomationProperties.SetName(t, "Text size " + n + " percent"); t.Click += (s, e) => SetSize(w, nn); row.Children.Add(t); }
+            foreach (var n in Sizes) { var nn = n; var t = new SwitchToggle { Style = Ui.S("Chip"), Content = n + " %", IsChecked = S.TextSize == n, Margin = new Thickness(0, 0, 6, 0) }; AutomationProperties.SetName(t, "Text size " + n + " percent"); t.Click += (s, e) => SetSize(w, nn); row.Children.Add(t); }
             var lbl = Ui.Muted("Text size", 12.5); lbl.Margin = new Thickness(0, 4, 0, 6);
             var ws = WindowsTextScale();
             return new UIElement[] { lbl, row, Ui.Muted("Makes everything in Hallow Email bigger or smaller (Ctrl+Plus / Ctrl+Minus / Ctrl+0)." + (ws > 1.001 ? " Windows' own text size (" + Math.Round(ws * 100) + " %) is added on top." : " Windows' own text size (Settings > Accessibility) is added on top.") + (HighContrast ? " High contrast is on in Windows, so Hallow Email uses its colours." : " When high contrast is on in Windows, Hallow Email uses its colours."), 11.5, 0) };

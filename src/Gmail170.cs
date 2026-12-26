@@ -74,7 +74,7 @@ namespace HallowEmail
             sp.Children.Add(Ui.Muted("\"" + (string.IsNullOrEmpty(m.Subject) ? "(no subject)" : m.Subject) + "\" shows in every label you tick - in Gmail too. Archiving keeps them.", 12, 10));
             var mine = UserLabels(m); var boxes = new List<CheckBox>();
             var list = new StackPanel();
-            foreach (var l in Known(c, m.Account).Union(mine).Distinct()) { var cb = new CheckBox { Content = l, IsChecked = mine.Contains(l), Foreground = Ui.R("Text"), Margin = new Thickness(0, 3, 0, 3) }; boxes.Add(cb); list.Children.Add(cb); }
+            foreach (var l in Known(c, m.Account).Union(mine).Distinct()) { var cb = new SwitchBox { Content = l, IsChecked = mine.Contains(l), Foreground = Ui.R("Text"), Margin = new Thickness(0, 3, 0, 3) }; boxes.Add(cb); list.Children.Add(cb); }
             if (boxes.Count == 0) list.Children.Add(Ui.Muted("No labels yet - make one below.", 12, 4));
             sp.Children.Add(new ScrollViewer { Content = list, MaxHeight = 300, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             var nl = Ui.Muted("New label", 11.5, 4); nl.Margin = new Thickness(0, 10, 0, 4); sp.Children.Add(nl);

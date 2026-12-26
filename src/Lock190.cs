@@ -271,7 +271,7 @@ namespace HallowEmail
             var wp = new WrapPanel();
             foreach (var n in new[] { 1, 5, 15, 30, 0 })
             {
-                var nn = n; var b = new System.Windows.Controls.Primitives.ToggleButton { Style = Ui.S("Chip"), Content = n == 0 ? "Never" : n + " min", IsChecked = S.LockMinutes == n, Margin = new Thickness(0, 0, 6, 4), IsEnabled = S.LockOn };
+                var nn = n; var b = new SwitchToggle { Style = Ui.S("Chip"), Content = n == 0 ? "Never" : n + " min", IsChecked = S.LockMinutes == n, Margin = new Thickness(0, 0, 6, 4), IsEnabled = S.LockOn };
                 System.Windows.Automation.AutomationProperties.SetName(b, n == 0 ? "Never lock when idle" : "Lock after " + n + " minutes idle");
                 b.Click += (s, e) => { S.LockMinutes = nn; S.Save(); w.Show("settings"); }; wp.Children.Add(b);
             }

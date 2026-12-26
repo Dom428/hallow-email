@@ -332,7 +332,7 @@ namespace HallowEmail
             {
                 var ss = st; var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
                 var x = Ui.IconBtn("Remove", () => { t.Steps.Remove(ss); s.Update(t); Refresh(); }, "Remove step"); x.Padding = new Thickness(4); x.Margin = new Thickness(4, -4, -4, -4); DockPanel.SetDock(x, Dock.Right); if (!ro) row.Children.Add(x);
-                var cb = new CheckBox { IsChecked = st.Done, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), IsEnabled = !ro }; cb.Click += (o, e) => { ss.Done = cb.IsChecked == true; s.Update(t); Refresh(); }; row.Children.Add(cb);
+                var cb = new SwitchBox { IsChecked = st.Done, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), IsEnabled = !ro }; cb.Click += (o, e) => { ss.Done = cb.IsChecked == true; s.Update(t); Refresh(); }; row.Children.Add(cb);
                 var stt = Ui.T(st.Title, 12.5, false, Ui.R(st.Done ? "Muted" : "Text")); if (st.Done) stt.TextDecorations = TextDecorations.Strikethrough; stt.VerticalAlignment = VerticalAlignment.Center; stt.TextTrimming = TextTrimming.CharacterEllipsis; row.Children.Add(stt);
                 steps.Children.Add(row);
             }
@@ -350,7 +350,7 @@ namespace HallowEmail
             var due = new WrapPanel();
             foreach (var o in new[] { new[] { "today", "Today" }, new[] { "tomorrow", "Tomorrow" }, new[] { "next week", "Next week" }, new[] { "none", "No date" } })
             {
-                var oo = o; var d = TaskUi.DueFor(o[0]); var chip = new ToggleButton { Style = Ui.S("Chip"), Content = o[1], IsChecked = t.DueDate == d, Margin = new Thickness(0, 0, 6, 6), IsEnabled = !ro };
+                var oo = o; var d = TaskUi.DueFor(o[0]); var chip = new SwitchToggle { Style = Ui.S("Chip"), Content = o[1], IsChecked = t.DueDate == d, Margin = new Thickness(0, 0, 6, 6), IsEnabled = !ro };
                 chip.Click += (x, e) => { t.DueDate = TaskUi.DueFor(oo[0]); s.Update(t); Refresh(); }; due.Children.Add(chip);
             }
             var pick = Ui.Ghost(t.DueDate != null && !new[] { "today", "tomorrow", "next week" }.Any(x => TaskUi.DueFor(x) == t.DueDate) ? t.DueDate.Value.ToString("ddd d MMM") : "Pick a date...", () =>

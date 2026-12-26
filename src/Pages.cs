@@ -62,7 +62,7 @@ namespace HallowEmail
             var row = new DockPanel(); var t = Ui.Muted("Read receipts", 12.5); t.Width = 130; t.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(t);
             var wp = new WrapPanel();
             foreach (var o in new[] { new[] { "ask", "Ask" }, new[] { "always", "Always send" }, new[] { "never", "Never send" } })
-            { var v = o[0]; var b = new ToggleButton { Style = Ui.S("Chip"), Content = o[1], IsChecked = (S.ReadReceipts ?? "ask") == v, Margin = new Thickness(0, 0, 6, 0) }; b.Click += (s, e) => { S.ReadReceipts = v; S.Save(); w.Show("settings"); }; wp.Children.Add(b); }
+            { var v = o[0]; var b = new SwitchToggle { Style = Ui.S("Chip"), Content = o[1], IsChecked = (S.ReadReceipts ?? "ask") == v, Margin = new Thickness(0, 0, 6, 0) }; b.Click += (s, e) => { S.ReadReceipts = v; S.Save(); w.Show("settings"); }; wp.Children.Add(b); }
             row.Children.Add(wp); sp.Children.Add(row);
             sp.Children.Add(Ui.Muted("Even with Always, newsletters, automatic mail and people you've never written to are only asked about.", 11.5, 0));
             return sp;
@@ -107,7 +107,7 @@ namespace HallowEmail
             // look
             var look = new WrapPanel();
             foreach (var o in new[] { new[] { "hallow", "Follow Hallow" }, new[] { "light", "Light" }, new[] { "dark", "Dark" } })
-            { var v = o[0]; var t = new ToggleButton { Style = Ui.S("Chip"), Content = o[1], IsChecked = S.Look == v, Margin = new Thickness(0, 0, 6, 0) }; t.Click += (s, e) => { c.SetLook(v); if (c.Main != null) c.Main.Show("settings"); }; look.Children.Add(t); }
+            { var v = o[0]; var t = new SwitchToggle { Style = Ui.S("Chip"), Content = o[1], IsChecked = S.Look == v, Margin = new Thickness(0, 0, 6, 0) }; t.Click += (s, e) => { c.SetLook(v); if (c.Main != null) c.Main.Show("settings"); }; look.Children.Add(t); }
             sp.Children.Add(Section("Look", look, Ui.Muted("Follow Hallow = the Light / Dark / Same as Windows switch in Hallow Toolkit.", 11.5, 6),
                 Ui.Switch("Use the Hallow accent colour", S.UseHallowAccent, on => { S.UseHallowAccent = on; S.Save(); c.ApplyLook(); }),
                 Ui.Switch("Use the Hallow icon (Hallow Hub's tray menu) instead of my own", S.UseHallowIcon, on => { S.UseHallowIcon = on; S.Save(); c.CheckHost(); }),
@@ -115,7 +115,7 @@ namespace HallowEmail
             // 2.0: the home view, text size, high contrast (A11y200.cs)
             var home = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
             foreach (var o in new[] { new[] { "inbox", "Inbox" }, new[] { "today", "Today" } })
-            { var v = o[0]; var t = new ToggleButton { Style = Ui.S("Chip"), Content = o[1], IsChecked = S.StartPage == v, Margin = new Thickness(0, 0, 6, 0) }; System.Windows.Automation.AutomationProperties.SetName(t, "Start on " + o[1]); t.Click += (s, e) => { S.StartPage = v; S.Save(); w.Show("settings"); }; home.Children.Add(t); }
+            { var v = o[0]; var t = new SwitchToggle { Style = Ui.S("Chip"), Content = o[1], IsChecked = S.StartPage == v, Margin = new Thickness(0, 0, 6, 0) }; System.Windows.Automation.AutomationProperties.SetName(t, "Start on " + o[1]); t.Click += (s, e) => { S.StartPage = v; S.Save(); w.Show("settings"); }; home.Children.Add(t); }
             var homeRow = new DockPanel { Margin = new Thickness(0, 0, 0, 4) }; var homeT = Ui.Muted("Start on", 12.5); homeT.Width = 130; homeT.VerticalAlignment = VerticalAlignment.Center; homeRow.Children.Add(homeT); homeRow.Children.Add(home);
             sp.Children.Add(Section("Home and readability", new UIElement[] { homeRow }.Concat(A11y.SettingsItems(w)).ToArray()));
             // reading & privacy
@@ -159,7 +159,7 @@ namespace HallowEmail
                 CategoryList(w)));
             // sending
             var undo = new WrapPanel();
-            foreach (var n in new[] { 0, 5, 10, 20, 30 }) { var nn = n; var t = new ToggleButton { Style = Ui.S("Chip"), Content = n == 0 ? "Off" : n + " s", IsChecked = S.UndoSeconds == n, Margin = new Thickness(0, 0, 6, 0) }; t.Click += (s, e) => { S.UndoSeconds = nn; S.Save(); w.Show("settings"); }; undo.Children.Add(t); }
+            foreach (var n in new[] { 0, 5, 10, 20, 30 }) { var nn = n; var t = new SwitchToggle { Style = Ui.S("Chip"), Content = n == 0 ? "Off" : n + " s", IsChecked = S.UndoSeconds == n, Margin = new Thickness(0, 0, 6, 0) }; t.Click += (s, e) => { S.UndoSeconds = nn; S.Save(); w.Show("settings"); }; undo.Children.Add(t); }
             sp.Children.Add(Section("Sending", Ui.Muted("Undo send: how long mail waits before it really goes.", 12, 6), undo,
                 DueUi.Items(w)));   // 2.1: also while Hallow Email is closed (Due210.cs)
             sp.Children.Add(Section("Blocked senders", Blocking.List(w)));   // 2.1 (Block210.cs)

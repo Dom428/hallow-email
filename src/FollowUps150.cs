@@ -192,7 +192,7 @@ namespace HallowEmail
             var cap = Ui.Muted("Remind me if no reply", 12); cap.VerticalAlignment = VerticalAlignment.Center; cap.Margin = new Thickness(0, 0, 10, 4); row.Children.Add(cap);
             Action<string, bool, Action> chip = (text, on, click) =>
             {
-                var t = new ToggleButton { Style = Ui.S("Pill"), Content = text, IsChecked = on, Margin = new Thickness(0, 0, 4, 4) };
+                var t = new SwitchToggle { Style = Ui.S("Pill"), Content = text, IsChecked = on, Margin = new Thickness(0, 0, 4, 4) };
                 System.Windows.Automation.AutomationProperties.SetName(t, "Remind me if no reply: " + text);
                 t.Click += (s, e) => { click(); if (changed != null) changed(); }; row.Children.Add(t);
             };

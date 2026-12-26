@@ -302,7 +302,7 @@ namespace HallowEmail
             var fn = Ui.Field(f.FileName ?? ""); fn.ToolTip = "Part of an attachment's name, e.g. invoice or .pdf"; line("Attachment name", fn);
             sp.Children.Add(g);
             var checks = new WrapPanel { Margin = new Thickness(0, 2, 0, 6) };
-            var att = new CheckBox { Content = "Has an attachment", IsChecked = f.Attachment, Margin = new Thickness(0, 0, 12, 4) }; var un = new CheckBox { Content = "Unread", IsChecked = f.Unread, Margin = new Thickness(0, 0, 12, 4) }; var st = new CheckBox { Content = "Starred", IsChecked = f.Starred, Margin = new Thickness(0, 0, 12, 4) };
+            var att = new SwitchBox { Content = "Has an attachment", IsChecked = f.Attachment, Margin = new Thickness(0, 0, 12, 4) }; var un = new SwitchBox { Content = "Unread", IsChecked = f.Unread, Margin = new Thickness(0, 0, 12, 4) }; var st = new SwitchBox { Content = "Starred", IsChecked = f.Starred, Margin = new Thickness(0, 0, 12, 4) };
             checks.Children.Add(att); checks.Children.Add(un); checks.Children.Add(st); sp.Children.Add(checks);
             var btns = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
             var go = Ui.Btn("Search", () =>

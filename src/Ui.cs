@@ -94,7 +94,7 @@ namespace HallowEmail
         }
         public static CheckBox Switch(string text, bool on, Action<bool> changed)
         {
-            var c = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = on, Style = S("Switch") };
+            var c = new SwitchBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = on, Style = S("Switch") };
             if (changed != null) c.Click += (s, e) => changed(c.IsChecked == true);
             return c;
         }

@@ -145,7 +145,7 @@ namespace HallowEmail
             var rightSide = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             foreach (var m in new[] { new[] { "day", "Day", "D" }, new[] { "week", "Week", "W" }, new[] { "month", "Month", "M" }, new[] { "agenda", "Agenda", "A" } })
             {
-                var mm = m[0]; var pill = new ToggleButton { Style = Ui.S("Pill"), Content = m[1], IsChecked = Mode == mm && string.IsNullOrWhiteSpace(Query), Margin = new Thickness(0, 0, 2, 0), ToolTip = m[1] + " (" + m[2] + ")" };
+                var mm = m[0]; var pill = new SwitchToggle { Style = Ui.S("Pill"), Content = m[1], IsChecked = Mode == mm && string.IsNullOrWhiteSpace(Query), Margin = new Thickness(0, 0, 2, 0), ToolTip = m[1] + " (" + m[2] + ")" };
                 pill.Click += (o, e) => { Mode = mm; Query = ""; Refresh(); }; rightSide.Children.Add(pill);
             }
             search = new TextBox { Text = Query, Style = Ui.S("Search"), Width = 170, Margin = new Thickness(10, 0, 4, 0), ToolTip = "Search every event: title, place, notes and people (Ctrl+F)" };

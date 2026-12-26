@@ -153,13 +153,13 @@ namespace HallowEmail
                 var choices = new StackPanel();
                 Action<string, string> opt = (id, text) =>
                 {
-                    var t = new ToggleButton { Style = Ui.S("Chip"), IsChecked = How == id, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6), Content = text };
+                    var t = new SwitchToggle { Style = Ui.S("Chip"), IsChecked = How == id, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6), Content = text };
                     t.Click += (s, e) => { How = id; Build(); }; choices.Children.Add(t);
                 };
                 opt("archive", "Archive all");
                 opt("trash", "Move all to Trash");
                 var keepRow = new WrapPanel();
-                var kt = new ToggleButton { Style = Ui.S("Chip"), IsChecked = How == "keep", Content = "Keep the newest", Margin = new Thickness(0, 0, 8, 6) }; kt.Click += (s, e) => { How = "keep"; Build(); }; keepRow.Children.Add(kt);
+                var kt = new SwitchToggle { Style = Ui.S("Chip"), IsChecked = How == "keep", Content = "Keep the newest", Margin = new Thickness(0, 0, 8, 6) }; kt.Click += (s, e) => { How = "keep"; Build(); }; keepRow.Children.Add(kt);
                 var kn = Ui.Field(Keep.ToString(), 56); kn.Margin = new Thickness(0, 0, 8, 6); kn.VerticalAlignment = VerticalAlignment.Center; System.Windows.Automation.AutomationProperties.SetName(kn, "How many of the newest to keep");
                 kn.TextChanged += (s, e) => { int k; if (int.TryParse(kn.Text.Trim(), out k) && k >= 0) { Keep = k; How = "keep"; kt.IsChecked = true; Count(); } };
                 keepRow.Children.Add(kn); var kl = Ui.Muted("and archive the rest", 12.5); kl.VerticalAlignment = VerticalAlignment.Center; kl.Margin = new Thickness(0, 0, 0, 6); keepRow.Children.Add(kl);

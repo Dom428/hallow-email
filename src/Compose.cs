@@ -156,7 +156,7 @@ namespace HallowEmail
             var chips = GroupChips(); if (chips != null) { DockPanel.SetDock(chips, Dock.Top); root.Children.Add(chips); }   // 1.6: contact groups as chips
             // toolbar: quiet formatting buttons, Attach / Signature, and the Rich text switch on the right
             var tools = new DockPanel { Margin = new Thickness(-8, 2, 0, 8) };
-            richToggle = new ToggleButton { Style = Ui.S("Pill"), Content = "Rich text", VerticalAlignment = VerticalAlignment.Top, IsChecked = st.Rich, ToolTip = "Off = plain text only" };
+            richToggle = new SwitchToggle { Style = Ui.S("Pill"), Content = "Rich text", VerticalAlignment = VerticalAlignment.Top, IsChecked = st.Rich, ToolTip = "Off = plain text only" };
             richToggle.Click += (o, e) => { Collect(); st.Rich = richToggle.IsChecked == true; if (!st.Rich) { st.Text = st.Text ?? Privacy.ToText(st.Html ?? ""); } else if (string.IsNullOrEmpty(st.Html)) st.Html = TextToHtml(st.Text); Rebuild(); };
             DockPanel.SetDock(richToggle, Dock.Right); tools.Children.Add(richToggle);
             var tl = new WrapPanel();

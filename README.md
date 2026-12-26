@@ -8,6 +8,8 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 2.4:** Switches, tabs and option buttons work for screen readers and other accessibility tools (before, they only looked switched: nothing was saved).
+
 **New in 2.3: encrypted subjects (PGP protected headers), and other people's PGP keys on all your PCs.**
 - **The subject is encrypted too.** Encrypted PGP mail now carries the real From, To, Cc, Reply-To, Subject, Date, Message-ID,
   In-Reply-To and References inside the encrypted part (`protected-headers="v1"`, the way Thunderbird, Proton, K-9 and Enigmail

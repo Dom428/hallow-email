@@ -142,11 +142,11 @@ namespace HallowEmail
             foreach (var i in new[] { 1, 2, 3, 4, 5, 6, 0 })
             {
                 var r = Parse(d[i]); var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
-                var on = new CheckBox { Content = names[i], IsChecked = r != null, Width = 120, VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.R("Text") };
+                var on = new SwitchBox { Content = names[i], IsChecked = r != null, Width = 120, VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.R("Text") };
                 var f = Ui.Field(r == null ? "09:00" : Hm(r[0]), 64); var t = Ui.Field(r == null ? "17:00" : Hm(r[1]), 64);
                 System.Windows.Automation.AutomationProperties.SetName(f, names[i] + " from"); System.Windows.Automation.AutomationProperties.SetName(t, names[i] + " until");
                 row.Children.Add(on); row.Children.Add(f); var dash = Ui.Muted(" to ", 12); dash.VerticalAlignment = VerticalAlignment.Center; dash.Margin = new Thickness(6, 0, 6, 0); row.Children.Add(dash); row.Children.Add(t);
-                grid.Children.Add(row); boxes.Add(Tuple.Create(on, f, t));
+                grid.Children.Add(row); boxes.Add(Tuple.Create((CheckBox)on, f, t));
             }
             sp.Children.Add(grid);
             var zr = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) }; var zl = Ui.Muted("Time zone", 12); zl.Width = 120; zl.VerticalAlignment = VerticalAlignment.Center; zr.Children.Add(zl);
@@ -297,7 +297,7 @@ namespace HallowEmail
             sp.Children.Add(Ui.T("Book focus time", 15, true, null, 4));
             sp.Children.Add(Ui.Muted("Hallow Email finds the next free stretch inside your working hours (" + WorkHours.Describe() + ") and blocks it as \"Focus time\".", 12, 10));
             var len = new WrapPanel(); int pick = 90; var chips = new List<System.Windows.Controls.Primitives.ToggleButton>();
-            foreach (var n in new[] { 30, 60, 90, 120 }) { var nn = n; var c = new System.Windows.Controls.Primitives.ToggleButton { Style = Ui.S("Chip"), Content = n < 60 ? n + " min" : (n / 60.0).ToString("0.#", CultureInfo.InvariantCulture) + (n == 60 ? " hour" : " hours"), IsChecked = n == pick, Margin = new Thickness(0, 0, 6, 0) }; chips.Add(c); c.Click += (o, e) => { pick = nn; foreach (var x in chips) x.IsChecked = x == c; }; len.Children.Add(c); }
+            foreach (var n in new[] { 30, 60, 90, 120 }) { var nn = n; var c = new SwitchToggle { Style = Ui.S("Chip"), Content = n < 60 ? n + " min" : (n / 60.0).ToString("0.#", CultureInfo.InvariantCulture) + (n == 60 ? " hour" : " hours"), IsChecked = n == pick, Margin = new Thickness(0, 0, 6, 0) }; chips.Add(c); c.Click += (o, e) => { pick = nn; foreach (var x in chips) x.IsChecked = x == c; }; len.Children.Add(c); }
             sp.Children.Add(len);
             var msg = Ui.Muted("", 11.5); msg.Margin = new Thickness(0, 8, 0, 0); sp.Children.Add(msg);
             var bar = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };

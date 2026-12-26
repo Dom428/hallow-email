@@ -38,7 +38,7 @@ namespace HallowEmail
             var rem = new WrapPanel();
             foreach (var n in new[] { 0, 5, 15, 60 })
             {
-                var nn = n; var t = new ToggleButton { Style = Ui.S("Chip"), Content = n == 0 ? "Don't" : n + " min", IsChecked = S.PgpRememberMinutes == n, Margin = new Thickness(0, 0, 6, 0) };
+                var nn = n; var t = new SwitchToggle { Style = Ui.S("Chip"), Content = n == 0 ? "Don't" : n + " min", IsChecked = S.PgpRememberMinutes == n, Margin = new Thickness(0, 0, 6, 0) };
                 System.Windows.Automation.AutomationProperties.SetName(t, n == 0 ? "Don't remember the passphrase" : "Remember an unlocked key for " + n + " minutes");
                 t.Click += (s, e) => { S.PgpRememberMinutes = nn; S.Save(); Pgp.Forget(); w.Show("settings"); }; rem.Children.Add(t);
             }
@@ -135,8 +135,8 @@ namespace HallowEmail
             System.Windows.Automation.AutomationProperties.SetName(addr, "Address"); line("Address", addr);
             var first = addr.SelectedItem as ComboBoxItem; var name = Ui.Field(first == null ? "" : ((Account)first.Tag).Name ?? ""); System.Windows.Automation.AutomationProperties.SetName(name, "Your name"); line("Your name", name);
             bool rsa = false; var kind = new WrapPanel();
-            var k1 = new ToggleButton { Style = Ui.S("Chip"), Content = "Curve25519 (recommended)", IsChecked = true, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Ed25519 for signing and X25519 for encryption - small, fast, what Proton and GnuPG make" };
-            var k2 = new ToggleButton { Style = Ui.S("Chip"), Content = "RSA 4096", IsChecked = false, ToolTip = "For older PGP apps that don't know Curve25519. Takes a while to make." };
+            var k1 = new SwitchToggle { Style = Ui.S("Chip"), Content = "Curve25519 (recommended)", IsChecked = true, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Ed25519 for signing and X25519 for encryption - small, fast, what Proton and GnuPG make" };
+            var k2 = new SwitchToggle { Style = Ui.S("Chip"), Content = "RSA 4096", IsChecked = false, ToolTip = "For older PGP apps that don't know Curve25519. Takes a while to make." };
             k1.Click += (s, e) => { rsa = false; k1.IsChecked = true; k2.IsChecked = false; }; k2.Click += (s, e) => { rsa = true; k1.IsChecked = false; k2.IsChecked = true; };
             kind.Children.Add(k1); kind.Children.Add(k2); line("Kind", kind);
             var p1 = new PasswordBox { Style = Ui.S("Pass") }; System.Windows.Automation.AutomationProperties.SetName(p1, "Passphrase"); line("Passphrase", p1);
@@ -369,9 +369,9 @@ namespace HallowEmail
         {
             var a = c.P.Find(st.Account); if (a == null) return;
             var from = string.IsNullOrEmpty(st.From) ? a.Email : st.From; if (PgpStore.For(from) == null) return;
-            var x = new ToggleButton { Style = Ui.S("Pill"), Content = "Encrypt (PGP)", IsChecked = st.PgpEncrypt, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Encrypt it with PGP - only the people it's to (and you) can read it. Needs each person's PGP key. The subject is hidden too (\"...\" outside) unless you turned that off in Settings > Encryption.", VerticalAlignment = VerticalAlignment.Center };
-            var s = new ToggleButton { Style = Ui.S("Pill"), Content = "Sign (PGP)", IsChecked = st.PgpSign, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Sign it with your PGP key - they can see it's really from you and unchanged", VerticalAlignment = VerticalAlignment.Center };
-            var k = new ToggleButton { Style = Ui.S("Pill"), Content = "Attach my key", IsChecked = st.PgpAttach, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Attach your PGP public key, so they can write back encrypted", VerticalAlignment = VerticalAlignment.Center };
+            var x = new SwitchToggle { Style = Ui.S("Pill"), Content = "Encrypt (PGP)", IsChecked = st.PgpEncrypt, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Encrypt it with PGP - only the people it's to (and you) can read it. Needs each person's PGP key. The subject is hidden too (\"...\" outside) unless you turned that off in Settings > Encryption.", VerticalAlignment = VerticalAlignment.Center };
+            var s = new SwitchToggle { Style = Ui.S("Pill"), Content = "Sign (PGP)", IsChecked = st.PgpSign, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Sign it with your PGP key - they can see it's really from you and unchanged", VerticalAlignment = VerticalAlignment.Center };
+            var k = new SwitchToggle { Style = Ui.S("Pill"), Content = "Attach my key", IsChecked = st.PgpAttach, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Attach your PGP public key, so they can write back encrypted", VerticalAlignment = VerticalAlignment.Center };
             Action noSmime = () =>
             {
                 if (!st.Sign && !st.Encrypt) return; st.Sign = false; st.Encrypt = false;

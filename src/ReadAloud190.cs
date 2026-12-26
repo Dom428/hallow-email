@@ -220,7 +220,7 @@ namespace HallowEmail
             var root = new DockPanel { Background = Ui.R("Bg") };
             var bar = new DockPanel { Margin = new Thickness(20, 12, 20, 6) };
             var right = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(right, Dock.Right);
-            var lf = new ToggleButton { Style = Ui.S("Chip"), Content = "Line focus", IsChecked = LineFocus, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Dim everything but the paragraph you're on (Up / Down)" };
+            var lf = new SwitchToggle { Style = Ui.S("Chip"), Content = "Line focus", IsChecked = LineFocus, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Dim everything but the paragraph you're on (Up / Down)" };
             lf.Click += (o, e) => { LineFocus = lf.IsChecked == true; Shade(); }; right.Children.Add(lf);
             right.Children.Add(Ui.Ghost("A-", () => { Size = Math.Max(14, Size - 2); Draw(); }, "Smaller text (Ctrl+-)"));
             right.Children.Add(Ui.Ghost("A+", () => { Size = Math.Min(30, Size + 2); Draw(); }, "Bigger text (Ctrl+=)"));

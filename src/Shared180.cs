@@ -207,7 +207,7 @@ namespace HallowEmail
             var win = Dialogs.Make("Hallow Email", 460, owner); var sp = new StackPanel { Margin = new Thickness(22, 18, 22, 18) }; win.Content = sp;
             sp.Children.Add(Ui.T("Show which mailboxes?", 15, true, null, 8));
             var boxes = new List<Tuple<CheckBox, SharedBox>>();
-            foreach (var f in found) { var cb = new CheckBox { Content = f.Name + "   (" + f.Prefix + ")", IsChecked = true, Margin = new Thickness(0, 0, 0, 6) }; boxes.Add(Tuple.Create(cb, f)); sp.Children.Add(cb); }
+            foreach (var f in found) { var cb = new SwitchBox { Content = f.Name + "   (" + f.Prefix + ")", IsChecked = true, Margin = new Thickness(0, 0, 0, 6) }; boxes.Add(Tuple.Create((CheckBox)cb, f)); sp.Children.Add(cb); }
             var row = new WrapPanel { Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
             row.Children.Add(Ui.Btn("Cancel", () => win.Close()));
             row.Children.Add(Ui.Btn("Show them", () => { foreach (var t in boxes.Where(x => x.Item1.IsChecked == true)) Add(c.P, t.Item2); c.E.SyncNow(); win.Close(); if (changed != null) changed(); }, true));

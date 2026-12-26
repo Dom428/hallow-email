@@ -119,7 +119,7 @@ namespace HallowEmail
             body.Children.Add(Ui.Muted("To " + (string.IsNullOrWhiteSpace(to) ? "(nobody yet)" : to), 12, 12));
             var fr = new WrapPanel();
             foreach (var o in new[] { new[] { "day", "Every day" }, new[] { "week", "Every week" }, new[] { "month", "Every month" }, new[] { "days", "Every few days" } })
-            { var id = o[0]; var t = new ToggleButton { Style = Ui.S("Chip"), Content = o[1], IsChecked = Freq == id, Margin = new Thickness(0, 0, 6, 6) }; t.Click += (s, e) => { Freq = id; Build(); }; fr.Children.Add(t); }
+            { var id = o[0]; var t = new SwitchToggle { Style = Ui.S("Chip"), Content = o[1], IsChecked = Freq == id, Margin = new Thickness(0, 0, 6, 6) }; t.Click += (s, e) => { Freq = id; Build(); }; fr.Children.Add(t); }
             body.Children.Add(fr);
             if (Freq == "days")
             {
@@ -132,7 +132,7 @@ namespace HallowEmail
             var cap2 = Ui.Caps("Ends"); cap2.Margin = new Thickness(0, 12, 0, 6); body.Children.Add(cap2);
             var en = new WrapPanel();
             foreach (var o in new[] { new[] { "never", "Never" }, new[] { "until", "On a date" }, new[] { "count", "After some copies" } })
-            { var id = o[0]; var t = new ToggleButton { Style = Ui.S("Chip"), Content = o[1], IsChecked = Ends == id, Margin = new Thickness(0, 0, 6, 6) }; t.Click += (s, e) => { Ends = id; Build(); }; en.Children.Add(t); }
+            { var id = o[0]; var t = new SwitchToggle { Style = Ui.S("Chip"), Content = o[1], IsChecked = Ends == id, Margin = new Thickness(0, 0, 6, 6) }; t.Click += (s, e) => { Ends = id; Build(); }; en.Children.Add(t); }
             body.Children.Add(en);
             TextBox ef = null;
             if (Ends == "until") { ef = Ui.Field(Until.ToString("yyyy-MM-dd")); ef.ToolTip = "yyyy-MM-dd"; System.Windows.Automation.AutomationProperties.SetName(ef, "Last day"); body.Children.Add(ef); }

@@ -211,7 +211,7 @@ namespace HallowEmail
                 foreach (var o in new[] { new[] { "new", "New mail" }, new[] { "reply", "Replies" } })
                 {
                     var kind = o[0]; bool on = kind == "new" ? a.SigNew == d.Id : a.SigReply == d.Id;
-                    var t = new ToggleButton { Style = Ui.S("Chip"), Content = o[1], IsChecked = on, Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(8, 1, 8, 1), FontSize = 11, ToolTip = on ? "Used for " + o[1].ToLowerInvariant() + " - click to stop" : "Use it for " + o[1].ToLowerInvariant() };
+                    var t = new SwitchToggle { Style = Ui.S("Chip"), Content = o[1], IsChecked = on, Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(8, 1, 8, 1), FontSize = 11, ToolTip = on ? "Used for " + o[1].ToLowerInvariant() + " - click to stop" : "Use it for " + o[1].ToLowerInvariant() };
                     System.Windows.Automation.AutomationProperties.SetName(t, (d.Name ?? "Signature") + " for " + o[1]);
                     t.Click += (s, e) => { if (kind == "new") a.SigNew = on ? null : dd.Id; else a.SigReply = on ? null : dd.Id; Signatures190.Sync(c.P, a); c.P.Save(); if (changed != null) changed(); };
                     chips.Children.Add(t);

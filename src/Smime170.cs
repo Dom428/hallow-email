@@ -229,7 +229,7 @@ namespace HallowEmail
             var list = new StackPanel(); var group = "smime" + a.Id; string pick = a.SmimeCert;
             Action<X509Certificate2> row = x =>
             {
-                var rb = new RadioButton { GroupName = group, IsChecked = string.Equals(x.Thumbprint, a.SmimeCert, StringComparison.OrdinalIgnoreCase), Margin = new Thickness(0, 4, 0, 4), Foreground = Ui.R("Text") };
+                var rb = new SwitchRadio { GroupName = group, IsChecked = string.Equals(x.Thumbprint, a.SmimeCert, StringComparison.OrdinalIgnoreCase), Margin = new Thickness(0, 4, 0, 4), Foreground = Ui.R("Text") };
                 var tp = new StackPanel(); tp.Children.Add(Ui.T(Smime.NameOf(x) + (Smime.EmailOf(x) != null ? "  <" + Smime.EmailOf(x) + ">" : ""), 12.5, true, Ui.R("Text")));
                 tp.Children.Add(Ui.Muted("From " + x.GetNameInfo(X509NameType.SimpleName, true) + ", valid until " + x.NotAfter.ToString("d MMM yyyy") + (x.NotAfter < DateTime.Now ? " (expired)" : ""), 11.5));
                 rb.Content = tp; var th = x.Thumbprint; rb.Checked += (o, e) => pick = th; list.Children.Add(rb);
@@ -238,7 +238,7 @@ namespace HallowEmail
             if (others.Count > 0 && mine.Count > 0) { var cap = Ui.Muted("Other certificates", 11.5, 2); cap.Margin = new Thickness(0, 8, 0, 2); list.Children.Add(cap); }
             foreach (var x in others) row(x);
             if (all.Count == 0) list.Children.Add(Ui.Muted("No certificates with a private key on this PC. Get an email (S/MIME) certificate from your organisation or a certificate provider, install it for your Windows user, then come back here.", 12, 6));
-            else { var none = new RadioButton { GroupName = group, IsChecked = string.IsNullOrEmpty(a.SmimeCert), Content = "Don't use S/MIME for this account", Margin = new Thickness(0, 6, 0, 4), Foreground = Ui.R("Text") }; none.Checked += (o, e) => pick = null; list.Children.Add(none); }
+            else { var none = new SwitchRadio { GroupName = group, IsChecked = string.IsNullOrEmpty(a.SmimeCert), Content = "Don't use S/MIME for this account", Margin = new Thickness(0, 6, 0, 4), Foreground = Ui.R("Text") }; none.Checked += (o, e) => pick = null; list.Children.Add(none); }
             sp.Children.Add(new ScrollViewer { Content = list, MaxHeight = 320, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             var sign = Ui.Switch("Sign new mail by default", a.SmimeSign, null); sign.Margin = new Thickness(0, 12, 0, 4); sp.Children.Add(sign);
             var enc = Ui.Switch("Encrypt new mail by default when I have everyone's certificate", a.SmimeEncrypt, null); sp.Children.Add(enc);
@@ -258,9 +258,9 @@ namespace HallowEmail
         {
             var a = c.P.Find(st.Account); if (a == null || string.IsNullOrEmpty(a.SmimeCert)) return;
             if (!st.SmimeSet) { st.Sign = a.SmimeSign; st.Encrypt = a.SmimeEncrypt; st.SmimeSet = true; }
-            var s = new ToggleButton { Style = Ui.S("Pill"), Content = "Sign", IsChecked = st.Sign, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Sign it with your certificate (S/MIME) - they can see it's really from you and unchanged", VerticalAlignment = VerticalAlignment.Center };
+            var s = new SwitchToggle { Style = Ui.S("Pill"), Content = "Sign", IsChecked = st.Sign, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Sign it with your certificate (S/MIME) - they can see it's really from you and unchanged", VerticalAlignment = VerticalAlignment.Center };
             s.Click += (o, e) => { st.Sign = s.IsChecked == true; dirty = true; }; tl.Children.Add(s);
-            var x = new ToggleButton { Style = Ui.S("Pill"), Content = "Encrypt", IsChecked = st.Encrypt, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Encrypt it (S/MIME) - only the people it's to can read it. Needs a signed email from each of them first.", VerticalAlignment = VerticalAlignment.Center };
+            var x = new SwitchToggle { Style = Ui.S("Pill"), Content = "Encrypt", IsChecked = st.Encrypt, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Encrypt it (S/MIME) - only the people it's to can read it. Needs a signed email from each of them first.", VerticalAlignment = VerticalAlignment.Center };
             x.Click += (o, e) => { st.Encrypt = x.IsChecked == true; dirty = true; }; tl.Children.Add(x);
         }
     }

@@ -402,14 +402,14 @@ namespace HallowEmail.Tests
             Ok(PgpUi.SyncText(c, p.PgpPeers).Contains("With Hallow Email Sync on"), "2.3 ui: with Sync off it says what turning it on would do");
             c.S.WhatsNewSeen = "pending:" + Program.Version; w.Show("inbox"); w.Rebuild(); texts = TextsIn((DependencyObject)w.Content);
             Ok(texts.Contains("What's new in Hallow Email " + Program.Version) && Welcome.New[0][0] == "Encrypted subjects" && Welcome.New[1][0] == "PGP keys on all your PCs", "2.3 what's new: the card leads with encrypted subjects and keys in Sync");
-            Ok(Welcome.History[0][0] == "2.3" && Welcome.History[1][0] == "2.2", "2.3 what's new: the version history has 2.3 on top");
+            Ok(Welcome.History[0][0] == "2.4" && Welcome.History[1][0] == "2.3", "2.3 what's new: the version history has 2.4 on top");
             Welcome.Dismiss(c.S);
         }
         static void VersionTests230()
         {
-            Eq("2.3", Program.Version, "2.3 version");
+            Eq("2.4", Program.Version, "2.3 version");
             var exe = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(Run).Assembly.Location), "..", "HallowEmail.exe"));
-            Eq("2.3.0.0", FileVersionInfo.GetVersionInfo(exe).FileVersion, "2.3 version: HallowEmail.exe's FileVersion");
+            Eq("2.4.0.0", FileVersionInfo.GetVersionInfo(exe).FileVersion, "2.3 version: HallowEmail.exe's FileVersion");
         }
     }
 }

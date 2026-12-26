@@ -181,12 +181,12 @@ namespace HallowEmail
             body.Children.Add(Ui.Muted(addr + " - in your inbox. It runs now, then every day.", 12, 12));
             Action<string, string> opt = (id, text) =>
             {
-                var t = new ToggleButton { Style = Ui.S("Chip"), IsChecked = Kind == id, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6), Content = text };
+                var t = new SwitchToggle { Style = Ui.S("Chip"), IsChecked = Kind == id, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6), Content = text };
                 t.Click += (s, e) => { Kind = id; Build(); }; body.Children.Add(t);
             };
             opt("latest", "Keep only the latest email");
             var older = new WrapPanel();
-            var ot = new ToggleButton { Style = Ui.S("Chip"), IsChecked = Kind == "older", Content = "Always move emails older than", Margin = new Thickness(0, 0, 8, 6) }; ot.Click += (s, e) => { Kind = "older"; Build(); }; older.Children.Add(ot);
+            var ot = new SwitchToggle { Style = Ui.S("Chip"), IsChecked = Kind == "older", Content = "Always move emails older than", Margin = new Thickness(0, 0, 8, 6) }; ot.Click += (s, e) => { Kind = "older"; Build(); }; older.Children.Add(ot);
             var dn = Ui.Field(Days.ToString(), 56); dn.Margin = new Thickness(0, 0, 8, 6); dn.VerticalAlignment = VerticalAlignment.Center; System.Windows.Automation.AutomationProperties.SetName(dn, "Days");
             dn.TextChanged += (s, e) => { int k; if (int.TryParse(dn.Text.Trim(), out k) && k >= 1 && k <= 3650) { Days = k; Kind = "older"; ot.IsChecked = true; Count(); } };
             older.Children.Add(dn); var dl = Ui.Muted("days", 12.5); dl.VerticalAlignment = VerticalAlignment.Center; dl.Margin = new Thickness(0, 0, 0, 6); older.Children.Add(dl);
@@ -195,7 +195,7 @@ namespace HallowEmail
             var cap = Ui.Caps("Move them to"); cap.Margin = new Thickness(0, 8, 0, 6); body.Children.Add(cap);
             var dest = new WrapPanel();
             foreach (var o in new[] { new[] { "archive", "Archive" }, new[] { "trash", "Trash" }, new[] { "move", "A folder" } })
-            { var id = o[0]; var t = new ToggleButton { Style = Ui.S("Chip"), Content = o[1], IsChecked = Action == id, Margin = new Thickness(0, 0, 6, 6) }; t.Click += (s, e) => { Action = id; Build(); }; dest.Children.Add(t); }
+            { var id = o[0]; var t = new SwitchToggle { Style = Ui.S("Chip"), Content = o[1], IsChecked = Action == id, Margin = new Thickness(0, 0, 6, 6) }; t.Click += (s, e) => { Action = id; Build(); }; dest.Children.Add(t); }
             body.Children.Add(dest);
             if (Action == "move")
             {
@@ -248,7 +248,7 @@ namespace HallowEmail
                 btns.Children.Add(Ui.Ghost("Edit", () => Edit(w, ss)));
                 btns.Children.Add(Ui.Ghost("Remove", () => { if (!Dialogs.Confirm(w, "Stop this sweep?", Engine.SweepText(ss) + ".\n\nMail it already moved stays where it is.", "Stop", false)) return; lock (c.P) c.P.Sweeps.Remove(ss); c.P.Save(); w.Show("rules"); }));
                 row.Children.Add(btns);
-                var sw = new CheckBox { IsChecked = s.On, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), ToolTip = "On / off" }; System.Windows.Automation.AutomationProperties.SetName(sw, "Sweep on");
+                var sw = new SwitchBox { IsChecked = s.On, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), ToolTip = "On / off" }; System.Windows.Automation.AutomationProperties.SetName(sw, "Sweep on");
                 sw.Click += (o, e) => { ss.On = sw.IsChecked == true; c.P.Save(); }; DockPanel.SetDock(sw, Dock.Left); row.Children.Add(sw);
                 var t = Ui.T(Engine.SweepText(s), 12.5, false, Ui.R(s.On ? "Text" : "Muted")); t.TextWrapping = TextWrapping.Wrap; t.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(t);
                 sp.Children.Add(row);

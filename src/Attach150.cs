@@ -161,7 +161,7 @@ namespace HallowEmail
             var sort = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(sort, Dock.Right);
             foreach (var o in new[] { new[] { "date", "Newest first" }, new[] { "size", "Largest first" } })
             {
-                var oo = o[0]; var t = new ToggleButton { Style = Ui.S("Pill"), Content = o[1], IsChecked = Sort == oo, Margin = new Thickness(4, 0, 0, 4) };
+                var oo = o[0]; var t = new SwitchToggle { Style = Ui.S("Pill"), Content = o[1], IsChecked = Sort == oo, Margin = new Thickness(4, 0, 0, 4) };
                 t.Click += (s, e) => { Sort = oo; w.Show("attachments"); }; sort.Children.Add(t);
             }
             chips.Children.Add(sort);
@@ -170,7 +170,7 @@ namespace HallowEmail
             foreach (var f in Filters)
             {
                 var ff = f[0]; int n = ff == "all" ? rowsAll.Count : rowsAll.Count(x => x.Kind == ff);
-                var t = new ToggleButton { Style = Ui.S("Pill"), Content = f[1] + (n > 0 ? "  " + n : ""), IsChecked = Filter == ff, Margin = new Thickness(0, 0, 2, 4) };
+                var t = new SwitchToggle { Style = Ui.S("Pill"), Content = f[1] + (n > 0 ? "  " + n : ""), IsChecked = Filter == ff, Margin = new Thickness(0, 0, 2, 4) };
                 t.Click += (s, e) => { Filter = ff; w.Show("attachments"); }; fl.Children.Add(t);
             }
             chips.Children.Add(fl);

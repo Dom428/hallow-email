@@ -197,7 +197,7 @@ namespace HallowEmail
             foreach (var n in f.Cats.Where(x => !list.Any(d => string.Equals(d.Name, x, StringComparison.OrdinalIgnoreCase))).ToList()) list.Add(new CategoryDef { Name = n, Color = "#8E8E99" });
             foreach (var d in list)
             {
-                var dd = d; var t = new System.Windows.Controls.Primitives.ToggleButton { Style = Ui.S("Chip"), Margin = new Thickness(0, 0, 6, 6), IsEnabled = !ro, IsChecked = f.Cats.Any(x => string.Equals(x, dd.Name, StringComparison.OrdinalIgnoreCase)) };
+                var dd = d; var t = new SwitchToggle { Style = Ui.S("Chip"), Margin = new Thickness(0, 0, 6, 6), IsEnabled = !ro, IsChecked = f.Cats.Any(x => string.Equals(x, dd.Name, StringComparison.OrdinalIgnoreCase)) };
                 var sp = new StackPanel { Orientation = Orientation.Horizontal };
                 sp.Children.Add(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Parse(dd.Color)), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
                 sp.Children.Add(new TextBlock { Text = dd.Name, VerticalAlignment = VerticalAlignment.Center }); t.Content = sp;

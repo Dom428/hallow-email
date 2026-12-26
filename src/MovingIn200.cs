@@ -391,7 +391,7 @@ namespace HallowEmail
             Action recount = () => { var n = found.Where(f => f.On).Sum(f => f.Count); if (go != null) { go.Content = "Import " + n.ToString("N0") + " message" + (n == 1 ? "" : "s"); go.IsEnabled = n > 0; } };
             foreach (var f in found)
             {
-                var ff = f; var cb = new CheckBox { IsChecked = f.On, Margin = new Thickness(0, 0, 0, 4), Content = Line(f.Name, f.Count.ToString("N0")) };
+                var ff = f; var cb = new SwitchBox { IsChecked = f.On, Margin = new Thickness(0, 0, 0, 4), Content = Line(f.Name, f.Count.ToString("N0")) };
                 AutomationProperties.SetName(cb, f.Name + ", " + f.Count + " messages");
                 cb.Checked += (s, e) => { ff.On = true; recount(); }; cb.Unchecked += (s, e) => { ff.On = false; recount(); };
                 list.Children.Add(cb);

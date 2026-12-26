@@ -108,8 +108,8 @@ namespace HallowEmail
             if (preset.OAuth != null && !preset.Graph)
             {
                 var row = new WrapPanel { Margin = new Thickness(0, 12, 0, 4) };
-                var a1 = new System.Windows.Controls.Primitives.ToggleButton { Style = Ui.S("Chip"), Content = "App password", IsChecked = auth == "password", Margin = new Thickness(0, 0, 6, 0) };
-                var a2 = new System.Windows.Controls.Primitives.ToggleButton { Style = Ui.S("Chip"), Content = "Sign in with " + (preset.OAuth == "oauth-google" ? "Google" : "Microsoft") + " (OAuth)", IsChecked = auth != "password" };
+                var a1 = new SwitchToggle { Style = Ui.S("Chip"), Content = "App password", IsChecked = auth == "password", Margin = new Thickness(0, 0, 6, 0) };
+                var a2 = new SwitchToggle { Style = Ui.S("Chip"), Content = "Sign in with " + (preset.OAuth == "oauth-google" ? "Google" : "Microsoft") + " (OAuth)", IsChecked = auth != "password" };
                 a1.Click += (s, x) => { Keep(); auth = "password"; Details(); }; a2.Click += (s, x) => { Keep(); auth = preset.OAuth; Details(); };
                 row.Children.Add(a1); row.Children.Add(a2); sp.Children.Add(row);
             }

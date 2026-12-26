@@ -295,7 +295,7 @@ namespace HallowEmail
             for (int d = 0; d < 7; d++)
             {
                 var day = from.AddDays(d); if (day.DayOfWeek == DayOfWeek.Saturday || day.DayOfWeek == DayOfWeek.Sunday) continue;
-                var dd = day; var chip = new ToggleButton { Style = Ui.S("Chip"), Content = day.ToString("ddd d", ci), IsChecked = day == v.Day, Margin = new Thickness(0, 0, 6, 0) };
+                var dd = day; var chip = new SwitchToggle { Style = Ui.S("Chip"), Content = day.ToString("ddd d", ci), IsChecked = day == v.Day, Margin = new Thickness(0, 0, 6, 0) };
                 chip.Click += (o, e) => { v.Day = dd; Draw(v, choose); }; days.Children.Add(chip);
             }
             v.Results.Children.Add(days);

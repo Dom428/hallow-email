@@ -3,6 +3,9 @@ HALLOW EMAIL 2.3 - a private desktop email client, Hallow style
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
 
+WHAT'S NEW IN 2.4
+- Switches, tabs and option buttons work for screen readers and other accessibility tools (before, they only looked switched: nothing was saved).
+
 WHAT'S NEW IN 2.3
 - Encrypted PGP mail hides its subject too: the real subject (and From, To, Cc, Date, Message-ID) goes inside the
   encrypted part as protected headers, the way Thunderbird and Proton do it, and "..." goes outside. A switch in
