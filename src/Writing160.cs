@@ -241,7 +241,7 @@ namespace HallowEmail
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             sp.Children.Add(Icons.WithText("users", g.Name + "  -  " + g.Members.Count + (g.Members.Count == 1 ? " person" : " people"), 11.5, Ui.R("Text")));
-            return new Border { Child = sp, Background = Ui.R("LilacBg"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0), CornerRadius = new CornerRadius(10), ToolTip = string.Join(", ", g.Members) + "\nSent to each of them (their addresses replace the group when the email goes)." };
+            return new Border { Child = sp, Background = Ui.R("LilacBg"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0), CornerRadius = new CornerRadius(16), ToolTip = string.Join(", ", g.Members) + "\nSent to each of them (their addresses replace the group when the email goes)." };
         }
 
         // ---------------- @mentions
@@ -263,7 +263,7 @@ namespace HallowEmail
             if (mentionPop == null)
             {
                 mentionRows = new StackPanel();
-                mentionPop = new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(4), Child = mentionRows, Width = 280,
+                mentionPop = new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(4), Child = mentionRows, Width = 280,
                     Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = Program.Light ? 0.18 : 0.45, Color = Colors.Black } };
                 System.Windows.Automation.AutomationProperties.SetName(mentionPop, "People to mention");
                 layer.Children.Add(mentionPop);
@@ -274,7 +274,7 @@ namespace HallowEmail
                 var p = mentionPicks[i]; var ii = i; var sp = new StackPanel();
                 sp.Children.Add(new TextBlock { Text = "@" + p.Contact.Shown, FontWeight = FontWeights.SemiBold, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis });
                 sp.Children.Add(new TextBlock { Text = p.Email, FontSize = 11.5, Foreground = Ui.R("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
-                var row = new Border { Child = sp, Padding = new Thickness(8, 4, 8, 4), CornerRadius = new CornerRadius(7), Background = i == mentionSel ? Ui.R("RowSel") : Brushes.Transparent, Cursor = Cursors.Hand };
+                var row = new Border { Child = sp, Padding = new Thickness(8, 4, 8, 4), CornerRadius = new CornerRadius(10), Background = i == mentionSel ? Ui.R("RowSel") : Brushes.Transparent, Cursor = Cursors.Hand };
                 row.PreviewMouseLeftButtonDown += (o, e) => { e.Handled = true; Mention(ii); };
                 mentionRows.Children.Add(row);
             }
@@ -323,7 +323,7 @@ namespace HallowEmail
             var subj = Ui.T(string.IsNullOrEmpty(m.Subject) ? "(no subject)" : m.Subject, 12.5, false, Ui.R("Text")); subj.TextTrimming = TextTrimming.CharacterEllipsis; subj.TextWrapping = TextWrapping.NoWrap; sp.Children.Add(subj);
             var prev = Ui.Muted(m.Preview ?? "", 12, 10); prev.MaxHeight = 34; prev.TextTrimming = TextTrimming.CharacterEllipsis; sp.Children.Add(prev);
             var row = new WrapPanel(); row.Children.Add(Ui.Btn("Reply", reply, true)); row.Children.Add(Ui.Ghost("Open", openIt)); row.Children.Add(Ui.Ghost("Dismiss", dismiss)); sp.Children.Add(row);
-            return new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12, 14, 12), Child = sp,
+            return new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 12, 14, 12), Child = sp,
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 2, Opacity = 0.35 } };
         }
         public static void Show(Controller c, MailItem m)
@@ -349,7 +349,7 @@ namespace HallowEmail
             var sp = new StackPanel { Margin = new Thickness(22, 18, 22, 18) }; w.Content = sp;
             sp.Children.Add(Ui.T("Reply to " + (m.Sender ?? m.FromAddr), 15, true, null, 2));
             var sub = Ui.Muted("Re: " + (m.Subject ?? ""), 12, 8); sub.TextTrimming = TextTrimming.CharacterEllipsis; sub.TextWrapping = TextWrapping.NoWrap; sp.Children.Add(sub);
-            var q = new Border { Background = Ui.R("PanelHi"), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 0, 10), Child = Ui.T((m.Preview ?? "").Length > 220 ? m.Preview.Substring(0, 220) + "..." : m.Preview ?? "", 12, false, Ui.R("TextSoft")) };
+            var q = new Border { Background = Ui.R("PanelHi"), CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 0, 10), Child = Ui.T((m.Preview ?? "").Length > 220 ? m.Preview.Substring(0, 220) + "..." : m.Preview ?? "", 12, false, Ui.R("TextSoft")) };
             sp.Children.Add(q);
             var box = Ui.Field(""); box.AcceptsReturn = true; box.TextWrapping = TextWrapping.Wrap; box.MinHeight = 110; box.MaxHeight = 260; TemplatesPage.Multi(box); box.VerticalScrollBarVisibility = ScrollBarVisibility.Auto; System.Windows.Automation.AutomationProperties.SetName(box, "Your reply");
             Spelling.Setup(box, c.S.SpellCheck); sp.Children.Add(box);

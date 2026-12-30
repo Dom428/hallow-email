@@ -97,9 +97,9 @@ namespace HallowEmail
                 Reader = new Reader(this); Grid.SetRow(Reader.Root, 2); g.Children.Add(Reader.Root);
                 return g;
             }
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 330 });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 315 });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star), MinWidth = 400 });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star), MinWidth = 390 });
             g.Children.Add(left);
             var sp2 = new GridSplitter { Width = 6, Background = Brushes.Transparent, ResizeBehavior = GridResizeBehavior.PreviousAndNext, ResizeDirection = GridResizeDirection.Columns, Cursor = Cursors.SizeWE };
             Grid.SetColumn(sp2, 1); g.Children.Add(sp2);

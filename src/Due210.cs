@@ -217,7 +217,7 @@ namespace HallowEmail
             var ok = Ui.Btn("Got it", () => { c.S.DueExplained = true; c.S.Save(); c.DueChanged(); w.Rebuild(); }, true); ok.Margin = new Thickness(0, 0, 8, 0); acts.Children.Add(ok);
             acts.Children.Add(Ui.Ghost("Only while it's open", () => { c.S.DueExplained = true; c.S.DueTaskOn = false; c.S.Save(); c.DueChanged(); w.Rebuild(); w.Say("Send later and snooze wait for Hallow Email to be open. Settings > Sending changes it."); }, "Don't use a scheduled task"));
             sp.Children.Add(acts);
-            var card = new Border { Child = sp, Background = Ui.R("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10, 10, 10), Margin = new Thickness(0, 0, 0, 8) };
+            var card = new Border { Child = sp, Background = Ui.R("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 10, 10, 10), Margin = new Thickness(0, 0, 0, 8) };
             System.Windows.Automation.AutomationProperties.SetName(card, "Send later while Hallow Email is closed");
             return card;
         }
@@ -231,7 +231,7 @@ namespace HallowEmail
             var send = Ui.Btn(n == 1 ? "Send it now" : "Send them now", () => { DueTask.SendLate(c.P, late); w.Say(n == 1 ? "Sending..." : "Sending " + n + " emails..."); c.DueChanged(); w.Rebuild(); }, true); send.Margin = new Thickness(0, 0, 8, 0); acts.Children.Add(send);
             acts.Children.Add(Ui.Ghost("Open the Outbox", () => w.Show("outbox")));
             sp.Children.Add(acts);
-            var card = new Border { Child = sp, Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10, 10, 10), Margin = new Thickness(0, 0, 0, 8) };
+            var card = new Border { Child = sp, Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 10, 10, 10), Margin = new Thickness(0, 0, 0, 8) };
             System.Windows.Automation.AutomationProperties.SetName(card, "Late mail waiting to be sent");
             return card;
         }

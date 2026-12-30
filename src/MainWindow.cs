@@ -28,6 +28,10 @@ namespace HallowEmail
             new[] { "sent", "Sent", "paper-plane" }, new[] { "drafts", "Drafts", "file" }, new[] { "attachments", "Attachments", "paperclip" }, new[] { "spam", "Spam", "ban" }, new[] { "outbox", "Outbox", "hourglass-half" },
             new[] { "scheduled", "Scheduled", "arrows-rotate" }, new[] { "trips", "Deliveries & trips", "truck" } };   // 1.9
         public static readonly string[][] Tools = { new[] { "unsubscribe", "Unsubscribe finder", "bell-slash" }, new[] { "masked", "Your addresses", "user-secret" }, new[] { "rules", "Rules", "list-check" }, new[] { "contacts", "Contacts", "users" }, new[] { "templates", "Templates", "file" }, new[] { "settings", "Settings", "gear" } };
+        // 2.5 (Graphite): the app's sections are icons in a bar on the left (Rail.cs), Settings at its bottom; everything that is mail (folders,
+        // views, saved searches, the mail tools) belongs to Mail and stays a list with names beside the bar
+        public static readonly string[][] Sections = { new[] { "today", "Today", "house" }, new[] { "inbox", "Mail", "envelope" }, new[] { "calendar", "Calendar", "calendar-days" }, new[] { "tasks", "Tasks", "list-check" }, new[] { "contacts", "Contacts", "users" }, new[] { "settings", "Settings", "gear" } };
+        public static string SectionOf(string page) { return page != "inbox" && Sections.Any(x => x[0] == page) ? page : "inbox"; }
         public static string PageId(string s)
         {
             var v = (s ?? "").Trim().ToLowerInvariant();
@@ -101,18 +105,22 @@ namespace HallowEmail
         public void Act(Func<string> f) { var err = f(); if (err != null) Say(err); else { Current = null; MailChanged(); } }
 
         // ---------------- the frame
-        DockPanel side; Grid body; Border autoHost;
+        DockPanel side; Rail rail; Grid body; Border autoHost;
         public void Rebuild()
         {
             Ui.Restyle(this);
             var root = new Grid();
-            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(226) });
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Rail.W) }); root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(200) });
             root.ColumnDefinitions.Add(new ColumnDefinition());
+            ImageSource app = null; try { app = Ui.AppIcon(); } catch { }
+            rail = new Rail(app, "Hallow Email " + Program.Version); railPane = rail; System.Windows.Automation.AutomationProperties.SetName(rail, "Sections");
+            foreach (var x in Sections) { var id = x[0]; var b = new RailButton(x[1], x[2], x[1]) { Tag = id }; b.Click += (s, e) => { Show(id); }; (id == "settings" ? rail.End : rail.Pages).Children.Add(b); }
+            root.Children.Add(rail);
             side = new DockPanel { Background = Ui.R("Side"), LastChildFill = true };
-            root.Children.Add(side);
-            var right = new DockPanel(); Grid.SetColumn(right, 1);
-            // the slim status line (no rule above it: the side colour sets it apart)
-            var bar = new DockPanel { Background = Ui.R("Side"), Height = 28 };
+            var sideBox = new Border { Child = side, BorderBrush = Ui.R("BarLine"), BorderThickness = new Thickness(0, 0, 1, 0) }; Grid.SetColumn(sideBox, 1); root.Children.Add(sideBox);
+            var right = new DockPanel(); Grid.SetColumn(right, 2);
+            // the slim status line (no rule above it, no fill)
+            var bar = new DockPanel { Height = 28 };
             sayText = new TextBlock { FontSize = 11.5, Foreground = Ui.R("Muted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 16, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             bar.Children.Add(sayText);
             DockPanel.SetDock(bar, Dock.Bottom); right.Children.Add(bar);
@@ -142,8 +150,7 @@ namespace HallowEmail
         public void BuildSide()
         {
             side.Children.Clear();
-            var head = new StackPanel { Margin = new Thickness(16, 18, 16, 14) };
-            var logo = Ui.Header("EMAIL", 17); logo.Margin = new Thickness(2, 0, 0, 16); logo.ToolTip = "Private mail, Hallow style"; head.Children.Add(logo);
+            var head = new StackPanel { Margin = new Thickness(12, 16, 12, 12) };
             // the one main action of the window
             var compose = Ui.Btn("New email", () => c.Compose(null), true, "New email (Ctrl+N)"); compose.HorizontalAlignment = HorizontalAlignment.Stretch; compose.Margin = new Thickness(0); compose.Padding = new Thickness(12, 9, 12, 9);
             head.Children.Add(compose);
@@ -152,21 +159,26 @@ namespace HallowEmail
             updateBtn = Ui.Btn("Update", () => c.InstallUpdate()); updateBtn.Visibility = c.PendingUpdate == null ? Visibility.Collapsed : Visibility.Visible; updateBtn.HorizontalAlignment = HorizontalAlignment.Left; updateBtn.Margin = new Thickness(8, 0, 0, 8);
             if (c.PendingUpdate != null) updateBtn.Content = "Update to v" + Updater.Ver(c.PendingUpdate.Version);
             foot.Children.Add(updateBtn);
-            // Settings is always in sight at the bottom; the version sits beside it
-            var fr = new DockPanel();
-            var ver = Ui.Muted("v" + Program.Version, 11, 0); ver.VerticalAlignment = VerticalAlignment.Center; ver.Margin = new Thickness(10, 0, 8, 0); ver.ToolTip = "Your mail stays on this PC"; DockPanel.SetDock(ver, Dock.Right); fr.Children.Add(ver);
-            var set = NavBtn("settings", "Settings", "gear", 0); set.Margin = new Thickness(0); fr.Children.Add(set);
-            foot.Children.Add(fr);
+            // the version (Settings is at the bottom of the bar)
+            var ver = Ui.Muted("v" + Program.Version, 11, 0); ver.VerticalAlignment = VerticalAlignment.Center; ver.Margin = new Thickness(12, 0, 8, 0); ver.ToolTip = "Your mail stays on this PC"; foot.Children.Add(ver);
             DockPanel.SetDock(foot, Dock.Bottom); side.Children.Add(foot);
             var sp = new StackPanel();
             var all = c.Store.All();
+            int unreadAll = Unread(View("inbox", "all", all)), due = TaskStore.Current == null ? 0 : TaskStore.Current.DueBy(TaskStore.Today).Count;
+            foreach (var b in rail.Pages.Children.OfType<RailButton>().Concat(rail.End.Children.OfType<RailButton>()))
+            {
+                var id = (string)b.Tag; int n = id == "inbox" ? unreadAll : id == "tasks" ? due : 0;
+                b.IsChecked = SectionOf(Page) == id; b.Badge = RailButton.Count(n);
+                b.ToolTip = id == "inbox" && n > 0 ? "Mail - " + n + " unread" : id == "tasks" && n > 0 ? "Tasks - " + n + " due" : (string)b.Content;
+            }
             foreach (var p in Pages)
             {
+                if (p[0] != "inbox" && Sections.Any(x => x[0] == p[0])) continue;   // 2.5: in the bar on the left
                 if (p[0] == "screener" && !c.S.Screener && !all.Any(i => i.Screened)) continue;
                 if (p[0] == "outbox" && c.P.Outbox.Count == 0) continue;
                 if (p[0] == "vip" && Vips.Count(c.P) == 0 && Page != "vip") continue;   // 1.9: shown once you have VIPs
                 if (p[0] == "scheduled" && Repeats.Count(c.P) == 0 && !c.P.Outbox.Any(q => !q.Undoable) && Page != "scheduled") continue;   // 1.9: shown while something is scheduled
-                int n = p[0] == "tasks" ? (TaskStore.Current == null ? 0 : TaskStore.Current.DueBy(TaskStore.Today).Count) : p[0] == "inbox" ? Unread(View("inbox", "all", all)) : p[0] == "screener" ? View("screener", null, all).Count : p[0] == "spam" ? Unread(View("spam", null, all)) : p[0] == "outbox" ? c.P.Outbox.Count : p[0] == "snoozed" ? c.P.Snoozed.Count : p[0] == "waiting" ? c.E.WaitingCount() : p[0] == "vip" ? Unread(View("vip", null, all)) : p[0] == "scheduled" ? Repeats.Count(c.P) + c.P.Outbox.Count(q => !q.Undoable) : 0;
+                int n = p[0] == "inbox" ? unreadAll : p[0] == "screener" ? View("screener", null, all).Count : p[0] == "spam" ? Unread(View("spam", null, all)) : p[0] == "outbox" ? c.P.Outbox.Count : p[0] == "snoozed" ? c.P.Snoozed.Count : p[0] == "waiting" ? c.E.WaitingCount() : p[0] == "vip" ? Unread(View("vip", null, all)) : p[0] == "scheduled" ? Repeats.Count(c.P) + c.P.Outbox.Count(q => !q.Undoable) : 0;
                 sp.Children.Add(NavBtn(p[0], p[1], p[2], n));
             }
             foreach (var a in c.P.Accounts)
@@ -193,14 +205,14 @@ namespace HallowEmail
             SavedSearchSide(sp);   // 1.6
             var tools = new StackPanel { Margin = new Thickness(0, 16, 0, 8) };
             tools.Children.Add(new TextBlock { Text = "TOOLS", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Ui.R("Muted"), Margin = new Thickness(20, 0, 0, 4) });
-            foreach (var t in Tools) if (t[0] != "settings") tools.Children.Add(NavBtn(t[0], t[1], t[2], 0));   // Settings sits in the footer
+            foreach (var t in Tools) if (!Sections.Any(x => x[0] == t[0])) tools.Children.Add(NavBtn(t[0], t[1], t[2], 0));   // Contacts and Settings are in the bar
             sp.Children.Add(tools);
             var items = sp.Children.Cast<UIElement>().ToList(); sp.Children.Clear();
             var col = LazyColumn.Make(items); System.Windows.Automation.AutomationProperties.SetName(col, "Folders"); sidePane = col;   // 2.0: a virtualising folder list
             side.Children.Add(col);
             A11y.Name(side);   // 2.0: names and focus rings for the whole side (folders, account, Settings, update)
         }
-        public FrameworkElement sidePane;   // 2.0: F6 moves between the folder list, the message list and the reader
+        public FrameworkElement railPane, sidePane;   // 2.0: F6 moves between the folder list, the message list and the reader
         static Dictionary<string, int> UnreadByFolder(MailIndex idx) { var d = new Dictionary<string, int>(); foreach (var i in idx.Items) if (!i.Seen) { int n; d.TryGetValue(i.Folder ?? "", out n); d[i.Folder ?? ""] = n + 1; } return d; }
         // 1.8: shared and delegate mailboxes, each under its own caption beneath the account it's reached through
         void SharedSide(StackPanel sp)
@@ -458,7 +470,7 @@ namespace HallowEmail
             if (pills.Children.Count > 0) stack.Children.Add(pills);
             g.Children.Add(stack);
             // rows: no rules between them; hover is a soft veil, the open / selected one a soft accent tint
-            var row = new Border { Child = g, Background = sel ? Ui.R("RowSel") : Brushes.Transparent, CornerRadius = new CornerRadius(8), Margin = new Thickness(8, 1, 8, 1), Cursor = Cursors.Hand, Tag = cv.Key };
+            var row = new Border { Child = g, Background = sel ? Ui.R("RowSel") : Brushes.Transparent, CornerRadius = new CornerRadius(12), Margin = new Thickness(8, 1, 8, 1), Cursor = Cursors.Hand, Tag = cv.Key };
             Action<bool> hover = on => { meta.Visibility = on ? Visibility.Hidden : Visibility.Visible; acts.Visibility = on ? Visibility.Visible : Visibility.Collapsed; };
             row.MouseEnter += (s, e) => { hover(true); if (!(Selected.Contains(cv.Key) || cv.Items.Any(i => i.Key == Current))) row.Background = Ui.R("RowHover"); };
             row.MouseLeave += (s, e) => { hover(false); row.Background = Selected.Contains(cv.Key) || cv.Items.Any(i => i.Key == Current) ? Ui.R("RowSel") : Brushes.Transparent; };
@@ -474,7 +486,7 @@ namespace HallowEmail
         }
         Border Small(string text, string fg, string bg)
         {
-            return new Border { Background = Ui.R(bg), CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 1, 6, 2), Margin = new Thickness(0, 0, 5, 0), Child = new TextBlock { Text = text, FontSize = 10.5, Foreground = Ui.R(fg), FontWeight = FontWeights.SemiBold } };
+            return new Border { Background = Ui.R(bg), CornerRadius = new CornerRadius(6), Padding = new Thickness(6, 1, 6, 2), Margin = new Thickness(0, 0, 5, 0), Child = new TextBlock { Text = text, FontSize = 10.5, Foreground = Ui.R(fg), FontWeight = FontWeights.SemiBold } };
         }
         static string FirstName(MailItem i) { var n = i.Sender ?? ""; return n.Length > 28 ? n.Substring(0, 28) : n; }
         static string ShortTo(string to) { if (string.IsNullOrEmpty(to)) return "(nobody)"; MimeKit.InternetAddressList l; return MimeKit.InternetAddressList.TryParse(to, out l) ? string.Join(", ", l.Mailboxes.Select(x => string.IsNullOrEmpty(x.Name) ? x.Address : x.Name).Take(3)) : to; }
@@ -573,7 +585,7 @@ namespace HallowEmail
                 row.Children.Add(Ui.Ghost("Move to...", () => { var f = Dialogs.PickFolder(this, c, sel[0].Newest.Account); if (f == null) return; Act(() => { string e = null; foreach (var cv in sel) foreach (var i in cv.Items.Where(x => x.Account == sel[0].Newest.Account)) e = c.E.Move(i, null, f) ?? e; return e; }); Selected.Clear(); }));
                 row.Children.Add(Ui.Ghost("Mark read", () => { foreach (var cv in sel) foreach (var i in cv.Items) c.E.SetSeen(i, true); Selected.Clear(); MailChanged(); }));
                 row.Children.Add(Ui.Ghost("Clear", () => { Selected.Clear(); RefreshList(); }));
-                bulkHost.Children.Add(new Border { Child = row, Background = Ui.R("PanelHi"), Padding = new Thickness(10, 4, 6, 4), Margin = new Thickness(0, 0, 0, 8), CornerRadius = new CornerRadius(10) });
+                bulkHost.Children.Add(new Border { Child = row, Background = Ui.R("PanelHi"), Padding = new Thickness(10, 4, 6, 4), Margin = new Thickness(0, 0, 0, 8), CornerRadius = new CornerRadius(12) });
             }
             if (Page == "inbox" && string.IsNullOrWhiteSpace(Query))
                 foreach (var sg in Suggestions.Make(c.P, c.Store.All()).Take(2))
@@ -589,7 +601,7 @@ namespace HallowEmail
                     }
                     btns.Children.Add(Ui.Ghost("Not now", () => { lock (c.P) c.P.Dismissed.Add(s.Id); c.P.Save(); RefreshList(); }));
                     box.Children.Add(btns);
-                    bulkHost.Children.Add(new Border { Child = box, Background = Ui.R("Panel"), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 0, 8), CornerRadius = new CornerRadius(10) });
+                    bulkHost.Children.Add(new Border { Child = box, Background = Ui.R("Panel"), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 0, 8), CornerRadius = new CornerRadius(16) });
                 }
         }
 

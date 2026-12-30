@@ -46,25 +46,30 @@ namespace HallowEmail
             new[] { "Share your calendar", "Give someone View or Edit access to a Google or Microsoft calendar, and see who has it." },
             new[] { "Masked addresses with Hallow Keys", "Hallow Keys can ask for a new masked address while you sign up - you confirm it here. Replies go out from the masked address." },
         };
-        // 2.1.1: the one new thing first, then 2.1's (the card shows the first four)
+        // 2.1.1: the one new thing first, then 2.1's (the card shows the first five)
         public static readonly string[][] New211 =
         {
             new[] { "Masked addresses on all your devices", "Your masked addresses now go to your other PCs and the phone app through Hallow Email Sync - the phone can ask this PC to turn one off. Never the Cloudflare token." },
         };
-        // 2.3: the two new things first, then 2.2's (the card shows the first four)
+        // 2.5: the new look first (the pages moved into the bar)
+        public static readonly string[][] New25 =
+        {
+            new[] { "A new look", "Neutral black or clean white, rounder corners. The pages are icons in the slim bar on the left - hover for the name." },
+        };
+        // 2.3: the two new things first, then 2.2's (the card shows the first five)
         public static readonly string[][] New23 =
         {
             new[] { "Encrypted subjects", "Encrypted PGP mail now hides its subject too (\"...\" outside), the way Thunderbird and Proton do - and their encrypted subjects show here." },
             new[] { "PGP keys on all your PCs", "Other people's public keys go to your other PCs through Hallow Email Sync - never your own secret keys or passphrases." },
         };
-        // 2.2: PGP and Proton Mail first (the card shows the first four)
+        // 2.2: PGP and Proton Mail first (the card shows the first five)
         public static readonly string[][] New22 =
         {
             new[] { "PGP encryption", "Make or import a PGP key (Settings > Encryption), then Encrypt (PGP) and Sign (PGP) when you write - it works with Proton Mail, GnuPG and Thunderbird." },
             new[] { "Proton Mail", "Add your Proton account through Proton Mail Bridge: Add account > Proton Mail (via Bridge), with the Bridge password." },
             new[] { "Encrypted mail you get", "PGP mail opens here with your key, signatures are checked, and keys that come with mail can be added in one click." },
         };
-        public static string[][] New { get { return New23.Concat(New22).Concat(New211).Concat(New21).ToArray(); } }
+        public static string[][] New { get { return New25.Concat(New23).Concat(New22).Concat(New211).Concat(New21).ToArray(); } }
         public static readonly string[][] New20 =
         {
             new[] { "Hallow Email Sync", "VIPs, rules, signatures, templates, snoozes and more follow you between PCs and the phone app - end-to-end encrypted." },
@@ -83,7 +88,7 @@ namespace HallowEmail
             var t = Ui.T("What's new in Hallow Email " + Program.Version, 14, true); t.VerticalAlignment = VerticalAlignment.Center; head.Children.Add(t);
             sp.Children.Add(head);
             var grid = new WrapPanel();
-            foreach (var n in New.Take(4))
+            foreach (var n in New.Take(5))
             {
                 var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Width = 300, Margin = new Thickness(0, 0, 16, 6), Foreground = Ui.R("Muted") };
                 tb.Inlines.Add(new System.Windows.Documents.Run(n[0] + ". ") { FontWeight = FontWeights.SemiBold, Foreground = Ui.R("Text") }); tb.Inlines.Add(new System.Windows.Documents.Run(n[1]));
@@ -95,7 +100,7 @@ namespace HallowEmail
             acts.Children.Add(Ui.Ghost("Calendar", () => { Dismiss(S); w.Show("calendar"); }, "Working hours, focus time and sharing"));
             acts.Children.Add(Ui.Ghost("What's new", () => HistoryWindow(w).ShowDialog(), "Everything in " + Program.Version + " and before"));
             sp.Children.Add(acts);
-            var card = new Border { Child = sp, Background = Ui.R("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10, 10, 10), BorderBrush = Ui.R("AccentBrush"), BorderThickness = new Thickness(1) };
+            var card = new Border { Child = sp, Background = Ui.R("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 10, 10, 10), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1) };
             AutomationProperties.SetName(card, "What's new in Hallow Email " + Program.Version);
             return card;
         }
@@ -103,6 +108,7 @@ namespace HallowEmail
         // ---- version history
         public static readonly string[][] History =
         {
+            new[] { "2.5", "A new look: neutral black or clean white, rounder corners, and Today, Mail, Calendar, Tasks, Contacts and Settings as icons in a slim bar on the left (hover for the name)." },
             new[] { "2.4", "Switches, tabs and option buttons work for screen readers and other accessibility tools" },
             new[] { "2.3", "PGP subjects are encrypted too (protected headers), and other people's PGP public keys go to your other PCs through Hallow Email Sync." },
             new[] { "2.2", "PGP (OpenPGP): your own keys, Encrypt (PGP) and Sign (PGP), reading encrypted and signed PGP mail, keys from Autocrypt, attachments and WKD; Proton Mail through Proton Mail Bridge." },

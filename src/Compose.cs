@@ -181,7 +181,7 @@ namespace HallowEmail
             DockPanel.SetDock(tools, Dock.Top); root.Children.Add(tools);
             files = new WrapPanel(); DockPanel.SetDock(files, Dock.Bottom); root.Children.Add(files); ShowFiles();
             // the editor: a rounded field, no inner frame
-            var frame = new Border { Background = Ui.R("FieldBg"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(6) };
+            var frame = new Border { Background = Ui.R("FieldBg"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(6) };
             if (st.Rich)
             {
                 rich = new RichTextBox { Background = Brushes.Transparent, Foreground = Ui.R("Text"), BorderThickness = new Thickness(0), Padding = new Thickness(8), FontSize = 14, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, AcceptsTab = true, CaretBrush = Ui.R("AccentBrush"), FontFamily = (FontFamily)Application.Current.FindResource("BodyFont") };
@@ -283,7 +283,7 @@ namespace HallowEmail
                 sp.Children.Add(Icons.WithText("paperclip", f[0] + "  (" + (f[1].Length * 3 / 4 / 1024) + " KB)", 11, Ui.R("Text")));
                 var x = Ui.IconBtn("Remove", null, "Remove this attachment"); x.Padding = new Thickness(5); x.Margin = new Thickness(4, -2, -2, -2);
                 x.Click += (o, e) => { st.Files.Remove(ff); ShowFiles(); }; sp.Children.Add(x);
-                files.Children.Add(new Border { Child = sp, Background = Ui.R("PanelHi"), Padding = new Thickness(10, 4, 4, 4), Margin = new Thickness(0, 8, 6, 0), CornerRadius = new CornerRadius(8) });
+                files.Children.Add(new Border { Child = sp, Background = Ui.R("PanelHi"), Padding = new Thickness(10, 4, 4, 4), Margin = new Thickness(0, 8, 6, 0), CornerRadius = new CornerRadius(12) });
             }
         }
         string Check(Account a)

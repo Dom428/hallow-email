@@ -114,7 +114,7 @@ namespace HallowEmail
                 wb.Children.Add(Ui.Ghost("Use the new key", () => { PgpPeers.UseNew(c.P, x.Email); w.Show("settings"); }));
                 wb.Children.Add(Ui.Ghost("Keep the old one", () => { PgpPeers.KeepOld(c.P, x.Email); w.Show("settings"); }));
                 warn.Children.Add(wb);
-                sp.Children.Add(new Border { Child = warn, Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(21, 6, 0, 4) });
+                sp.Children.Add(new Border { Child = warn, Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(21, 6, 0, 4) });
             }
             b.Children.Add(Ui.Ghost("Remove", () => { if (!Dialogs.Confirm(w, "Remove the PGP key for " + x.Email + "?", "You won't be able to send them encrypted mail until you add a key again." + (c.Sync != null && c.Sync.On ? " It's removed on your other PCs too (Hallow Email Sync)." : ""), "Remove", true)) return; PgpPeers.Remove(c.P, x.Email); w.Show("settings"); }, "Forget this key"));
             sp.Children.Add(b); return sp;
@@ -331,7 +331,7 @@ namespace HallowEmail
                 sp.Children.Add(ob);
             }
             if (s == null) { var cap = Ui.T("PGP key", 12, true, Ui.R("Text")); var ic2 = Icons.Make("key", 13, Ui.R(fg)); ic2.Margin = new Thickness(0, 1, 8, 0); var hd = new StackPanel { Orientation = Orientation.Horizontal }; hd.Children.Add(ic2); hd.Children.Add(cap); sp.Children.Insert(0, hd); }
-            return new Border { Child = sp, Background = Ui.R(fg + "Bg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 4, 0, 4) };
+            return new Border { Child = sp, Background = Ui.R(fg + "Bg"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 4, 0, 4) };
         }
         static string Domain(string a) { var i = (a ?? "").LastIndexOf('@'); return i < 0 ? a : a.Substring(i + 1); }
         // after an unlock: the text kept for search (in the encrypted cache) is the readable one, like S/MIME mail

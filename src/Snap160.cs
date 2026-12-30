@@ -146,7 +146,7 @@ namespace HallowEmail
         static Window Frame(FrameworkElement body)
         {
             var win = new Window(); Ui.Restyle(win);
-            var frame = new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Child = body };
+            var frame = new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Child = body };
             TextElement.SetForeground(frame, Ui.R("Text"));
             win.Content = new Border { Padding = new Thickness(16), Background = Ui.R("Bg"), Child = frame };
             return win;
@@ -171,7 +171,7 @@ namespace HallowEmail
             var win = new Window(); Ui.Restyle(win);
             var items = menu.Items.Cast<object>().ToList(); menu.Items.Clear();
             var list = new StackPanel(); foreach (var i in items) list.Children.Add((UIElement)i);
-            var frame = new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(4), Child = list, HorizontalAlignment = HorizontalAlignment.Left };
+            var frame = new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(4), Child = list, HorizontalAlignment = HorizontalAlignment.Left };
             TextElement.SetForeground(frame, Ui.R("Text"));
             win.Content = new Border { Padding = new Thickness(16), Background = Ui.R("Bg"), Child = frame };
             Snap.Save(win, path, 420, 0);

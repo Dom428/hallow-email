@@ -462,7 +462,7 @@ namespace HallowEmail
             if (row.Children.Count > 0) sp.Children.Add(row);
             var src = Ui.Muted(c.Source == "schema.org" ? "From details the sender put in the email." : "Found in the email's text - check it against the email.", 11); src.Margin = new Thickness(25, 4, 0, 0); sp.Children.Add(src);
             System.Windows.Automation.AutomationProperties.SetName(sp, Heading(c));
-            return new Border { Background = Ui.R("Bg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 4, 0, 4), Child = sp };
+            return new Border { Background = Ui.R("Bg"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 4, 0, 4), Child = sp };
         }
         static string AccountOf(SmartCard c) { var k = (c.MailKey ?? "").Split('|'); return k.Length > 0 ? k[0] : null; }
         public static void OpenTracking(Window w, SmartCard c)

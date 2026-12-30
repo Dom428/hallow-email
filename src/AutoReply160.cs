@@ -375,7 +375,7 @@ namespace HallowEmail
             var first = on[0]; var acc = w.c.P.Find(first.Account);
             var t = Ui.T("Automatic replies are on" + (on.Count == 1 && acc != null ? " for " + acc.Display : " for " + on.Count + " accounts") + (first.End != null ? " until " + Cal.ParseWall(first.End).ToString("ddd d MMM HH:mm") : ""), 12, true); t.VerticalAlignment = VerticalAlignment.Center; t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap;
             dp.Children.Add(t);
-            return new Border { Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6, 8, 6), Margin = new Thickness(0, 0, 0, 6), Child = dp };
+            return new Border { Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 6, 8, 6), Margin = new Thickness(0, 0, 0, 6), Child = dp };
         }
     }
 }

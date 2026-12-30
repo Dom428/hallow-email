@@ -258,7 +258,7 @@ namespace HallowEmail
                 {
                     var prev = new RichTextBox { IsReadOnly = true, Document = ComposeWindow.HtmlToDoc(work.Html, cid => { var im = work.Images.FirstOrDefault(x => x[0] == cid); return im == null ? null : Convert.FromBase64String(im[2]); }), Background = Ui.R("Bg"), Foreground = Ui.R("Text"), BorderThickness = new Thickness(0), Padding = new Thickness(8), MaxHeight = 180, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 8, 0, 0) };
                     System.Windows.Automation.AutomationProperties.SetName(prev, "Formatted signature");
-                    sp.Children.Add(new Border { CornerRadius = new CornerRadius(8), Background = Ui.R("Bg"), Child = prev, Margin = new Thickness(0, 8, 0, 0) });
+                    sp.Children.Add(new Border { CornerRadius = new CornerRadius(12), Background = Ui.R("Bg"), Child = prev, Margin = new Thickness(0, 8, 0, 0) });
                 }
                 var tools = new WrapPanel { Margin = new Thickness(-10, 8, 0, 0) };
                 tools.Children.Add(Ui.Ghost("Add picture...", () =>

@@ -215,7 +215,7 @@ namespace HallowEmail
             if (s.Encrypted && s.Decrypted) lines.Add("Only people with the right certificate could read it on the way.");
             if (s.Error != null) lines.Add(s.Error);
             foreach (var l in lines) { var x = Ui.Muted(l, 11.5); x.Margin = new Thickness(21, 3, 0, 0); x.TextWrapping = TextWrapping.Wrap; sp.Children.Add(x); }
-            return new Border { Child = sp, Background = Ui.R(bg), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 4, 0, 4) };
+            return new Border { Child = sp, Background = Ui.R(bg), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 4, 0, 4) };
         }
 
         // Settings > Accounts > Certificate...: your own certificates (from Windows, read only) for this account, and the defaults

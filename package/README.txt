@@ -1,7 +1,11 @@
-HALLOW EMAIL 2.3 - a private desktop email client, Hallow style
+HALLOW EMAIL 2.5 - a private desktop email client, Hallow style
 
 INSTALL: right-click the zip > Properties > Unblock, Extract All, then double-click INSTALL.bat (no admin needed).
 It installs to %LOCALAPPDATA%\Programs\Hallow Email. Your data: %APPDATA%\HallowEmail (encrypted).
+
+WHAT'S NEW IN 2.5
+- A new look: neutral black or clean white, rounder corners, the pages as icons in a slim bar on the left (hover for
+  the name): Today, Mail, Calendar, Tasks, Contacts and Settings. Your folders stay a list with names beside it.
 
 WHAT'S NEW IN 2.4
 - Switches, tabs and option buttons work for screen readers and other accessibility tools (before, they only looked switched: nothing was saved).

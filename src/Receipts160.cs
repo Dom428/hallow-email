@@ -75,7 +75,7 @@ namespace HallowEmail
             var ic = Icons.Make("envelope-open", 13, Ui.R("Muted")); ic.Margin = new Thickness(0, 1, 8, 0); ic.VerticalAlignment = VerticalAlignment.Center; wp.Children.Add(ic);
             var who = string.IsNullOrEmpty(m.FromName) ? m.FromAddr : m.FromName;
             var t = Ui.T(who + " asked for a read receipt" + (string.Equals(m.Dnt, m.FromAddr, StringComparison.OrdinalIgnoreCase) ? "." : " (to " + m.Dnt + ")."), 12, false, Ui.R("Text")); t.VerticalAlignment = VerticalAlignment.Center; wp.Children.Add(t);
-            return new Border { Child = wp, Background = Ui.R("Bg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 4, 0, 4) };
+            return new Border { Child = wp, Background = Ui.R("Bg"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 4, 0, 4) };
         }
     }
 }

@@ -205,7 +205,7 @@ namespace HallowEmail
             acts.Children.Add(Ui.Ghost("Show the email", () => ShowEmail(w, m)));
             dp.Children.Add(acts);
             var danger = r.Part != null && Attachments.Inspect(r.Part.Name, null).Dangerous;
-            var tile = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Background = Ui.R(danger ? "RedBg" : "PanelHi"), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center,
+            var tile = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(12), Background = Ui.R(danger ? "RedBg" : "PanelHi"), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center,
                 Child = Icons.Make(danger ? "triangle-exclamation" : r.Part == null ? "paperclip" : Icon(r.Kind), 15, Ui.R(danger ? "Red" : "Muted")) };
             ((FrameworkElement)tile.Child).HorizontalAlignment = HorizontalAlignment.Center; ((FrameworkElement)tile.Child).VerticalAlignment = VerticalAlignment.Center;
             dp.Children.Add(tile);
@@ -217,7 +217,7 @@ namespace HallowEmail
                                       : "Attachments not loaded yet - open the email to load them  -  " + (m.Sender ?? "") + "  -  " + MainWindow.When(m.When);
             info.Children.Add(new TextBlock { Text = line, FontSize = 11.5, Foreground = Ui.R("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) });
             dp.Children.Add(info);
-            var row = new Border { Child = dp, CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Margin = new Thickness(0, 1, 0, 1) };
+            var row = new Border { Child = dp, CornerRadius = new CornerRadius(12), Background = Brushes.Transparent, Margin = new Thickness(0, 1, 0, 1) };
             acts.Opacity = 0.0;   // actions show under the mouse (and stay reachable with the keyboard)
             row.MouseEnter += (s, e) => { row.Background = Ui.R("RowHover"); acts.Opacity = 1; };
             row.MouseLeave += (s, e) => { row.Background = Brushes.Transparent; acts.Opacity = 0; };

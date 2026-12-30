@@ -276,7 +276,7 @@ namespace HallowEmail
             var c = w.c; var f = SearchOps.Read(search.Text);
             var pop = new Popup { Placement = PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = true, VerticalOffset = 4 }; Last = pop;
             var sp = new StackPanel { Margin = new Thickness(16, 14, 16, 14) };
-            pop.Child = new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Child = sp, Width = 380 };
+            pop.Child = new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Child = sp, Width = 380 };
             sp.Children.Add(Ui.T("Search options", 14, true, null, 8));
             var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(104) }); g.ColumnDefinitions.Add(new ColumnDefinition()); int row = 0;
             Action<string, FrameworkElement> line = (l, el) => { g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); var t = Ui.Muted(l, 12); t.VerticalAlignment = VerticalAlignment.Center; Grid.SetRow(t, row); g.Children.Add(t); el.Margin = new Thickness(0, 0, 0, 6); Grid.SetRow(el, row); Grid.SetColumn(el, 1); g.Children.Add(el); row++; };

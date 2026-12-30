@@ -218,20 +218,20 @@ namespace HallowEmail
         // ---------------- the screen
         public static FrameworkElement Screen(bool hello, string message, bool explain, Action useHello, Action usePassword)
         {
-            var card = new Border { Background = Ui.R("Panel"), CornerRadius = new CornerRadius(12), Padding = new Thickness(30, 26, 30, 26), Width = 440, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var card = new Border { Background = Ui.R("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(30, 26, 30, 26), Width = 440, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var sp = new StackPanel(); card.Child = sp;
             var title = new StackPanel { Orientation = Orientation.Horizontal };
             var ic = Icons.Make("lock", 22, Ui.R("AccentBrush")); ic.VerticalAlignment = VerticalAlignment.Center; ic.Margin = new Thickness(0, 0, 12, 0); title.Children.Add(ic);
-            title.Children.Add(Ui.Header("EMAIL", 22));
+            var t = Ui.T("Hallow Email is locked", 18, true); t.VerticalAlignment = VerticalAlignment.Center; title.Children.Add(t);
             sp.Children.Add(title);
-            var t = Ui.T("Hallow Email is locked", 16, true); t.Margin = new Thickness(0, 18, 0, 4); sp.Children.Add(t);
+            title.Margin = new Thickness(0, 0, 0, 10);
             sp.Children.Add(Ui.Muted(hello ? "Unlock with Windows Hello - your face, fingerprint or PIN." : "Unlock with the password you use to sign in to Windows.", 12.5, 0));
             sp.Children.Add(Ui.Muted("Your mail keeps syncing, and scheduled mail and reminders keep going while it's locked.", 11.5, 0));
             ((TextBlock)sp.Children[sp.Children.Count - 1]).Margin = new Thickness(0, 6, 0, 0);
             if (explain)
             {
                 var ex = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Ui.R("Text"), Text = "New in 1.9: Hallow Email now opens locked, and locks itself after 15 minutes away, or when Windows locks. You can change this, or turn it off, in Settings > Privacy." };
-                sp.Children.Add(new Border { Background = Ui.R("PanelHi"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 14, 0, 0), Child = ex });
+                sp.Children.Add(new Border { Background = Ui.R("PanelHi"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 14, 0, 0), Child = ex });
             }
             var btns = new WrapPanel { Margin = new Thickness(0, 18, 0, 0) };
             if (hello)

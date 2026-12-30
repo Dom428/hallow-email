@@ -46,7 +46,7 @@ namespace HallowEmail
             string doc;
             if (v != null && v.Html != null) { Func<string, string> cid = id => { string d; return v.Cid.TryGetValue(id, out d) ? d : null; }; doc = Privacy.Sanitize(v.Html, false, cid, false).Html; }
             else doc = Privacy.TextToHtml(v == null ? m.Text ?? "" : v.Text ?? "", false);
-            var head = "<div style=\"font:13px/1.45 'Segoe UI',sans-serif;color:#1E1A26;border-bottom:1px solid #D9D3E3;padding:0 0 10px 0;margin:0 0 14px 0\">" +
+            var head = "<div style=\"font:13px/1.45 'Segoe UI',sans-serif;color:#16181C;border-bottom:1px solid #D7DADF;padding:0 0 10px 0;margin:0 0 14px 0\">" +
                 "<div style=\"font-size:19px;font-weight:600;margin:0 0 6px 0\">" + Enc(string.IsNullOrEmpty(m.Subject) ? "(no subject)" : m.Subject) + "</div>" +
                 string.Concat(HeadLines(m).Select(x => "<div>" + Enc(x) + "</div>")) + "</div>";
             var style = "<style>@media print{img[data-hallow-blocked]{display:none}html,body{background:#FFFFFF}}</style>";

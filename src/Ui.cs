@@ -76,21 +76,13 @@ namespace HallowEmail
         public static StackPanel Row(params UIElement[] items) { var p = new StackPanel { Orientation = Orientation.Horizontal }; foreach (var i in items) p.Children.Add(i); return p; }
         public static Border Card(UIElement child, double pad = 16)
         {
-            return new Border { Child = child, Background = R("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(pad + 4, pad, pad + 4, pad) };
+            return new Border { Child = child, Background = R("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(pad + 4, pad, pad + 4, pad) };
         }
         // a small coloured label ("Anti-cheat - leave alone", "Game", "Lowered")
         public static Border Pill(string text, string fgKey, string bgKey)
         {
-            return new Border { Background = R(bgKey), CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
+            return new Border { Background = R(bgKey), CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock { Text = text, FontSize = 11, Foreground = R(fgKey), FontWeight = FontWeights.SemiBold } };
-        }
-        public static FrameworkElement Header(string word, double size = 20)
-        {
-            var title = new StackPanel { Orientation = Orientation.Horizontal };
-            try { title.Children.Add(new Image { Source = AppIcon(), Width = size + 8, Height = size + 8, Margin = new Thickness(0, 0, 10, 0) }); } catch { }
-            title.Children.Add(new TextBlock { Text = "HALLOW", FontSize = size, FontWeight = FontWeights.Bold, Foreground = R("AccentBrush"), VerticalAlignment = VerticalAlignment.Center, FontFamily = Head });
-            title.Children.Add(new TextBlock { Text = " " + word, FontSize = size, FontWeight = FontWeights.Light, VerticalAlignment = VerticalAlignment.Center, FontFamily = Head });
-            return title;
         }
         public static CheckBox Switch(string text, bool on, Action<bool> changed)
         {
@@ -105,7 +97,7 @@ namespace HallowEmail
         {
             try
             {
-                var c = (Color)ColorConverter.ConvertFromString(accent); var on = (Color)ColorConverter.ConvertFromString("#221C2E");
+                var c = (Color)ColorConverter.ConvertFromString(accent); var on = (Color)ColorConverter.ConvertFromString("#1F2329");
                 Func<Color, double> lum = x => { Func<byte, double> f = v => { var d = v / 255.0; return d <= 0.03928 ? d / 12.92 : Math.Pow((d + 0.055) / 1.055, 2.4); }; return 0.2126 * f(x.R) + 0.7152 * f(x.G) + 0.0722 * f(x.B); };
                 Func<Color, double> ratio = x => (Math.Max(lum(x), lum(on)) + 0.05) / (Math.Min(lum(x), lum(on)) + 0.05);
                 if (ratio(c) >= 4.6) return accent;
@@ -140,7 +132,7 @@ namespace HallowEmail
         {
             if (img != null) return new Image { Source = img, Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
             var letter = string.IsNullOrEmpty(name) ? "?" : name.Substring(0, 1).ToUpperInvariant();
-            return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(3), Background = R("TileBg"), VerticalAlignment = VerticalAlignment.Center,
+            return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size >= 24 ? 9 : 5), Background = R("TileBg"), VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock { Text = letter, FontSize = size * 0.62, FontWeight = FontWeights.Bold, Foreground = R("TileText"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
         }
     }

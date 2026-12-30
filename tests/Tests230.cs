@@ -401,15 +401,15 @@ namespace HallowEmail.Tests
             var un = A11y.Unnamed(w.Content); Ok(un.Count == 0, "2.3 accessibility: Settings > Encryption - every control named" + (un.Count == 0 ? "" : ": " + string.Join(", ", un.Take(4))));
             Ok(PgpUi.SyncText(c, p.PgpPeers).Contains("With Hallow Email Sync on"), "2.3 ui: with Sync off it says what turning it on would do");
             c.S.WhatsNewSeen = "pending:" + Program.Version; w.Show("inbox"); w.Rebuild(); texts = TextsIn((DependencyObject)w.Content);
-            Ok(texts.Contains("What's new in Hallow Email " + Program.Version) && Welcome.New[0][0] == "Encrypted subjects" && Welcome.New[1][0] == "PGP keys on all your PCs", "2.3 what's new: the card leads with encrypted subjects and keys in Sync");
-            Ok(Welcome.History[0][0] == "2.4" && Welcome.History[1][0] == "2.3", "2.3 what's new: the version history has 2.4 on top");
+            Ok(texts.Contains("What's new in Hallow Email " + Program.Version) && Welcome.New[0][0] == "A new look" && Welcome.New[1][0] == "Encrypted subjects" && Welcome.New[2][0] == "PGP keys on all your PCs", "2.3 what's new: the card leads with 2.5's look, then encrypted subjects and keys in Sync");
+            Ok(Welcome.History[0][0] == "2.5" && Welcome.History[1][0] == "2.4" && Welcome.History[2][0] == "2.3", "2.3 what's new: the version history has 2.5 on top");
             Welcome.Dismiss(c.S);
         }
         static void VersionTests230()
         {
-            Eq("2.4", Program.Version, "2.3 version");
+            Eq("2.5", Program.Version, "2.3 version");
             var exe = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(Run).Assembly.Location), "..", "HallowEmail.exe"));
-            Eq("2.4.0.0", FileVersionInfo.GetVersionInfo(exe).FileVersion, "2.3 version: HallowEmail.exe's FileVersion");
+            Eq("2.5.0.0", FileVersionInfo.GetVersionInfo(exe).FileVersion, "2.3 version: HallowEmail.exe's FileVersion");
         }
     }
 }

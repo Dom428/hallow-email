@@ -221,7 +221,7 @@ namespace HallowEmail
             var whoText = Ui.Muted("Nobody yet.", 12); whoText.TextWrapping = TextWrapping.Wrap; whoText.Margin = new Thickness(0, 4, 0, 0);
             var subject = Ui.Field(""); var body = Ui.Field("Hi {first name},\n\n"); body.AcceptsReturn = true; body.VerticalContentAlignment = VerticalAlignment.Top; body.TextWrapping = TextWrapping.Wrap; body.MinHeight = 140; body.MaxHeight = 260; body.VerticalScrollBarVisibility = ScrollBarVisibility.Auto; TemplatesPage.Multi(body);   /* 1.9: the text starts at the top, not centred in the box */
             System.Windows.Automation.AutomationProperties.SetName(subject, "Subject"); System.Windows.Automation.AutomationProperties.SetName(body, "Message");
-            var preview = new Border { BorderBrush = Ui.R("LineDim"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Margin = new Thickness(0, 6, 0, 0) };
+            var preview = new Border { BorderBrush = Ui.R("LineDim"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(12), Margin = new Thickness(0, 6, 0, 0) };
             var prevText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Ui.R("Text"), FontSize = 12.5, MaxHeight = 180 }; preview.Child = prevText;
             var prevHead = Ui.Muted("", 12); int at = 0;
             var msg = Ui.Muted("", 12); msg.Foreground = Ui.R("Red"); msg.TextWrapping = TextWrapping.Wrap; msg.Margin = new Thickness(0, 6, 0, 0);

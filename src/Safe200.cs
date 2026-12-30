@@ -91,7 +91,7 @@ namespace HallowEmail
             var normal = Ui.Btn("Try normal start", () => TryNormal(w), true, "Restart Hallow Email normally"); normal.Margin = new Thickness(4, 0, 4, 0); row.Children.Add(normal);
             row.Children.Add(Ui.Ghost("Copy report", () => CopyReport(w), "Copy the scrubbed crash report, to paste into a message"));
             sp.Children.Add(row);
-            return new Border { Background = Ui.R("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 12, 16, 12), Child = sp };
+            return new Border { Background = Ui.R("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(16, 12, 16, 12), Child = sp };
         }
         public static Window ReportWindow(string report, Window owner)
         {

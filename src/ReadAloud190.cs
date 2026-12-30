@@ -157,7 +157,7 @@ namespace HallowEmail
             sp.Children.Add(Ui.Muted("Quoted replies and the signature are skipped.", 11, 0));
             Highlight(State == "stopped" ? -1 : Index);
             System.Windows.Automation.AutomationProperties.SetName(sp, "Read aloud");
-            return new Border { Background = Ui.R("Bg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 4, 0, 6), Child = sp };
+            return new Border { Background = Ui.R("Bg"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 4, 0, 6), Child = sp };
         }
         static string Speed(int r) { return r == 0 ? "Normal" : r < 0 ? "Slower " + (-r) : "Faster " + r; }
     }

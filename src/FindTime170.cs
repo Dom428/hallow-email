@@ -333,7 +333,7 @@ namespace HallowEmail
                 var o = new Border { BorderBrush = Ui.R("Green"), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4), IsHitTestVisible = false };
                 Grid.SetRow(o, 1); Grid.SetRowSpan(o, r - 1); Grid.SetColumn(o, 1 + c0); Grid.SetColumnSpan(o, n); g.Children.Add(o);
             }
-            v.Results.Children.Add(new Border { Child = g, Background = Ui.R("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10, 12, 10) });
+            v.Results.Children.Add(new Border { Child = g, Background = Ui.R("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(12, 10, 12, 10) });
             var key = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
             foreach (var k in new[] { new[] { "free", "Free" }, new[] { "tentative", "Maybe" }, new[] { "busy", "Busy" }, new[] { "unknown", "Not shared" }, new[] { "suggested", "Suggested" } })
             {

@@ -100,7 +100,7 @@ namespace HallowEmail
             var t = new ControlTemplate(typeof(Control));
             var r = new FrameworkElementFactory(typeof(Rectangle));
             Brush b; try { b = HighContrast ? SystemColors.HighlightBrush : Ui.R("AccentBrush"); } catch { b = Brushes.DodgerBlue; }
-            r.SetValue(Shape.StrokeProperty, b); r.SetValue(Shape.StrokeThicknessProperty, 2.0); r.SetValue(Rectangle.RadiusXProperty, 6.0); r.SetValue(Rectangle.RadiusYProperty, 6.0);
+            r.SetValue(Shape.StrokeProperty, b); r.SetValue(Shape.StrokeThicknessProperty, 2.0); r.SetValue(Rectangle.RadiusXProperty, 11.0); r.SetValue(Rectangle.RadiusYProperty, 11.0);
             r.SetValue(FrameworkElement.MarginProperty, new Thickness(-2)); r.SetValue(UIElement.SnapsToDevicePixelsProperty, true);
             t.VisualTree = r;
             var s = new Style(typeof(Control)); s.Setters.Add(new Setter(Control.TemplateProperty, t));
@@ -130,6 +130,7 @@ namespace HallowEmail
             if (w.sidePane != null) panes.Add(w.sidePane);
             if (w.listBox != null) panes.Add(w.listBox); else if (w.PageContent != null) panes.Add(w.PageContent);
             if (w.Reader != null && w.listBox != null) panes.Add(w.Reader.Root);
+            if (w.railPane != null) panes.Add(w.railPane);   // 2.5: the pages on the left, last
             if (panes.Count == 0) return false;
             var focused = Keyboard.FocusedElement as DependencyObject; int at = -1;
             for (int i = 0; i < panes.Count; i++) if (focused != null && (focused == panes[i] || IsInside(focused, panes[i]))) at = i;
@@ -215,7 +216,7 @@ namespace HallowEmail
             var hi = Hex(SystemColors.HighlightColor); var hiText = Hex(SystemColors.HighlightTextColor); var btn = Hex(SystemColors.ControlColor);
             var d = new Dictionary<string, string>();
             foreach (var k in new[] { "Bg", "Side", "Panel", "Well", "FieldBg", "NavHover", "GraphBg", "Knob" }) d[k] = win;
-            foreach (var k in new[] { "Line", "LineDim", "BtnLine", "Text", "TextSoft", "Green", "Amber", "Red", "Lilac", "LilacDim", "GraphGrid", "TileText" }) d[k] = text;
+            foreach (var k in new[] { "Line", "LineDim", "BtnLine", "BarLine", "Text", "TextSoft", "Green", "Amber", "Red", "Lilac", "LilacDim", "GraphGrid", "TileText" }) d[k] = text;
             foreach (var k in new[] { "Muted", "Faint", "SwitchOff" }) d[k] = gray;
             d["PanelHi"] = btn; d["BtnBg"] = btn; d["TileBg"] = btn;
             d["AccentBrush"] = hi; d["AccentSoft"] = hi; d["OnAccent"] = hiText; d["NavOn"] = Alpha(SystemColors.HighlightColor, 0x55);

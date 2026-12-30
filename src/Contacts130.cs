@@ -211,7 +211,7 @@ namespace HallowEmail
         {
             this.box = box; this.layer = layer; this.source = source;
             rows = new StackPanel();
-            pop = new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(4), Child = rows, Visibility = Visibility.Collapsed,
+            pop = new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(4), Child = rows, Visibility = Visibility.Collapsed,
                 Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = Program.Light ? 0.18 : 0.45, Color = Colors.Black } };
             AutomationProperties.SetName(pop, "Suggestions");
             layer.Children.Add(pop);
@@ -259,7 +259,7 @@ namespace HallowEmail
                 t.Children.Add(new TextBlock { Text = p.Contact.Shown, FontWeight = FontWeights.SemiBold, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis });
                 if (!string.IsNullOrWhiteSpace(p.Contact.Name)) t.Children.Add(new TextBlock { Text = p.Email, FontSize = 11.5, Foreground = Ui.R("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
                 dp.Children.Add(t);
-                var row = new Border { Child = dp, Padding = new Thickness(8, 5, 8, 5), CornerRadius = new CornerRadius(7), Background = i == sel ? Ui.R("RowSel") : Brushes.Transparent, Cursor = Cursors.Hand };
+                var row = new Border { Child = dp, Padding = new Thickness(8, 5, 8, 5), CornerRadius = new CornerRadius(10), Background = i == sel ? Ui.R("RowSel") : Brushes.Transparent, Cursor = Cursors.Hand };
                 AutomationProperties.SetName(row, p.Contact.Shown + (string.IsNullOrWhiteSpace(p.Contact.Name) ? "" : ", " + p.Email) + (p.Contact.Favourite ? ", favourite" : ""));
                 row.MouseEnter += (s, e) => { if (sel != ii) { sel = ii; Draw(); } };
                 row.PreviewMouseLeftButtonDown += (s, e) => { e.Handled = true; Accept(ii); };
@@ -342,7 +342,7 @@ namespace HallowEmail
                         box.Children.Add(Ui.T(d[0].Name + " is here " + d.Count + " times (" + string.Join(", ", d.Select(x => x.Email)) + ").", 12, false, Ui.R("Text")));
                         var b = Ui.Ghost("Merge them", () => { foreach (var x in dd.Skip(1)) Contacts.Merge(P, dd[0], x); P.Save(); SelectedId = dd[0].Id; w.Say("Merged into one contact: " + dd[0].Shown + "."); w.Show("contacts"); }); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(-10, 4, 0, 0);
                         box.Children.Add(b);
-                        list.Children.Add(new Border { Child = box, Background = Ui.R("Panel"), Padding = new Thickness(14, 10, 14, 8), Margin = new Thickness(16, 0, 16, 8), CornerRadius = new CornerRadius(10) });
+                        list.Children.Add(new Border { Child = box, Background = Ui.R("Panel"), Padding = new Thickness(14, 10, 14, 8), Margin = new Thickness(16, 0, 16, 8), CornerRadius = new CornerRadius(16) });
                     }
                 if (shown.Count == 0) { var m = Ui.Muted(all.Count == 0 ? "No contacts yet. They appear as you write to people and get mail from them - or add one with +." : "Nobody matches that.", 12.5); m.Margin = new Thickness(16, 12, 16, 0); list.Children.Add(m); }
                 bool favHead = false, restHead = false;

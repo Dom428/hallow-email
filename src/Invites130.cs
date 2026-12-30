@@ -421,7 +421,7 @@ namespace HallowEmail
             }, "Saves an .ics file and opens it with your calendar app"));
             if (!inv.Cancelled && !inv.IsReply) { var jl = OnlineMeetings.Of(inv, null); if (jl != null) btns.Children.Add(OnlineMeetings.Button(w, jl, false)); }   // 1.9: Join the online meeting
             if (btns.Children.Count > 0) sp.Children.Add(btns);
-            return new Border { Child = sp, Background = Ui.R("Bg"), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 6, 0, 6) };
+            return new Border { Child = sp, Background = Ui.R("Bg"), CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 6, 0, 6) };
         }
         static void Answer(MainWindow w, MailItem m, Invite inv, string partstat, Action refresh)
         {

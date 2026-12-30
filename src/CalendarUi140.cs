@@ -149,10 +149,10 @@ namespace HallowEmail
                 pill.Click += (o, e) => { Mode = mm; Query = ""; Refresh(); }; rightSide.Children.Add(pill);
             }
             search = new TextBox { Text = Query, Style = Ui.S("Search"), Width = 170, Margin = new Thickness(10, 0, 4, 0), ToolTip = "Search every event: title, place, notes and people (Ctrl+F)" };
-            var hint = new TextBlock { Text = "Search events", Foreground = Ui.R("Muted"), FontSize = 13, Margin = new Thickness(34, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Visibility = string.IsNullOrEmpty(Query) ? Visibility.Visible : Visibility.Collapsed };
+            var hint = new TextBlock { Text = "Search events", Foreground = Ui.R("Muted"), FontSize = 13, Margin = new Thickness(43, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Visibility = string.IsNullOrEmpty(Query) ? Visibility.Visible : Visibility.Collapsed };
             var mag = Icons.Make("magnifying-glass", 13, Ui.R("Muted")); mag.HorizontalAlignment = HorizontalAlignment.Left; mag.Margin = new Thickness(22, 0, 0, 0); mag.VerticalAlignment = VerticalAlignment.Center; mag.IsHitTestVisible = false;
             search.TextChanged += (o, e) => { hint.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; Query = search.Text; Refresh(); };
-            rightSide.Children.Add(new Grid { Children = { search, hint, mag } });
+            rightSide.Children.Add(new Grid { Children = { search, hint, mag } }); var sb = search; head.SizeChanged += (o, e) => { sb.Width = e.NewSize.Width < 760 ? 136 : 170; };   // 2.5: a narrow window keeps the week readable
             var more = Ui.IconBtn("More actions", null); more.Click += (o, e) => MoreMenu(more); rightSide.Children.Add(more);
             DockPanel.SetDock(rightSide, Dock.Right); head.Children.Add(rightSide);
             var nav = new DockPanel { VerticalAlignment = VerticalAlignment.Center, LastChildFill = true };
@@ -334,7 +334,7 @@ namespace HallowEmail
             row.Children.Add(Ui.Btn("Keep mine", () => { CalSync.Resolve(s, e0, true); w.Say("Keeping your version - it goes to the server on the next sync."); }, true, "Your version replaces the server's"));
             row.Children.Add(Ui.Ghost("Keep theirs", () => { CalSync.Resolve(s, e0, false); w.Say("Took the server's version."); }, "The server's version replaces yours"));
             sp.Children.Add(row);
-            return new Border { Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(20, 0, 20, 10), Child = sp };
+            return new Border { Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(20, 0, 20, 10), Child = sp };
         }
 
         // ---------------- an event block (week/day) / chip (month)
@@ -946,7 +946,7 @@ namespace HallowEmail
             sp.Children.Add(row);
             var stripe = new Border { Width = 4, CornerRadius = new CornerRadius(2), Background = CalUi.Solid(Cal.Current == null ? null : CalUi.ColorFor(Cal.Current, o.Master)), Margin = new Thickness(0, 0, 12, 0) };
             var dp = new DockPanel(); DockPanel.SetDock(stripe, Dock.Left); dp.Children.Add(stripe); dp.Children.Add(sp);
-            return new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12, 14, 12), Child = dp,
+            return new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 12, 14, 12), Child = dp,
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 2, Opacity = 0.35 } };
         }
         public static void Show(Controller c, CalReminders.Due d)
@@ -995,7 +995,7 @@ namespace HallowEmail
             {
                 var gname = p == CalAuth.Google ? "Google Calendar" : "Outlook calendar";
                 sp.Children.Add(Ui.T("Hallow Email needs one more permission to show your " + gname + ":", 12.5, false, Ui.R("Text"), 6));
-                var perm = new Border { Background = Ui.R("PanelHi"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 8),
+                var perm = new Border { Background = Ui.R("PanelHi"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 8),
                     Child = Ui.T((p == CalAuth.Google ? "See, edit, share and delete your calendars" : "Read and write your calendars (Calendars.ReadWrite)") + "\n" + p.Scope.Split(' ')[0], 12, true, Ui.R("Text")) };
                 sp.Children.Add(perm);
                 sp.Children.Add(Ui.Muted("Why: so your events show here and changes you make go back to " + (p == CalAuth.Google ? "Google" : "Microsoft") + ". It's asked for separately, in your own browser - your mail sign-in doesn't change, and nothing else is read. You can take it back any time (here, or in your " + (p == CalAuth.Google ? "Google" : "Microsoft") + " account's security settings).", 12, 8));
@@ -1063,7 +1063,7 @@ namespace HallowEmail
         public static FrameworkElement Make(MainWindow w)
         {
             var s = Cal.Current;
-            if (s == null) { var only = TaskUi.NextUp(w); return only == null ? null : new Border { Background = Ui.R("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 0, 10, 10), Margin = new Thickness(0, 4, 0, 6), Child = only }; }   // 1.6: tasks without a calendar
+            if (s == null) { var only = TaskUi.NextUp(w); return only == null ? null : new Border { Background = Ui.R("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(12, 0, 10, 10), Margin = new Thickness(0, 4, 0, 6), Child = only }; }   // 1.6: tasks without a calendar
             var now = Cal.Now; var list = CalReminders.NextUp(s, now, 2); var soon = CalReminders.HeadsUp(s, now);
             var sp = new StackPanel();
             var head = new DockPanel { Background = Brushes.Transparent, Cursor = Cursors.Hand };
@@ -1080,7 +1080,7 @@ namespace HallowEmail
                 var sj = OnlineMeetings.Of(soon); if (sj != null) { var jb = OnlineMeetings.Button(w, sj, true); jb.Margin = new Thickness(8, 0, 0, 0); jb.Padding = new Thickness(10, 3, 10, 3); DockPanel.SetDock(jb, Dock.Right); b.Children.Add(jb); go.Style = Ui.S("Ghost"); }   // 1.9: Join first
                 var ic = Icons.Make("clock", 12, Ui.R("Amber")); ic.Margin = new Thickness(0, 0, 8, 0); ic.VerticalAlignment = VerticalAlignment.Center; b.Children.Add(ic);
                 var t = Ui.T("\"" + soon.Ev.Summary + "\" " + (mins <= 0 ? "starts now" : "starts in " + mins + " min") + (string.IsNullOrEmpty(soon.Ev.Location) ? "" : " - " + soon.Ev.Location), 12, true); t.VerticalAlignment = VerticalAlignment.Center; t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; b.Children.Add(t);
-                sp.Children.Add(new Border { Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6, 6, 6), Margin = new Thickness(0, 6, 0, 2), Child = b });
+                sp.Children.Add(new Border { Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 6, 6, 6), Margin = new Thickness(0, 6, 0, 2), Child = b });
             }
             if (!Collapsed)
             {
@@ -1100,7 +1100,7 @@ namespace HallowEmail
                 }
                 var tn = TaskUi.NextUp(w); if (tn != null) sp.Children.Add(tn);   // 1.6: and the tasks due
             }
-            return new Border { Background = Ui.R("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8, 10, 10), Margin = new Thickness(0, 4, 0, 6), Child = sp };
+            return new Border { Background = Ui.R("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(12, 8, 10, 10), Margin = new Thickness(0, 4, 0, 6), Child = sp };
         }
     }
 

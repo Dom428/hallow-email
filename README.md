@@ -8,6 +8,8 @@ fast search, blocks **remote images and trackers**, warns about **phishing** and
 on your PC, and lets you **unsubscribe** in one click. No company server, no cloud account, no telemetry: your PC talks only to your
 own mail servers (and Cloudflare, if you set up masked addresses). Light and dark mode.
 
+**New in 2.5:** A new look: neutral black or clean white, rounder corners, the pages as icons in a slim bar on the left (hover for the name) - Today, Mail, Calendar, Tasks, Contacts and Settings. The folders stay a list with names.
+
 **New in 2.4:** Switches, tabs and option buttons work for screen readers and other accessibility tools (before, they only looked switched: nothing was saved).
 
 **New in 2.3: encrypted subjects (PGP protected headers), and other people's PGP keys on all your PCs.**

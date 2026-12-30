@@ -207,7 +207,7 @@ namespace HallowEmail
                     var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                     info.Children.Add(Icons.WithText(a.Info.Dangerous ? "triangle-exclamation" : "paperclip", a.Name + "  (" + Size(a.Data.Length) + ")", 12, Ui.R(a.Info.Dangerous ? "Red" : "Text")));
                     foreach (var f in a.Info.Flags) info.Children.Add(new TextBlock { Text = f.Text, FontSize = 11.5, Foreground = Ui.R(f.Level == "red" ? "Red" : "Amber"), Margin = new Thickness(19, 0, 0, 0), TextWrapping = TextWrapping.Wrap });
-                    row.Children.Add(info); ap.Children.Add(new Border { Child = row, Background = Ui.R("Bg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 6, 6, 6), Margin = new Thickness(0, 0, 0, 6) });
+                    row.Children.Add(info); ap.Children.Add(new Border { Child = row, Background = Ui.R("Bg"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 6, 6, 6), Margin = new Thickness(0, 0, 0, 6) });
                 }
                 top.Children.Add(ap);
             }
@@ -220,7 +220,7 @@ namespace HallowEmail
         static string Size(long b) { return b < 1024 ? b + " B" : b < 1048576 ? (b / 1024.0).ToString("0") + " KB" : (b / 1048576.0).ToString("0.0") + " MB"; }
         // a note above the mail (1.2): rounded, no side rule; good news (green / info) sits on the plain surface with a coloured icon,
         // only warnings (red / amber) keep their tint
-        Border Bar(UIElement child, string fg, string bg) { return new Border { Child = child, Background = Ui.R(fg == "Green" || fg == "Lilac" ? "Bg" : bg), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 4, 0, 4) }; }
+        Border Bar(UIElement child, string fg, string bg) { return new Border { Child = child, Background = Ui.R(fg == "Green" || fg == "Lilac" ? "Bg" : bg), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 4, 0, 4) }; }
         void SetImages(MailItem m, bool on, List<MailItem> conv, bool first)
         {
             var a = (m.FromAddr ?? "").ToLowerInvariant(); if (a.Length == 0) return;

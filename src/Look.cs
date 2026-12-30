@@ -72,20 +72,20 @@ namespace HallowEmail
 
         // ---- the light palette (same keys as Theme.xaml; #F07820 / its alpha forms are swapped for the darkened accent later)
         public static readonly Dictionary<string, string> Light = new Dictionary<string, string> {
-            { "Bg", "#F6F4FA" }, { "Side", "#EFECF5" }, { "Panel", "#FFFFFF" }, { "PanelHi", "#EEEAF5" }, { "Well", "#FFFFFF" }, { "FieldBg", "#FFFFFF" },
-            { "Line", "#DAD3E6" }, { "LineDim", "#E9E5F0" }, { "BtnBg", "#FFFFFF" }, { "BtnLine", "#D6CFE2" },
-            { "NavOn", "#E2DCEC" }, { "NavHover", "#E8E4F0" }, { "SwitchOff", "#B4ADC3" }, { "Knob", "#FFFFFF" },
-            { "Text", "#1E1A26" }, { "TextSoft", "#3A3446" }, { "Muted", "#6B6478" }, { "Faint", "#9C95A8" },
-            { "AccentGlow", "#26F07820" }, { "Lilac", "#6E50B5" }, { "LilacDim", "#B5A3DD" },
+            { "Bg", "#F5F6F8" }, { "Side", "#F5F6F8" }, { "Panel", "#FFFFFF" }, { "PanelHi", "#EBEDF1" }, { "Well", "#FFFFFF" }, { "FieldBg", "#FFFFFF" },
+            { "Line", "#D9DDE3" }, { "LineDim", "#E0E3E8" }, { "BtnBg", "#EBEDF1" }, { "BtnLine", "#D9DDE3" }, { "BarLine", "#E0E3E8" },
+            { "NavOn", "#E2E5EA" }, { "NavHover", "#EBEDF1" }, { "SwitchOff", "#7D838E" }, { "Knob", "#FFFFFF" },
+            { "Text", "#16181C" }, { "TextSoft", "#363B44" }, { "Muted", "#5F6570" }, { "Faint", "#9AA1AC" },
+            { "AccentGlow", "#26F07820" }, { "Lilac", "#363B44" }, { "LilacDim", "#9AA1AC" },
             { "Green", "#1B7A44" }, { "Amber", "#8F5B00" }, { "Red", "#C2333F" },
-            { "RedBg", "#1AC2333F" }, { "AmberBg", "#1FA66A00" }, { "GreenBg", "#1A1E8E4F" }, { "LilacBg", "#1A7A5CC0" },
-            { "RowSel", "#24F07820" }, { "RowHover", "#0C1E1A26" }, { "RowChild", "#081E1A26" },
+            { "RedBg", "#1AC2333F" }, { "AmberBg", "#1FA66A00" }, { "GreenBg", "#1A1E8E4F" }, { "LilacBg", "#14363B44" },
+            { "RowSel", "#24F07820" }, { "RowHover", "#0C16181C" }, { "RowChild", "#0816181C" },
             { "Heat1", "#1AF07820" }, { "Heat2", "#30F07820" }, { "Heat3", "#4DF07820" },
-            { "GraphBg", "#FBFAFD" }, { "GraphGrid", "#E9E5F0" }, { "GraphCpuFill", "#26F07820" }, { "Graph3D", "#7A5CC0" }, { "Graph3DFill", "#267A5CC0" },
+            { "GraphBg", "#FBFBFC" }, { "GraphGrid", "#E0E3E8" }, { "GraphCpuFill", "#26F07820" }, { "Graph3D", "#7A5CC0" }, { "Graph3DFill", "#267A5CC0" },
             { "GraphEncode", "#1E8E4F" }, { "GraphDecode", "#A66A00" }, { "GraphCopy", "#1F6FB4" }, { "GraphRam", "#1E8E4F" }, { "GraphRamFill", "#221E8E4F" },
             { "GraphVram", "#7A5CC0" }, { "GraphVramFill", "#267A5CC0" }, { "GraphRead", "#1F6FB4" }, { "GraphReadFill", "#221F6FB4" },
             { "GraphDown", "#1E8E4F" }, { "GraphDownFill", "#221E8E4F" }, { "GraphUp", "#A66A00" },
-            { "TileBg", "#E6E0F0" }, { "TileText", "#5B3FA8" }, { "CheckedBg", "#26F07820" },
+            { "TileBg", "#E2E5EA" }, { "TileText", "#363B44" }, { "CheckedBg", "#26F07820" },
             { "SpikeMark", "#A66A00" }, { "StutterMark", "#C2333F" }, { "GameBand", "#141E8E4F" } };
         public static string ToLight(string xaml)
         {
@@ -120,14 +120,14 @@ namespace HallowEmail
             return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
         }
         // the accent for text and thin lines on light backgrounds: darkened in HSL until it reads at 4.5:1 on white - and on the
-        // darkest light surface it sits on (the side bar, #EFECF5), so the "HALLOW" title and sort arrows pass too
+        // darkest light surface it sits on (the window, #F5F6F8), so links and sort arrows pass too
         public static string DarkAccent(string accent)
         {
             try
             {
                 var c = Rgba(accent); double h, s, l; ToHsl(c[0], c[1], c[2], out h, out s, out l);
                 var hex = accent.ToUpperInvariant();
-                while ((Contrast(hex, "#FFFFFF") < 4.5 || Contrast(hex, "#EFECF5") < 4.5) && l > 0) { l = Math.Max(0, l - 0.01); hex = FromHsl(h, s, l); }
+                while ((Contrast(hex, "#FFFFFF") < 4.5 || Contrast(hex, "#F5F6F8") < 4.5) && l > 0) { l = Math.Max(0, l - 0.01); hex = FromHsl(h, s, l); }
                 return hex;
             }
             catch { return "#B85410"; }
@@ -159,7 +159,7 @@ namespace HallowEmail
             foreach (var surface in new[] { new[] { "Bg", bg }, new[] { "Panel", panel }, new[] { "PanelHi", hi }, new[] { "Side", side }, new[] { "RowChild", Over(L("RowChild"), panel) } })
                 foreach (var t in new[] { "Text", "TextSoft", "Muted", "Lilac", "Green", "Amber", "Red" })
                     list.Add(new object[] { t + " on " + surface[0], L(t), surface[1], 4.5 });
-            list.Add(new object[] { "accent text (HALLOW, sort arrow) on Panel", A, panel, 4.5 });
+            list.Add(new object[] { "accent text (sort arrow) on Panel", A, panel, 4.5 });
             list.Add(new object[] { "accent text on Bg", A, bg, 4.5 });
             list.Add(new object[] { "accent text on Side", A, side, 4.5 });
             list.Add(new object[] { "text on the selected row", L("Text"), Over(L("RowSel"), panel), 4.5 });

@@ -243,7 +243,7 @@ namespace HallowEmail
             addBox.KeyDown += (o, e) => { if (e.Key == System.Windows.Input.Key.Enter && addBox.Text.Trim().Length > 0) { Add(addBox.Text.Trim()); addBox.Text = ""; e.Handled = true; } };
             top.Children.Add(new Grid { Children = { addBox, hint, plus } });
             var conf = s.All().Where(t => t.Conflict).ToList();
-            if (conf.Count > 0) top.Children.Add(new Border { Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 6, 0, 0), Child = Ui.T(conf.Count + (conf.Count == 1 ? " task was" : " tasks were") + " changed here and on the server - open it to pick which to keep.", 12, false, Ui.R("Text")) });
+            if (conf.Count > 0) top.Children.Add(new Border { Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 6, 0, 0), Child = Ui.T(conf.Count + (conf.Count == 1 ? " task was" : " tasks were") + " changed here and on the server - open it to pick which to keep.", 12, false, Ui.R("Text")) });
             DockPanel.SetDock(top, Dock.Top); dp.Children.Add(top);
             var list = new StackPanel { Margin = new Thickness(12, 0, 12, 16) };
             var items = Shown(ListKey); var open = items.Where(t => !t.Done).ToList(); var done = items.Where(t => t.Done).ToList();
@@ -280,7 +280,7 @@ namespace HallowEmail
             if (t.MailId != null || t.MailKey != null) sub.Add("Email"); if (t.Conflict) sub.Add("Changed in two places"); else if (t.Dirty) sub.Add("Waiting to sync");
             if (sub.Count > 0) { var st = Ui.Muted(string.Join("  |  ", sub), 11.5); st.TextTrimming = TextTrimming.CharacterEllipsis; st.TextWrapping = TextWrapping.NoWrap; if (t.DueDate != null && t.DueDate.Value < Cal.Now.Date && !t.Done || t.Conflict) st.Foreground = Ui.R(t.Conflict ? "Amber" : "Red"); txt.Children.Add(st); }
             dp.Children.Add(txt);
-            var row = new Border { Child = dp, Background = sel ? Ui.R("RowSel") : Brushes.Transparent, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand };
+            var row = new Border { Child = dp, Background = sel ? Ui.R("RowSel") : Brushes.Transparent, CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand };
             row.MouseEnter += (o, e) => { if (tt.Id != SelectedId) row.Background = Ui.R("RowHover"); };
             row.MouseLeave += (o, e) => { row.Background = tt.Id == SelectedId ? Ui.R("RowSel") : Brushes.Transparent; };
             row.MouseLeftButtonUp += (o, e) => { SelectedId = tt.Id; Refresh(); };
@@ -318,7 +318,7 @@ namespace HallowEmail
                 var cb = new StackPanel(); cb.Children.Add(Ui.T("Changed here and on the server", 12.5, true, Ui.R("Text"), 4));
                 cb.Children.Add(Ui.Muted(theirs == null ? (ro ? "This list is read-only, so your change can't go up." : "It was deleted on the server.") : "The server has: \"" + theirs.Shown + "\"" + (theirs.Due != null ? ", due " + theirs.Due : "") + (theirs.Done ? ", done" : "") + ".", 12, 6));
                 var r = new WrapPanel(); r.Children.Add(Ui.Btn("Keep mine", () => { TaskSync.Resolve(s, t, true); Refresh(); })); r.Children.Add(Ui.Ghost("Keep theirs", () => { TaskSync.Resolve(s, t, false); Refresh(); })); cb.Children.Add(r);
-                sp.Children.Add(new Border { Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 12), Child = cb });
+                sp.Children.Add(new Border { Background = Ui.R("AmberBg"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 12), Child = cb });
             }
             var head = new DockPanel();
             var ck = TaskUi.Check(t, () => { s.Complete(t, !t.Done); Refresh(); }, 22); ck.Margin = new Thickness(0, 4, 12, 0); ck.VerticalAlignment = VerticalAlignment.Top; head.Children.Add(ck);
@@ -428,7 +428,7 @@ namespace HallowEmail
             var tt = Ui.T(t.Shown, 14.5, true); tt.Margin = new Thickness(0, 0, 0, 2); tt.TextWrapping = TextWrapping.Wrap; sp.Children.Add(tt);
             var due = TaskUi.Due(t); sp.Children.Add(Ui.Muted((due != null ? "Due " + due.ToLowerInvariant() : "No due date") + (t.MailSubject != null ? "\nFrom the email \"" + t.MailSubject + "\"" : ""), 12, 10));
             var row = new WrapPanel(); row.Children.Add(Ui.Btn("Done", done, true)); row.Children.Add(Ui.Ghost("Open", openIt)); row.Children.Add(Ui.Ghost("Snooze 5 min", snooze)); sp.Children.Add(row);
-            return new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12, 14, 12), Child = sp,
+            return new Border { Background = Ui.R("Panel"), BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 12, 14, 12), Child = sp,
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 2, Opacity = 0.35 } };
         }
         public static void Show(Controller c, TaskItem t)

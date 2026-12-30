@@ -229,7 +229,7 @@ namespace HallowEmail
             var later = Ui.Ghost(f.IsDue ? "Remind me again" : "Change...", null); later.Click += (s, e) => { var menu = new ContextMenu { PlacementTarget = later }; FillRemind(menu, w, m, rebuild); menu.IsOpen = true; }; btns.Children.Add(later);
             if (!f.IsDue) btns.Children.Add(Ui.Ghost(f.Kind == "reply" ? "Stop waiting" : "Cancel reminder", () => { w.c.E.StopFollowUp(f.Id); w.Say("No reminder for it now."); w.MailChanged(); if (rebuild != null) rebuild(); }));
             sp.Children.Add(btns); dp.Children.Add(sp);
-            return new Border { Child = dp, Background = Ui.R(f.IsDue ? "AmberBg" : "Bg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 4, 0, 4) };
+            return new Border { Child = dp, Background = Ui.R(f.IsDue ? "AmberBg" : "Bg"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 4, 0, 4) };
         }
         public static List<Tuple<string, DateTime>> Choices(DateTime now)
         {

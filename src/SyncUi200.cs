@@ -220,7 +220,7 @@ namespace HallowEmail
             sp.Children.Add(Ui.T(first ? "Sync is on - add your other devices" : "Add another device", 15, true, null, 6));
             sp.Children.Add(Ui.Muted("On the phone: Hallow Email > Settings > Sync > Scan the code. On another PC: Settings > Sync > Join this sync, and type the 12 words. Anyone with these words and the folder can read your synced settings - keep them private.", 12, 14));
             var grid = new WrapPanel();   // the words go under the code in a narrow window
-            var qr = QrCode.Encode(SyncFormat.QrPayload(seed)).Image(196); var qb = new Border { Child = qr, CornerRadius = new CornerRadius(8), Background = System.Windows.Media.Brushes.White, Padding = new Thickness(4), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 18, 12) };
+            var qr = QrCode.Encode(SyncFormat.QrPayload(seed)).Image(196); var qb = new Border { Child = qr, CornerRadius = new CornerRadius(12), Background = System.Windows.Media.Brushes.White, Padding = new Thickness(4), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 18, 12) };
             AutomationProperties.SetName(qb, "QR code for the phone app"); grid.Children.Add(qb);
             var words = SyncWords.FromSeed(seed); var wg = new UniformGrid200(3, 4, words.Select((x, i) => (UIElement)WordChip(i + 1, x)).ToList()); wg.Width = 270; grid.Children.Add(wg);
             AutomationProperties.SetName(wg, "The 12 sync words: " + string.Join(" ", words));
@@ -235,7 +235,7 @@ namespace HallowEmail
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             sp.Children.Add(new TextBlock { Text = n.ToString(), Width = 20, FontSize = 11, Foreground = Ui.R("Muted"), VerticalAlignment = VerticalAlignment.Center });
             sp.Children.Add(new TextBlock { Text = word, FontSize = 14, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Mono, VerticalAlignment = VerticalAlignment.Center });
-            return new Border { Child = sp, Background = Ui.R("PanelHi"), CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 6, 6) };
+            return new Border { Child = sp, Background = Ui.R("PanelHi"), CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 6, 6) };
         }
         public static Window ManageWindow(MainWindow w)
         {

@@ -100,7 +100,7 @@ namespace HallowEmail
             {
                 var google = p.Name == "Google";
                 sp.Children.Add(Ui.T("Hallow Email needs one more permission for " + f.Thing + ":", 12.5, false, Ui.R("Text"), 6));
-                sp.Children.Add(new Border { Background = Ui.R("PanelHi"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 8),
+                sp.Children.Add(new Border { Background = Ui.R("PanelHi"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 8),
                     Child = Ui.T((google ? f.GooglePerm : f.MicrosoftPerm) + "\n" + p.Scope.Split(' ')[0], 12, true, Ui.R("Text")) });
                 sp.Children.Add(Ui.Muted("Why: so " + f.Thing + " show here and changes you make go back to " + p.Name + ". It's asked for separately, in your own browser - your mail sign-in doesn't change, and nothing else is read. You can take it back any time (here, or in your " + p.Name + " account's security settings).", 12, 8));
                 sp.Children.Add(Ui.Muted("Before you start (once): " + p.ConsoleHelp, 11.5, 4));

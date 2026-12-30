@@ -149,7 +149,7 @@ namespace HallowEmail
                     per.Children.Add(dp);
                 }
                 if (mine.Count == 0) per.Children.Add(Ui.Muted("Nothing from them in the mail on this PC.", 12, 0));
-                body.Children.Add(new Border { Child = new ScrollViewer { Content = per, MaxHeight = 150, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, Background = Ui.R("Panel"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 0), Margin = new Thickness(0, 0, 0, 14) });
+                body.Children.Add(new Border { Child = new ScrollViewer { Content = per, MaxHeight = 150, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, Background = Ui.R("Panel"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8, 12, 0), Margin = new Thickness(0, 0, 0, 14) });
                 var choices = new StackPanel();
                 Action<string, string> opt = (id, text) =>
                 {
