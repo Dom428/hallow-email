@@ -149,7 +149,7 @@ namespace HallowEmail
                 pill.Click += (o, e) => { Mode = mm; Query = ""; Refresh(); }; rightSide.Children.Add(pill);
             }
             search = new TextBox { Text = Query, Style = Ui.S("Search"), Width = 170, Margin = new Thickness(10, 0, 4, 0), ToolTip = "Search every event: title, place, notes and people (Ctrl+F)" };
-            var hint = new TextBlock { Text = "Search events", Foreground = Ui.R("Muted"), FontSize = 13, Margin = new Thickness(43, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Visibility = string.IsNullOrEmpty(Query) ? Visibility.Visible : Visibility.Collapsed };
+            var hint = new TextBlock { Text = "Search events", Foreground = Ui.R("Muted"), FontSize = 13, Margin = new Thickness(45, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Visibility = string.IsNullOrEmpty(Query) ? Visibility.Visible : Visibility.Collapsed };
             var mag = Icons.Make("magnifying-glass", 13, Ui.R("Muted")); mag.HorizontalAlignment = HorizontalAlignment.Left; mag.Margin = new Thickness(22, 0, 0, 0); mag.VerticalAlignment = VerticalAlignment.Center; mag.IsHitTestVisible = false;
             search.TextChanged += (o, e) => { hint.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; Query = search.Text; Refresh(); };
             rightSide.Children.Add(new Grid { Children = { search, hint, mag } }); var sb = search; head.SizeChanged += (o, e) => { sb.Width = e.NewSize.Width < 760 ? 136 : 170; };   // 2.5: a narrow window keeps the week readable
